@@ -18,7 +18,9 @@ if (existsSync(join(root, 'web', 'package.json'))) {
   const web = { cwd: join(root, 'web') };
   quick.push(
     run('web format and lint', node, [bin('@biomejs/biome/bin/biome'), 'check', '.']),
-    run('web types', node, [bin('typescript/bin/tsc'), '--noEmit'], web),
+    run('web page types', node, [bin('next/dist/bin/next'), 'typegen'], web).then((made) =>
+      made.code ? made : run('web types', node, [bin('typescript/bin/tsc'), '--noEmit'], web),
+    ),
     run('web tests', node, [bin('vitest/vitest.mjs'), 'run'], web),
   );
 }
