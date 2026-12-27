@@ -47,17 +47,41 @@ def start(
     user: UUID | None = None,
     project: UUID | None = None,
     dedupe: str | None = None,
+    after: timedelta | None = None,
 ) -> UUID | None:
-    """Save a job and send it once the transaction commits. None if the same one is waiting."""
+    """Save a job and send it once the transaction commits. None if the same one is waiting.
+
+    With `after`, the hourly sweep sends it once that much time has passed.
+    """
     queue = _handlers[kind][1]
     id = new_id()
-    row = {"id": id, "kind": kind, "queue": queue, "input": data, "dedupe_key": dedupe}
+    row: dict[str, Any] = {
+        "id": id,
+        "kind": kind,
+        "queue": queue,
+        "input": data,
+        "dedupe_key": dedupe,
+    }
     row |= {"user_id": user, "project_id": project}
+    if after:
+        row["not_before"] = datetime.now(UTC) + after
     made = db.scalar(insert(Job).values(row).on_conflict_do_nothing().returning(Job.id))
     # Sent even if the same one is waiting. Otherwise a quicker answer would show that it is,
     # and so that an email address has an account. The worker ignores an unknown ID.
-    after_commit(db, lambda: send(id, queue))
+    if not after:
+        after_commit(db, lambda: send(id, queue))
     return made
+
+
+def look(db: Session, dedupe: str) -> None:
+    """Someone is checking progress, so a lost job is sent again now, not at the hourly sweep."""
+    active = (Job.dedupe_key == dedupe, Job.status.in_(("queued", "running")))
+    if id := db.scalar(select(Job.id).where(*active)):
+        after_commit(db, lambda: _sweep_one(id))
+
+
+def _sweep_one(id: UUID) -> None:
+    sweep(only=id)
 
 
 def run(job_id: UUID) -> None:

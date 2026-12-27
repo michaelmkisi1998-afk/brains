@@ -22,6 +22,20 @@ def act(c: Connection, user: UUID | None = None, project: UUID | None = None) ->
     )
 
 
+def add_file(c: Connection, project: UUID, status: str = "clean", **other: object) -> UUID:
+    id = new_id()
+    row = {"key": f"files/{id}", "sha": id.bytes * 2, "size": 1, "why": None} | other
+    c.execute(
+        text(
+            "INSERT INTO files (id, project_id, kind, storage_key, media_type, bytes, sha256, "
+            "status, reject_reason) "
+            "VALUES (:i, :p, 'original', :key, 'application/pdf', :size, :sha, :s, :why)"
+        ),
+        {"i": id, "p": project, "s": status, **row},
+    )
+    return id
+
+
 @pytest.fixture(scope="module")
 def two(owner: Engine) -> dict[str, UUID]:
     ids = {name: new_id() for name in ("amina", "juma", "water", "maize")}
@@ -43,6 +57,7 @@ def two(owner: Engine) -> dict[str, UUID]:
             c.execute(
                 text("INSERT INTO project_settings (id, project_id) VALUES (uuidv7(), :p)"), values
             )
+            ids[f"{project}_file"] = add_file(c, ids[project])
     return ids
 
 
@@ -53,7 +68,7 @@ def seen(c: Connection, table: str) -> int:
 def test_nothing_is_visible_without_a_person_or_project(two: dict[str, UUID]) -> None:
     with engine().begin() as c:
         assert c.execute(text("SELECT current_user")).scalar_one() == "brains_app"
-        for table in ("projects", "project_members", "project_settings"):
+        for table in ("projects", "project_members", "project_settings", "files"):
             assert seen(c, table) == 0, table
 
 
@@ -63,8 +78,9 @@ def test_a_person_sees_only_their_own_project(two: dict[str, UUID]) -> None:
         assert c.execute(text("SELECT id FROM projects")).scalars().all() == [two["water"]]
         assert seen(c, "project_settings") == 0, "Settings need the project to be opened"
         act(c, two["amina"], two["water"])
-        found = c.execute(text("SELECT project_id FROM project_settings")).scalars().all()
-        assert found == [two["water"]]
+        for table in ("project_settings", "files"):
+            found = c.execute(text(f"SELECT project_id FROM {table}")).scalars().all()  # noqa: S608
+            assert found == [two["water"]], table
 
 
 def test_a_cut_off_member_sees_nothing(owner: Engine, two: dict[str, UUID]) -> None:
@@ -84,6 +100,7 @@ def test_a_cut_off_member_sees_nothing(owner: Engine, two: dict[str, UUID]) -> N
         "UPDATE projects SET title = 'mine now' WHERE id = :other",
         "UPDATE project_settings SET language = 'sw' WHERE project_id = :other",
         "UPDATE project_members SET role = 'member' WHERE project_id = :other",
+        "UPDATE files SET status = 'purged' WHERE project_id = :other",
     ],
 )
 def test_changing_another_project_touches_nothing(two: dict[str, UUID], sql: str) -> None:
@@ -99,6 +116,8 @@ def test_changing_another_project_touches_nothing(two: dict[str, UUID], sql: str
         "VALUES (uuidv7(), :other, :me, 'member')",
         "UPDATE project_members SET project_id = :other WHERE project_id = :mine",
         "INSERT INTO projects (id, title, starting_point) VALUES (uuidv7(), 'T', 'topic')",
+        "INSERT INTO files (id, project_id, kind, storage_key, media_type, bytes, sha256) "
+        "VALUES (uuidv7(), :other, 'original', 'waiting/x', 'x', 1, sha256('x'))",
     ],
 )
 def test_nobody_can_add_themselves_to_another_project(two: dict[str, UUID], sql: str) -> None:
@@ -130,6 +149,7 @@ def test_the_setting_ends_with_its_transaction(two: dict[str, UUID]) -> None:
         "UPDATE login_events SET result = 'signed_in'",
         "DELETE FROM login_events",
         "DELETE FROM projects",
+        "DELETE FROM files",
         "TRUNCATE audit_events",
         "ALTER TABLE projects DISABLE ROW LEVEL SECURITY",
         "SET ROLE brains_privacy",
@@ -168,6 +188,100 @@ def test_impossible_rows_are_refused(owner: Engine, sql: str) -> None:
         c.execute(text(sql))
 
 
+@pytest.mark.parametrize("status", ["clean", "rejected", "purged"])
+@pytest.mark.parametrize(
+    "change", ["storage_key = 'files/x'", "sha256 = sha256('x')", "bytes = 2", "media_type = 'x'"]
+)
+def test_a_finished_file_cannot_change(two: dict[str, UUID], status: str, change: str) -> None:
+    with engine().connect() as c:
+        act(c, two["amina"], two["water"])
+        id = add_file(c, two["water"], status, why="A reason")
+        with pytest.raises(DBAPIError, match="final and cannot change"):
+            c.execute(text(f"UPDATE files SET {change} WHERE id = :i"), {"i": id})  # noqa: S608
+
+
+def test_a_refused_file_can_never_be_called_clean(two: dict[str, UUID]) -> None:
+    with engine().connect() as c:
+        act(c, two["amina"], two["water"])
+        id = add_file(c, two["water"], "rejected", why="A virus", key="waiting/x")
+        with pytest.raises(IntegrityError, match="ck_files_clean_place"):
+            c.execute(text("UPDATE files SET status = 'clean' WHERE id = :i"), {"i": id})
+
+
+def test_an_unfinished_file_can_change_and_a_clean_one_can_be_purged(two: dict[str, UUID]) -> None:
+    with engine().connect() as c:
+        act(c, two["amina"], two["water"])
+        waiting = add_file(c, two["water"], "waiting")
+        clean = add_file(c, two["water"], "clean")
+        change = "UPDATE files SET {} WHERE id = :i"
+        assert c.execute(text(change.format("bytes = 2")), {"i": waiting}).rowcount == 1
+        assert c.execute(text(change.format("status = 'purged'")), {"i": clean}).rowcount == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "other", "rule"),
+    [
+        ("clean", {"sha": b"short"}, "ck_files_sha256"),
+        ("clean", {"size": -1}, "ck_files_bytes"),
+        ("rejected", {}, "ck_files_reason"),
+        ("fine", {}, "ck_files_status"),
+    ],
+)
+def test_impossible_files_are_refused(
+    owner: Engine, two: dict[str, UUID], status: str, other: dict[str, object], rule: str
+) -> None:
+    with owner.connect() as c, pytest.raises(IntegrityError, match=rule):
+        add_file(c, two["water"], status, **other)
+
+
+def test_the_same_bytes_are_kept_once_but_may_be_sent_again_after_a_refusal(
+    two: dict[str, UUID],
+) -> None:
+    same = {"sha": b"s" * 32, "why": "A reason"}
+    with engine().connect() as c:
+        act(c, two["amina"], two["water"])
+        for status in ("rejected", "purged", "rejected", "clean"):
+            add_file(c, two["water"], status, **same)
+        with pytest.raises(IntegrityError, match="uq_files_p1"):
+            add_file(c, two["water"], "waiting", **same)
+
+
+def test_a_link_inside_a_project_cannot_point_at_another_projects_file(
+    owner: Engine, two: dict[str, UUID]
+) -> None:
+    with owner.connect() as c:  # Never committed.
+        c.execute(
+            text(
+                "CREATE TABLE uses_a_file (project_id uuid, file_id uuid, "
+                "FOREIGN KEY (project_id, file_id) REFERENCES files (project_id, id))"
+            )
+        )
+        add = text("INSERT INTO uses_a_file VALUES (:p, :f)")
+        c.execute(add, {"p": two["water"], "f": two["water_file"]})
+        with pytest.raises(IntegrityError):
+            c.execute(add, {"p": two["water"], "f": two["maize_file"]})
+
+
+@pytest.mark.parametrize("role", ["brains_owner", "brains_privacy"])
+def test_only_the_privacy_role_can_delete_a_project_with_finished_files(
+    owner: Engine, two: dict[str, UUID], role: str
+) -> None:
+    drop = text("DELETE FROM projects WHERE id = :p")
+    with owner.connect() as c:  # Never committed.
+        c.execute(text(f"SET SESSION AUTHORIZATION {role}"))
+        try:
+            if role == "brains_privacy":
+                assert c.execute(drop, {"p": two["maize"]}).rowcount == 1
+                left = "SELECT count(*) FROM files WHERE project_id = :p"
+                assert c.execute(text(left), {"p": two["maize"]}).scalar_one() == 0
+            else:
+                with pytest.raises(DBAPIError, match="final and cannot change"):
+                    c.execute(drop, {"p": two["maize"]})
+        finally:
+            c.rollback()
+            c.execute(text("RESET SESSION AUTHORIZATION"))
+
+
 def test_every_project_table_has_row_security(owner: Engine) -> None:
     query = text("""
         SELECT c.relname, c.relrowsecurity,
@@ -178,7 +292,7 @@ def test_every_project_table_has_row_security(owner: Engine) -> None:
         rows = c.execute(query).all()
     open_tables = {r.relname for r in rows if not (r.relrowsecurity and r.policies)}
     assert open_tables == WITHOUT_ROW_SECURITY
-    assert len(rows) >= 4
+    assert len(rows) >= 5
 
 
 def test_every_link_has_an_index(owner: Engine) -> None:

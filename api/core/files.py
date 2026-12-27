@@ -1,0 +1,251 @@
+"""Uploaded files, from the first request to a permanent original that never changes.
+
+waiting:  the browser has a link, and the file goes to the waiting area
+scanning: a job checks it in the sandbox
+clean:    a permanent copy is kept, and can be downloaded
+rejected: it was deleted, and the reason is kept
+"""
+
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from uuid import UUID, uuid4
+
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from core import jobs, store
+from core.activity import write_down
+from core.database import new_id, transaction
+from core.models import File, Job
+from core.problems import Problem, not_found
+from core.sandbox import FileType, Reason, check_file
+from core.store import Link
+
+MEDIA: dict[FileType, str] = {
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pdf": "application/pdf",
+}
+TYPES: dict[str, FileType] = {media: type for type, media in MEDIA.items()}
+MOST_BYTES = 50 * 1024 * 1024
+MOST_UNFINISHED = 10
+"""For each project, so that one person cannot fill the store or the queue."""
+ABANDONED = timedelta(hours=2)
+"""A link starts an upload for 5 minutes only, but a slow line may need long to finish it."""
+GIVE_UP = timedelta(hours=24)
+
+SEND_AGAIN = "Send it again."
+REASONS: dict[Reason, str] = {
+    "wrong_type": "This is not the type of file that it says it is. Save it as Word or PDF.",
+    "old_word": "This is an older Word file (.doc). Open it in Word and save it as .docx.",
+    "broken": "This file is damaged or not complete. Save it again and send the new copy.",
+    "encrypted": "This file is locked with a password. Remove the password and send it again.",
+    "macros": "This file has macros, which are small programs. Save it without them, as .docx.",
+    "bomb": "This file unpacks to far more than its size. It is not safe to open.",
+    "nested": "This file has another archive hidden inside it. Remove it and send the file again.",
+    "names": "This file has parts with unsafe names. Save it again in Word and send the new copy.",
+    "virus": "The virus scanner found something harmful in this file.",
+}
+
+
+def _find(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> File | None:
+    query = select(File).where(File.project_id == project, File.id == id)
+    return db.scalar(query.with_for_update() if lock else query)
+
+
+def get(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> File:
+    if file := _find(db, project, id, lock=lock):
+        return file
+    raise not_found()
+
+
+def _waiting(upload: UUID) -> str:
+    return f"waiting/{upload}"
+
+
+def ask(
+    db: Session, project: UUID, user: UUID, name: str, type: FileType, size: int, digest: bytes
+) -> tuple[File, Link | None]:
+    """A link for sending one file. No link if this project already has it."""
+    if size > MOST_BYTES:
+        most = MOST_BYTES // 1024 // 1024
+        raise Problem(413, "file_too_large", "This file is too large", f"The most is {most} MB.")
+    # One at a time for each project, so that the limit holds and one file gets one row.
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"files:{project}", 0))))
+    live = select(File).where(File.project_id == project, File.kind == "original")
+    file = db.scalar(
+        live.where(File.sha256 == digest, File.status.in_(("waiting", "scanning", "clean")))
+    )
+    if file and file.status != "waiting":
+        return file, None
+    promised = {"original_name": name, "media_type": MEDIA[type], "size": size}
+    if file:
+        # Always writes, which moves updated_at and so gives the new link its full time.
+        db.execute(
+            update(File)
+            .where(File.project_id == project, File.id == file.id)
+            .where(File.status == "waiting")
+            .values(promised)
+        )
+        db.refresh(file)
+        # It may have been completed by another request a moment ago.
+        if file.status != "waiting":
+            return file, None
+    else:
+        unfinished = live.where(File.status.in_(("waiting", "scanning"))).subquery()
+        if (db.scalar(select(func.count()).select_from(unfinished)) or 0) >= MOST_UNFINISHED:
+            raise Problem(
+                429,
+                "too_many_uploads",
+                "Too many files are on their way",
+                f"A project can have {MOST_UNFINISHED} unfinished uploads.",
+                "Finish or wait for the others first.",
+                wait=600,
+            )
+        upload = uuid4()
+        file = File(id=new_id(), project_id=project, kind="original", sha256=digest, **promised)
+        file.storage_key, file.created_by = _waiting(upload), user
+        db.add(file)
+        db.flush()
+        db.refresh(file)
+        write_down(db, "file.asked", actor=user, project=project, target=("file", file.id))
+        _tidy_later(db, project, file.id, upload)
+    return file, store.upload_link(file.storage_key, size)
+
+
+def _tidy_later(db: Session, project: UUID, id: UUID, upload: UUID) -> None:
+    data = {"file": str(id), "upload": str(upload)}
+    jobs.start(db, "file_tidy", data, project=project, after=ABANDONED)
+
+
+def _check_name(id: UUID) -> str:
+    return f"file_check:{id}"
+
+
+def _start_check(db: Session, project: UUID, file: File, user: UUID | None = None) -> None:
+    data = {"file": str(file.id), "upload": file.storage_key.removeprefix("waiting/")}
+    jobs.start(db, "file_check", data, user=user, project=project, dedupe=_check_name(file.id))
+
+
+def complete(db: Session, project: UUID, user: UUID, id: UUID) -> File:
+    """The browser says that it sent the file. Nothing it says is believed until the check."""
+    file = get(db, project, id, lock=True)
+    if file.status == "waiting":
+        file.status = "scanning"
+        db.flush()
+        db.refresh(file)
+        write_down(db, "file.sent", actor=user, project=project, target=("file", id))
+    if file.status == "scanning":
+        _start_check(db, project, file, user)
+    return file
+
+
+def show(db: Session, project: UUID, id: UUID) -> File:
+    file = get(db, project, id)
+    if file.status == "scanning":
+        jobs.look(db, _check_name(id))
+    return file
+
+
+def download(db: Session, project: UUID, id: UUID) -> Link:
+    file = get(db, project, id)
+    if file.status != "clean":
+        raise Problem(409, "file_not_ready", "This file cannot be downloaded", _why_not(file))
+    ending = f".{TYPES[file.media_type]}"
+    return store.download_link(file.storage_key, file.original_name or "", file.media_type, ending)
+
+
+def _why_not(file: File) -> str:
+    return file.reject_reason or "It has not been checked yet."
+
+
+@jobs.handles("file_check", "slow")
+def _check(job: Job) -> None:
+    """Every step can be repeated, because the worker may stop after any of them."""
+    project, id = _place(job)
+    with transaction(project=project) as db:
+        file = _find(db, project, id)
+    if file and file.status == "scanning":
+        data = store.read(file.storage_key, file.size)
+        reason = _reason(file, data)
+        kept = f"files/{project}/{id}"
+        if data is not None and not reason:
+            store.write_once(kept, data)
+        done = _finish(project, id, kept, reason)
+        if not reason and done != "clean":
+            store.delete(kept)  # Given up on, or deleted, while it was being checked.
+    elif file and file.status == "waiting":
+        return
+    store.delete(_waiting(UUID(job.input["upload"])))
+
+
+def _place(job: Job) -> tuple[UUID, UUID]:
+    if not job.project_id:
+        raise jobs.CannotFinish("This job names no project.")
+    return job.project_id, UUID(job.input["file"])
+
+
+def _reason(file: File, data: bytes | None) -> str | None:
+    """Why this file is refused, or None if it may be kept. Raises if the check itself failed."""
+    if data is None:
+        return f"The file did not arrive. {SEND_AGAIN}"
+    if len(data) != file.size or sha256(data).digest() != file.sha256:
+        return f"What arrived is not the file that was chosen. {SEND_AGAIN}"
+    found = check_file(data, TYPES[file.media_type])
+    return REASONS[found] if found else None
+
+
+def _finish(project: UUID, id: UUID, kept: str, reason: str | None) -> str | None:
+    """Saves the answer, unless one was saved already. Returns the status it has now."""
+    with transaction(project=project) as db:
+        file = _find(db, project, id, lock=True)
+        if not file:
+            return None
+        if file.status == "scanning":
+            if reason:
+                _refuse(db, file, reason)
+            else:
+                file.status, file.storage_key = "clean", kept
+                write_down(
+                    db,
+                    "file.accepted",
+                    actor=None,
+                    kind="system",
+                    project=project,
+                    target=("file", id),
+                )
+        return file.status
+
+
+def _refuse(db: Session, file: File, reason: str) -> None:
+    file.status, file.reject_reason = "rejected", reason
+    write_down(
+        db,
+        "file.refused",
+        actor=None,
+        kind="system",
+        project=file.project_id,
+        target=("file", file.id),
+    )
+
+
+@jobs.handles("file_tidy")
+def _tidy(job: Job) -> None:
+    """Ends uploads that nobody finished, and empties their place in the waiting area.
+
+    Row security hides files until a project is named, so a sweep cannot search for them.
+    Each upload has its own job instead, which the hourly sweep sends when its time has come.
+    """
+    project, id = _place(job)
+    upload, now = UUID(job.input["upload"]), datetime.now(UTC)
+    with transaction(project=project) as db:
+        file = _find(db, project, id, lock=True)
+        if file and file.status == "waiting":
+            if now - file.updated_at < ABANDONED:  # A new link was given since.
+                return _tidy_later(db, project, id, upload)
+            _refuse(db, file, f"The file did not arrive in time. {SEND_AGAIN}")
+        elif file and file.status == "scanning":
+            if now - file.updated_at < GIVE_UP:
+                _start_check(db, project, file)
+                return _tidy_later(db, project, id, upload)
+            _refuse(db, file, f"We could not check this file. {SEND_AGAIN}")
+    store.delete(_waiting(upload))

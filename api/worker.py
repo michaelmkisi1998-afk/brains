@@ -3,9 +3,11 @@
 from uuid import UUID
 
 from core import accounts as accounts  # Registers its jobs.
+from core import files as files
 from core.jobs import run
 from core.logs import set_up_logs
 from core.queue import celery
+from modules.projects import models as models  # Files and jobs link to its table.
 
 set_up_logs()
 app = celery()

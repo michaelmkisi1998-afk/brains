@@ -1,10 +1,15 @@
-"""Run risky work in a container with no network, no keys, no shared folder and hard limits."""
+"""Run risky work in a container with no network, no keys, no shared folder and hard limits.
+
+The one thing shared is the virus list, which the container can read but not change.
+"""
 
 import subprocess
 from contextlib import suppress
 from threading import Event, Thread, Timer
-from typing import IO
+from typing import IO, Literal
 from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 IMAGE = "brains-sandbox:dev"
 MOST_BYTES = 100 * 1024 * 1024
@@ -17,23 +22,51 @@ TO_PDF = (
     '--infilter="MS Word 2007 XML" --convert-to "$2" '
     "--outdir /tmp /tmp/in.docx >/dev/null && cat /tmp/in.pdf"
 )
+VIRUS_LIST = "type=volume,source=brains_clamav,target=/var/lib/clamav,readonly,volume-nocopy"
+"""Refreshed by "npm run virus-list", which never sees an uploaded file."""
+CHECK = 'exec timeout --kill-after=5 "$1" python3 -I /opt/check_file.py "$2"'
+
+FileType = Literal["docx", "pdf"]
+Reason = Literal[
+    "wrong_type", "old_word", "broken", "encrypted", "macros", "bomb", "nested", "names", "virus"
+]
 
 
 class SandboxError(RuntimeError):
     pass
 
 
-def _run(script: str, data: bytes, seconds: int, *arguments: str) -> bytes:
-    """Send `data` in and read the answer back, without sharing any folder."""
-    name = f"brains-sandbox-{uuid4().hex}"
-    command = [
+class NoVirusList(SandboxError):
+    """It is missing or over 7 days old, so no file can be called clean."""
+
+
+def _command(
+    name: str, script: str, seconds: int, arguments: tuple[str, ...], memory: str, scan: bool
+) -> list[str]:
+    return [
         *("docker", "run", "--rm", "--interactive", "--name", name),
         *("--network", "none", "--read-only", "--cap-drop", "ALL"),
         *("--security-opt", "no-new-privileges"),
         *("--tmpfs", "/tmp:size=512m", "--tmpfs", "/home/sandbox:uid=10001,size=64m"),  # noqa: S108
-        *("--memory", "2g", "--cpus", "2", "--pids-limit", "256"),
+        *("--memory", memory, "--cpus", "2", "--pids-limit", "256"),
+        *(("--mount", VIRUS_LIST) if scan else ()),
         *(IMAGE, "sh", "-c", script, "sh", str(seconds), *arguments),
     ]
+
+
+def _run(
+    script: str,
+    data: bytes,
+    seconds: int,
+    *arguments: str,
+    memory: str = "2g",
+    scan: bool = False,
+    most: int | None = None,
+) -> bytes:
+    """Send `data` in and read the answer back, without sharing any folder."""
+    name = f"brains-sandbox-{uuid4().hex}"
+    command = _command(name, script, seconds, arguments, memory, scan)
+    most = most or MOST_BYTES
     with subprocess.Popen(  # noqa: S603
         command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
     ) as process:
@@ -52,8 +85,8 @@ def _run(script: str, data: bytes, seconds: int, *arguments: str) -> bytes:
         sender = Thread(target=_send, args=(process.stdin, data), daemon=True)
         sender.start()
         try:
-            answer = process.stdout.read(MOST_BYTES + 1)
-            if len(answer) > MOST_BYTES:
+            answer = process.stdout.read(most + 1)
+            if len(answer) > most:
                 stop()
                 raise SandboxError("The sandbox sent back too much")
             code = process.wait()
@@ -78,3 +111,31 @@ def docx_to_pdf(docx: bytes, seconds: int = 120) -> bytes:
     if not pdf.startswith(b"%PDF-"):
         raise SandboxError("The sandbox did not return a usable PDF")
     return pdf
+
+
+class _Answer(BaseModel):
+    """All that the check may say. It never holds words from the file."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    result: Literal["clean", "refused", "no_definitions"]
+    reason: Reason | None = None
+
+    @model_validator(mode="after")
+    def _agrees(self) -> "_Answer":
+        if (self.result == "refused") != (self.reason is not None):
+            raise ValueError("A refusal has a reason, and nothing else does")
+        return self
+
+
+def check_file(data: bytes, type: FileType, seconds: int = 240) -> Reason | None:
+    """Why the file is refused, or None if it is clean. Any other ending raises an error."""
+    # ClamAV holds its whole list in memory. Its makers ask for 3 GB or more.
+    raw = _run(CHECK, data, seconds, type, memory="3g", scan=True, most=200)
+    try:
+        answer = _Answer.model_validate_json(raw)
+    except ValidationError:
+        raise SandboxError("The sandbox gave an unknown answer") from None
+    if answer.result == "no_definitions":
+        raise NoVirusList("Run: npm run virus-list")
+    return answer.reason

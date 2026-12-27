@@ -33,7 +33,8 @@ if (existsSync(join(root, 'web', 'package.json'))) {
 let ok = await together(quick);
 
 if (full && ok) {
-  const pytest = (kind) => ['run', 'pytest', '-n', '3', '-m', kind];
+  // A virus scan needs about 1 GB, so tests in one group never run side by side.
+  const pytest = (kind) => ['run', 'pytest', '-n', '3', '--dist', 'loadgroup', '-m', kind];
   ok = await together([
     run('sandbox tests', 'uv', pytest('sandbox'), api),
     run('database tests', 'uv', pytest('database'), api),

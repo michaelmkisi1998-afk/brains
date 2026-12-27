@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     """How many of our servers add the caller's address to X-Forwarded-For. Next.js does not, so
     never count it. Too low, and everyone shares one address. Too high, and it can be forged."""
 
+    files_url: str
+    """The file store: Cloudflare R2, or its stand-in on this PC."""
+    files_public_url: str
+    """Where browsers reach the file store. Empty if it is the same address."""
+    files_bucket: str
+    files_key: SecretStr
+    files_secret: SecretStr
+
     @property
     def secure(self) -> bool:
         return self.environment == "production"

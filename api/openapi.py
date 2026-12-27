@@ -14,6 +14,11 @@ NEEDED = {
     "MAIL_URL": "smtp://localhost:1",
     "MAIL_FROM": "none",
     "TRUSTED_PROXIES": "0",
+    "FILES_URL": "http://localhost:1",
+    "FILES_PUBLIC_URL": "",
+    "FILES_BUCKET": "none",
+    "FILES_KEY": "none",
+    "FILES_SECRET": "none",
 }
 os.environ |= {f"BRAINS_{name}": value for name, value in NEEDED.items()}
 

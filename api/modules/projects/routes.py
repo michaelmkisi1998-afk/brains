@@ -1,22 +1,14 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Header
 
 from core.access import Database, SignedIn
 from modules.projects import service
-from modules.projects.models import Project
 from modules.projects.schemas import NewProject, ProjectList, ProjectShown
+from modules.projects.service import InProject
 
 router = APIRouter(prefix="/api/v1/projects")
-
-
-def in_project(project_id: UUID, person: SignedIn, db: Database) -> Project:
-    """Every route with a project in its address uses this check."""
-    return service.enter(db, person.user, project_id)
-
-
-InProject = Annotated[Project, Depends(in_project)]
 
 
 @router.post("", status_code=201)

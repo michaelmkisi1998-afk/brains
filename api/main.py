@@ -6,6 +6,7 @@ from core import requests
 from core.logs import set_up_logs
 from core.routes import router as core_routes
 from core.settings import settings
+from modules.documents.routes import router as document_routes
 from modules.projects.routes import router as project_routes
 
 set_up_logs()
@@ -20,3 +21,4 @@ app = FastAPI(
 requests.install(app)
 app.include_router(core_routes)
 app.include_router(project_routes)
+app.include_router(document_routes)

@@ -1,6 +1,8 @@
 """The module rules from the architecture, checked on the real imports."""
 
 import ast
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -70,3 +72,14 @@ def test_a_forbidden_import_is_caught(module: str | None, source: str) -> None:
 
 def test_an_allowed_import_passes() -> None:
     assert faults("exports", "from modules.documents.service import read") == []
+
+
+def test_the_worker_alone_knows_every_table_it_needs() -> None:
+    """In its own process, because here the API has already loaded them all."""
+    code = (
+        "import worker\n"
+        "from core.database import Base\n"
+        "[key.column for t in Base.metadata.tables.values() for key in t.foreign_keys]"
+    )
+    done = subprocess.run([sys.executable, "-c", code], cwd=API, capture_output=True, check=False)  # noqa: S603
+    assert done.returncode == 0, done.stderr.decode()[-500:]

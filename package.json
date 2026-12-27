@@ -17,6 +17,7 @@
     "secrets": "node scripts/secrets.mjs",
     "fix": "node scripts/fix.mjs",
     "api-client": "node scripts/api-client.mjs",
+    "virus-list": "node scripts/virus-list.mjs --show",
     "owner": "uv run --directory api python -m core.owner"
   },
   "devDependencies": {

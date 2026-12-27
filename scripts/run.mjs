@@ -1,7 +1,16 @@
 import { spawn } from 'node:child_process';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
+
+/** The API's own Python, for programs that must stop when they are told to. */
+export const python = join(
+  root,
+  'api',
+  '.venv',
+  ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']),
+);
 
 /** Run one command. Resolves with its exit code and output, and never throws. */
 export function run(name, command, args, { cwd = root, env = {}, show = false } = {}) {
@@ -11,6 +20,7 @@ export function run(name, command, args, { cwd = root, env = {}, show = false } 
       cwd,
       env: { ...process.env, ...env },
       stdio: show ? 'inherit' : 'pipe',
+      windowsHide: true,
     });
     let output = '';
     child.stdout?.on('data', (d) => {

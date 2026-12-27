@@ -1,8 +1,11 @@
+from typing import Annotated
 from uuid import UUID
 
+from fastapi import Depends
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
+from core.access import Database, SignedIn
 from core.activity import write_down
 from core.database import new_id, work_as
 from core.models import User
@@ -59,6 +62,14 @@ def enter(db: Session, user: User, id: UUID) -> Project:
     project = _mine(db, user, id)
     work_as(db, project=project.id)
     return project
+
+
+def in_project(project_id: UUID, person: SignedIn, db: Database) -> Project:
+    """Every route with a project in its address uses this check, in every module."""
+    return enter(db, person.user, project_id)
+
+
+InProject = Annotated[Project, Depends(in_project)]
 
 
 def my_projects(
