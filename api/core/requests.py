@@ -89,7 +89,7 @@ class RequestGuard:
 def _refusal(request: Request) -> Problem | None:
     if request.method in SAFE:
         return None
-    scheduled = "x-schedule-secret" in request.headers
+    scheduled = request.url.path.startswith("/api/internal/")
     if not scheduled and request.headers.get("origin") != settings().web_address:
         return Problem(403, "wrong_origin", "This request did not come from BRAINS")
     size = request.headers.get("content-length", "0")

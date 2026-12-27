@@ -11,10 +11,11 @@ from core.access import (
     FromVisitor,
     InHq,
     Person,
+    RightPassword,
     SignedIn,
-    cookie_name,
     from_schedule,
     give_cookie,
+    take_cookie,
 )
 from core.account_schemas import (
     Code,
@@ -26,6 +27,7 @@ from core.account_schemas import (
     PasswordOnly,
     RecoveryCodes,
     SignInBody,
+    SignInResult,
     SignUp,
     TokenAndPassword,
     TwoStepStart,
@@ -70,20 +72,26 @@ def send_again(body: EmailOnly, db: Database) -> Message:
     return Message(message=CHECK_EMAIL)
 
 
+def _welcome(user: User) -> SignInResult:
+    return SignInResult(me=None if user.totp_on_at else _me(user))
+
+
 @router.post("/v1/auth/confirm-email")
 def confirm_email(
     body: TokenAndPassword, db: Database, visitor: FromVisitor, response: Response
-) -> Me:
+) -> SignInResult:
     token, user = accounts.confirm_email(db, body.token, body.password, visitor)
     give_cookie(response, token, DAYS)
-    return _me(user)
+    return _welcome(user)
 
 
 @router.post("/v1/auth/sign-in")
-def sign_in(body: SignInBody, db: Database, visitor: FromVisitor, response: Response) -> Me:
+def sign_in(
+    body: SignInBody, db: Database, visitor: FromVisitor, response: Response
+) -> SignInResult:
     token, user = accounts.sign_in(db, body.email, body.password, visitor)
     give_cookie(response, token, DAYS)
-    return _me(user)
+    return _welcome(user)
 
 
 @router.post("/v1/auth/password-reset", status_code=202, dependencies=[Depends(_limit)])
@@ -104,15 +112,15 @@ def refresh(person: SignedIn, db: Database, response: Response) -> None:
 
 
 @router.post("/v1/auth/sign-out", status_code=204)
-def sign_out(person: SignedIn, db: Database, response: Response) -> None:
+def sign_out(person: RightPassword, db: Database, response: Response) -> None:
     accounts.sign_out(db, person.session)
-    response.delete_cookie(cookie_name(), path="/")
+    take_cookie(response)
 
 
 @router.post("/v1/auth/sign-out-everywhere", status_code=204)
 def sign_out_everywhere(person: SignedIn, db: Database, response: Response) -> None:
     accounts.sign_out_everywhere(db, person.user.id)
-    response.delete_cookie(cookie_name(), path="/")
+    take_cookie(response)
 
 
 @router.get("/v1/me")
@@ -136,9 +144,18 @@ def turn_on_two_step(
     )
 
 
-@router.post("/v1/auth/two-step/enter", status_code=204)
-def enter_code(body: Code, person: SignedIn, db: Database, visitor: FromVisitor) -> None:
+@router.post("/v1/auth/two-step/enter")
+def enter_code(
+    body: Code, person: RightPassword, db: Database, visitor: FromVisitor, response: Response
+) -> Me:
+    """Finishes signing in, or opens HQ again for an admin."""
+    halfway = person.session.two_step_at is None
     two_step.enter(db, person.user, person.session, body.code, visitor)
+    if halfway:
+        give_cookie(
+            response, accounts.finish_sign_in(db, person.user, person.session, visitor), DAYS
+        )
+    return _me(person.user, person)
 
 
 @router.get("/v1/hq/logins")

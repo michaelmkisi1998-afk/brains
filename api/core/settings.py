@@ -25,8 +25,9 @@ class Settings(BaseSettings):
     mail_url: SecretStr
     """smtp://host:port, or smtps://user:password@host:port."""
     mail_from: str
-    trusted_proxies: int = 0
-    """How many of our own servers pass a request on before it reaches the API."""
+    trusted_proxies: int
+    """How many of our servers add the caller's address to X-Forwarded-For. Next.js does not, so
+    never count it. Too low, and everyone shares one address. Too high, and it can be forged."""
 
     @property
     def secure(self) -> bool:

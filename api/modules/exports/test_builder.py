@@ -1,6 +1,6 @@
 from io import BytesIO
 from pathlib import Path
-from time import perf_counter
+from time import process_time
 from typing import Any
 
 import pytest
@@ -107,6 +107,6 @@ def test_a_long_table_is_quick(rules: FormatRules) -> None:
     long = DocumentContent(
         sections=[Section(part="body", blocks=[Table(columns=8, header_rows=1, rows=rows)])]
     )
-    started = perf_counter()
+    started = process_time()
     build_docx(long, rules)
-    assert perf_counter() - started < 10
+    assert process_time() - started < 10

@@ -31,7 +31,8 @@ if (full && ok) {
   ok = await together([
     run('sandbox tests', 'uv', pytest('sandbox'), api),
     run('database tests', 'uv', pytest('database'), api),
-    run('packages with known faults', node, [process.env.npm_execpath, 'audit', '--omit=dev']),
+    run('python packages with known faults', 'uv', ['audit', '--locked', '--no-dev'], api),
+    run('web packages with known faults', node, [process.env.npm_execpath, 'audit', '--omit=dev']),
   ]);
   // On its own: it builds the site and opens three browsers.
   ok = (await together([run('browser tests', node, ['scripts/e2e.mjs'])])) && ok;

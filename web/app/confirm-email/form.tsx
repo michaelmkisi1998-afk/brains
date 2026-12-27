@@ -1,9 +1,9 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useEnter } from '@/app/sign-in/form';
 import { Button } from '@/components/button';
 import { type Errors, Field, Problems, useSend } from '@/components/form';
 import { Gate } from '@/components/gate';
@@ -15,15 +15,14 @@ export function ConfirmEmail() {
   const token = useLinkToken();
   const [password, setPassword] = useState('');
   const router = useRouter();
-  const store = useQueryClient();
+  const enter = useEnter();
   const form = useSend(
     () => (password ? ({} as Errors) : { password: words.missing.password }),
     async () => {
       const body = { token: token ?? '', password };
-      const me = await ask(api.POST('/api/v1/auth/confirm-email', { body }));
-      store.clear();
-      store.setQueryData(['me'], me);
-      router.replace('/home');
+      const { me } = await ask(api.POST('/api/v1/auth/confirm-email', { body }));
+      if (me) enter(me);
+      else router.replace('/sign-in');
     },
   );
   return (

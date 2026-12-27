@@ -22,6 +22,7 @@ const env = {
   BRAINS_SCHEDULE_SECRET: randomBytes(32).toString('base64'),
   BRAINS_MAIL_URL: 'smtp://127.0.0.1:51025',
   BRAINS_MAIL_FROM: 'BRAINS <no-reply@brains.example>',
+  BRAINS_TRUSTED_PROXIES: '0',
   BRAINS_API_URL: 'http://127.0.0.1:8011',
 };
 

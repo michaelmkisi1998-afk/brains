@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 from pyotp.totp import TOTP
@@ -28,13 +31,15 @@ def test_owner_command_and_the_door_to_hq(
     boss, other = researcher(email), researcher("not-owner@example.com")
     assert boss.get(LOGINS).status_code == 404
 
+    with pytest.raises(SystemExit, match="two-step"):
+        mark_owner(OWNER_URL, email)
+    app, codes = turn_on(boss)
+    assert boss.get(LOGINS).status_code == 404
     assert mark_owner(OWNER_URL, email.upper()).startswith("Done")
     assert "already" in mark_owner(OWNER_URL, email)
     with pytest.raises(SystemExit, match="already has an owner"):
         mark_owner(OWNER_URL, "not-owner@example.com")
 
-    assert boss.get(LOGINS).json()["type"] == "two_step_off"
-    app, codes = turn_on(boss)
     assert boss.get("/api/v1/me").json()["hq_open"] is True
     first = boss.get(LOGINS, params={"limit": 1}).json()
     second = boss.get(LOGINS, params={"limit": 1, "cursor": first["next"]}).json()
@@ -45,9 +50,9 @@ def test_owner_command_and_the_door_to_hq(
 
     again = browser()
     again.post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
-    assert again.get(LOGINS).json()["type"] == "code_needed"
+    assert again.get(LOGINS).json()["type"] == "signed_out"
     assert again.post(ENTER, json={"code": app.now()}).status_code == 401, "Code used already"
-    assert again.post(ENTER, json={"code": codes[0]}).status_code == 204
+    assert again.post(ENTER, json={"code": codes[0]}).status_code == 200
     assert again.get(LOGINS).status_code == 200
     assert again.post(ENTER, json={"code": codes[0]}).status_code == 401, "Works once"
 
@@ -61,6 +66,88 @@ def test_two_step_needs_the_password_and_cannot_be_replaced(researcher: Research
     assert client.post(START, json={"password": "wrong password"}).status_code == 401
     turn_on(client)
     assert client.post(START, json={"password": PASSWORD}).status_code == 409
+
+
+def test_a_stolen_password_is_not_enough(
+    browser: Browser, owner: Engine, researcher: Researcher
+) -> None:
+    email = "stolen@example.com"
+    first, elsewhere = researcher(email), browser()
+    body = {"email": email, "password": PASSWORD}
+    elsewhere.post("/api/v1/auth/sign-in", json=body)
+    _, codes = turn_on(first)
+    assert elsewhere.get("/api/v1/me").status_code == 401, "Sessions without a code end"
+
+    thief = browser()
+    got = thief.post("/api/v1/auth/sign-in", json=body)
+    assert (got.status_code, got.json()) == (200, {"me": None})
+    halfway = thief.cookies["brains"]
+    for method, path in (
+        ("GET", "/api/v1/me"),
+        ("GET", "/api/v1/projects"),
+        ("POST", "/api/v1/auth/refresh"),
+        ("POST", "/api/v1/auth/sign-out-everywhere"),
+        ("POST", START),
+    ):
+        assert thief.request(method, path, json={"password": PASSWORD}).status_code == 401, path
+    with owner.connect() as c:
+        query = text("SELECT expires_at - created_at < interval '11 minutes' FROM sessions s ")
+        newest = text(query.text + "ORDER BY created_at DESC LIMIT 1")
+        assert c.execute(newest).scalar_one(), "Waiting for a code must not last"
+
+    assert thief.post(ENTER, json={"code": "000000"}).status_code == 401
+    assert thief.get("/api/v1/me").status_code == 401
+    done = thief.post(ENTER, json={"code": codes[0]})
+    assert (done.status_code, done.json()["email"]) == (200, email)
+    assert thief.cookies["brains"] != halfway, "The token must change once signed in"
+    assert thief.get("/api/v1/me").status_code == 200
+    with owner.connect() as c:
+        query = text(
+            "SELECT result FROM login_events WHERE typed_email = :e ORDER BY created_at, id"
+        )
+        results = [r.result for r in c.execute(query, {"e": email})]
+    assert results[-4:] == ["right_password", "wrong_code", "right_code", "signed_in"]
+
+
+def test_an_admin_without_two_step_cannot_open_hq(owner: Engine, researcher: Researcher) -> None:
+    client = researcher("bare-admin@example.com")
+    with owner.begin() as c:
+        c.execute(text("UPDATE users SET is_admin = true WHERE email = 'bare-admin@example.com'"))
+    assert client.get(LOGINS).json()["type"] == "two_step_off"
+
+
+def test_a_thief_with_the_password_cannot_block_the_code(
+    browser: Browser, researcher: Researcher
+) -> None:
+    email = "blocked-code@example.com"
+    _, codes = turn_on(researcher(email))
+    body = {"email": email, "password": PASSWORD}
+    thief, person = browser("203.0.113.7"), browser("192.0.2.7")
+    for client in (thief, person):
+        client.post("/api/v1/auth/sign-in", json=body)
+    tries = [thief.post(ENTER, json={"code": "000000"}).status_code for _ in range(6)]
+    assert tries == [401] * 5 + [429]
+    assert person.post(ENTER, json={"code": codes[0]}).status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["phone", "recovery"])
+def test_one_code_sent_twice_at_once_works_once(
+    browser: Browser, researcher: Researcher, kind: str
+) -> None:
+    email = f"same-{kind}-code@example.com"
+    app, codes = turn_on(researcher(email))
+    clients = [browser(f"192.0.2.{n}") for n in range(8)]
+    for client in clients:
+        client.post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
+    # Turning it on used the present code, so this is the next one.
+    code = codes[0] if kind == "recovery" else app.at(datetime.now(UTC) + timedelta(seconds=30))
+
+    def send(client: TestClient) -> int:
+        return client.post(ENTER, json={"code": code}).status_code
+
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(send, clients))
+    assert sorted(got) == [200] + [401] * 7
 
 
 def test_codes_cannot_be_guessed(researcher: Researcher) -> None:

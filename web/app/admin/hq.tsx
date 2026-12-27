@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { type Errors, Problems, useSend } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { Fault, Loading } from '@/components/states';
-import { api, ask, type LoginRecord, type Me } from '@/lib/api';
+import { api, ask, type LoginRecord } from '@/lib/api';
 import { describeDevice } from '@/lib/device';
 import { showTime, words } from '@/lib/words';
 
@@ -22,7 +22,7 @@ export function Hq() {
           <>
             <h1>{w.title}</h1>
             <p className="mb-8 text-dust">{w.line}</p>
-            {me.hq_open ? <Logins /> : <Door me={me} />}
+            {me.hq_open ? <Logins /> : <Door />}
           </>
         ) : (
           <>
@@ -36,7 +36,7 @@ export function Hq() {
   );
 }
 
-function Door({ me }: { me: Me }) {
+function Door() {
   const [code, setCode] = useState('');
   const store = useQueryClient();
   const form = useSend(
@@ -46,13 +46,6 @@ function Door({ me }: { me: Me }) {
       await store.invalidateQueries({ queryKey: ['me'] });
     },
   );
-  if (!me.two_step_on) {
-    return (
-      <p>
-        {w.off} <Link href="/account">{words.account.twoStep[0]}</Link>
-      </p>
-    );
-  }
   return (
     <form noValidate onSubmit={form.submit} className="max-w-sm">
       <h2 className="mb-4">{w.code[1]}</h2>

@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from core.bodies import Body
+
 StartingPoint = Literal[
     "topic",
     "chapter_1",
@@ -21,9 +23,7 @@ StartingPoint = Literal[
 Level = Literal["certificate", "diploma", "undergraduate", "masters", "phd", "independent"]
 
 
-class NewProject(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class NewProject(Body):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     starting_point: StartingPoint
     research_area: (

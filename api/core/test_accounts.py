@@ -6,7 +6,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from conftest import PASSWORD, Browser, Post, Researcher
+from core import accounts
 from core.login_records import waiting_time
+from core.settings import settings
 
 pytestmark = pytest.mark.database
 
@@ -36,7 +38,7 @@ def test_a_person_can_join_sign_out_and_come_back(browser: Browser, post: Post) 
     assert client.get("/api/v1/me").status_code == 401
 
     before = client.post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
-    assert (before.status_code, before.json()["type"]) == (403, "email_not_confirmed")
+    assert (before.status_code, before.json()["type"]) == (401, "wrong_sign_in")
 
     token = post.link(email.lower())
     wrong = {"token": token, "password": "not the password"}
@@ -70,6 +72,68 @@ def test_a_new_password_ends_every_session(
     assert phone.get("/api/v1/me").status_code == 401
     assert sign_in(client, email) == 401
     assert sign_in(client, email, "mvua-kubwa-dodoma") == 200
+
+
+def test_a_sign_in_during_a_reset_does_not_survive_it(
+    browser: Browser, post: Post, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old password is checked, then the reset finishes, then the sign-in goes on."""
+    email = "race@example.com"
+    researcher(email)
+    person, thief = browser(), browser()
+    person.post("/api/v1/auth/password-reset", json={"email": email})
+    new = {"token": post.link(email), "password": "mvua-kubwa-dodoma"}
+    real = accounts.password_matches
+
+    def slow(password: str, stored: str | None) -> bool:
+        right = real(password, stored)
+        assert person.post("/api/v1/auth/password-reset/finish", json=new).status_code == 200
+        return right
+
+    monkeypatch.setattr(accounts, "password_matches", slow)
+    assert sign_in(thief, email) == 401
+    assert thief.get("/api/v1/me").status_code == 401
+
+
+def test_a_character_that_cannot_be_saved_is_refused(browser: Browser) -> None:
+    body = {"full_name": "a\x00b", "email": "nul@example.com", "password": PASSWORD}
+    got = browser().post("/api/v1/auth/sign-up", json=body)
+    assert (got.status_code, got.json()["detail"]) == (422, "Check: full_name.")
+
+
+def test_signing_out_clears_the_secure_cookie(
+    researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = researcher("cookie@example.com")
+    token = client.cookies["brains"]
+    monkeypatch.setattr(settings(), "environment", "production")
+    secure = {"cookie": f"__Host-brains={token}"}
+    got = client.post("/api/v1/auth/sign-out", headers=secure)
+    assert got.status_code == 204
+    cookie = got.headers["set-cookie"].lower()
+    assert cookie.startswith("__host-brains=")
+    assert "max-age=0" in cookie
+    assert "secure" in cookie
+
+
+def test_refused_tries_do_not_fill_the_records(browser: Browser, owner: Engine) -> None:
+    client = browser("203.0.113.50")
+    email = "filling@example.com"
+    for _ in range(20):
+        sign_in(client, email)
+    with owner.connect() as c:
+        query = text("SELECT count(*) FROM login_events WHERE typed_email = :e")
+        assert c.execute(query, {"e": email}).scalar_one() == 6
+
+
+def test_a_waiting_email_job_shows_nothing(browser: Browser, post: Post, owner: Engine) -> None:
+    email = "no-account-here@example.com"
+    for _ in range(2):
+        browser().post("/api/v1/auth/password-reset", json={"email": email})
+    assert len(post.waiting) == 2, "A repeat must take as long as the first"
+    with owner.connect() as c:
+        jobs = str(c.execute(text("SELECT j::text FROM jobs j")).all())
+    assert email not in jobs
 
 
 def test_sign_out_everywhere_ends_other_browsers(browser: Browser, researcher: Researcher) -> None:
@@ -145,8 +209,8 @@ def test_wrong_passwords_slow_down_then_lock(
     with owner.begin() as c:
         c.execute(
             text(
-                "INSERT INTO login_events (id, typed_email, result) "
-                "SELECT uuidv7(), :e, 'wrong_password' FROM generate_series(1, 5)"
+                "INSERT INTO login_events (id, typed_email, result, address) "
+                "SELECT uuidv7(), :e, 'wrong_password', 'testclient' FROM generate_series(1, 5)"
             ),
             {"e": email},
         )
@@ -232,13 +296,56 @@ def test_what_was_typed_is_never_repeated_back(browser: Browser) -> None:
     assert set(got.json()) == {"type", "title", "status", "detail", "action", "request_id"}
 
 
-def test_only_five_links_an_hour(browser: Browser, post: Post, researcher: Researcher) -> None:
-    email = "many-links@example.com"
+def test_nobody_can_flood_an_inbox(browser: Browser, post: Post, researcher: Researcher) -> None:
+    email = "many-emails@example.com"
     researcher(email)
+    sign_up = {"full_name": "X", "email": email, "password": PASSWORD}
+    for _ in range(8):
+        browser().post("/api/v1/auth/sign-up", json=sign_up)
+        browser().post("/api/v1/auth/confirm-email/resend", json={"email": email})
+        post.deliver()
+    assert len([1 for to, _, _ in post.sent if to == email]) == 5
     for _ in range(8):
         browser().post("/api/v1/auth/password-reset", json={"email": email})
         post.deliver()
-    assert len([1 for to, _, _ in post.sent if to == email]) == 5
+    assert len([1 for to, _, _ in post.sent if to == email]) == 10, "Resets are counted apart"
+
+
+def test_signing_up_with_an_address_does_not_show_whether_it_had_an_account(
+    browser: Browser, researcher: Researcher
+) -> None:
+    taken, free = "taken@example.com", "free@example.com"
+    researcher(taken)
+    stranger = browser("203.0.113.9")
+    answers: list[list[object]] = []
+    for email in (taken, free):
+        body = {"full_name": "X", "email": email, "password": "the strangers one"}
+        assert stranger.post("/api/v1/auth/sign-up", json=body).status_code == 202
+        del body["full_name"]
+        tries = [stranger.post("/api/v1/auth/sign-in", json=body) for _ in range(6)]
+        answers.append([(t.status_code, {**t.json(), "request_id": None}) for t in tries])
+    assert answers[0] == answers[1]
+    assert [status for status, _ in answers[0]] == [401] * 5 + [429]  # type: ignore[misc]
+
+
+def test_a_stranger_cannot_lock_someone_out(
+    browser: Browser, owner: Engine, researcher: Researcher
+) -> None:
+    email = "not-locked-out@example.com"
+    researcher(email)
+    with owner.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO login_events (id, typed_email, result, address) "
+                "SELECT uuidv7(), :e, 'wrong_password', '198.51.100.' || n / 10 "
+                "FROM generate_series(0, 48) n"
+            ),
+            {"e": email},
+        )
+    assert sign_in(browser("198.51.100.1"), email) == 429
+    assert sign_in(browser("192.0.2.1"), email, "wrong password") == 401, "49 before this one"
+    assert sign_in(browser("192.0.2.2"), email) == 429, "Guessing from many places also stops"
+    assert sign_in(browser(), email) == 200, "The person's usual place still works"
 
 
 def test_old_links_and_old_sessions_stop_working(

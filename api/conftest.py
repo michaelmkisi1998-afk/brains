@@ -9,13 +9,16 @@ from uuid import UUID
 
 import pytest
 
-SERVER = os.environ.get("BRAINS_TEST_SERVER", "127.0.0.1:55432")
+HERE = "postgresql+psycopg://{}:local@127.0.0.1:55432"
+# Set both to test on another server, such as a Neon branch, with the app's one pooled.
+OWNER_SERVER = os.environ.get("BRAINS_TEST_OWNER_SERVER", HERE.format("brains_owner"))
+APP_SERVER = os.environ.get("BRAINS_TEST_APP_SERVER", HERE.format("brains_app"))
 NAME = f"brains_test_{os.getpid()}"
-OWNER_URL = f"postgresql+psycopg://brains_owner:local@{SERVER}/{NAME}"
+OWNER_URL = f"{OWNER_SERVER}/{NAME}"
 os.environ |= {
     "BRAINS_ENVIRONMENT": "local",
     "BRAINS_WEB_ADDRESS": "http://localhost:3000",
-    "BRAINS_DATABASE_URL": f"postgresql+psycopg://brains_app:local@{SERVER}/{NAME}",
+    "BRAINS_DATABASE_URL": f"{APP_SERVER}/{NAME}",
     "BRAINS_MIGRATION_URL": OWNER_URL,
     "BRAINS_REDIS_URL": "redis://127.0.0.1:56379/9",
     "BRAINS_ENCRYPTION_KEY": base64.b64encode(bytes(range(32))).decode(),
@@ -28,7 +31,7 @@ os.environ |= {
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine, create_engine, text  # noqa: E402
 
-from core import jobs, mail  # noqa: E402
+from core import accounts, jobs, mail  # noqa: E402
 from core.database import engine  # noqa: E402
 
 PASSWORD = "maji-safi-kijijini"  # noqa: S105
@@ -40,9 +43,7 @@ def owner() -> Generator[Engine]:
     from alembic import command
     from alembic.config import Config
 
-    server = create_engine(
-        f"postgresql+psycopg://brains_owner:local@{SERVER}/postgres", isolation_level="AUTOCOMMIT"
-    )
+    server = create_engine(f"{OWNER_SERVER}/postgres", isolation_level="AUTOCOMMIT")
     with server.connect() as c:
         c.execute(text(f"CREATE DATABASE {NAME}"))
     command.upgrade(Config("alembic.ini"), "head")
@@ -85,12 +86,20 @@ def post(owner: Engine, monkeypatch: pytest.MonkeyPatch) -> Post:
     def deliver(to: str, subject: str, body: str) -> None:
         box.sent.append((to, subject, body))
 
+    counts: dict[str, int] = {}
+
+    def count(name: str, seconds: int) -> int:
+        counts[name] = counts.get(name, 0) + 1
+        return counts[name]
+
+    monkeypatch.setattr(accounts, "count", count)
     monkeypatch.setattr(jobs, "send", send)
     monkeypatch.setattr(mail, "send", deliver)
     return box
 
 
-Browser = Callable[[], TestClient]
+Browser = Callable[..., TestClient]
+"""Takes the internet address the person is at, if it matters."""
 
 
 @pytest.fixture
@@ -105,7 +114,12 @@ def browser(post: Post, monkeypatch: pytest.MonkeyPatch) -> Browser:
         return counts[name]
 
     monkeypatch.setattr(routes, "count", count)
-    return lambda: TestClient(app, headers={"origin": "http://localhost:3000"})
+
+    def make(address: str = "testclient") -> TestClient:
+        origin = {"origin": "http://localhost:3000"}
+        return TestClient(app, headers=origin, client=(address, 50000))
+
+    return make
 
 
 Researcher = Callable[[str], TestClient]

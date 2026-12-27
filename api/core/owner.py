@@ -28,11 +28,14 @@ def mark_owner(migration_url: str, email: str) -> str:
                 raise SystemExit("BRAINS already has an owner. Nothing was changed.")
             if not user or user.status != "active" or not user.email_verified_at:
                 raise SystemExit("Sign up with that email and confirm it first.")
+            if not user.totp_on_at:
+                # Otherwise someone who knows the password could add their own phone first.
+                raise SystemExit("Turn on two-step sign-in for that account first.")
             user.is_admin = user.is_owner = True
             write_down(
                 db, "account.made_owner", actor=None, kind="system", target=("user", user.id)
             )
-            return "Done. Sign in, then turn on two-step sign-in to open HQ."
+            return "Done. HQ is now in the menu."
     finally:
         engine.dispose()
 

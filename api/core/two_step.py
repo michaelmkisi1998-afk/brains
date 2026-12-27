@@ -60,8 +60,9 @@ def enter(db: Session, user: User, session: SignIn, code: str, visitor: Visitor)
 
 
 def _check(db: Session, user: User, code: str, visitor: Visitor, *, recovery: bool) -> None:
-    login_records.slow_down_codes(db, user.id)
-    db.refresh(user)  # Another request may have just used this code.
+    login_records.slow_down_codes(db, visitor, user.id)
+    # Locked, because another request may be using this same code.
+    db.refresh(user, with_for_update=True)
     plain = code.replace(" ", "").lower()
     if (step := _step(user, plain)) is not None:
         user.totp_last_step = step

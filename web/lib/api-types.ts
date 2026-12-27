@@ -213,7 +213,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enter Code */
+        /**
+         * Enter Code
+         * @description Finishes signing in, or opens HQ again for an admin.
+         */
         post: operations["enter_code_api_v1_auth_two_step_enter_post"];
         delete?: never;
         options?: never;
@@ -479,6 +482,10 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** SignInResult */
+        SignInResult: {
+            me: components["schemas"]["Me"] | null;
+        };
         /** SignUp */
         SignUp: {
             /** Full Name */
@@ -618,7 +625,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Me"];
+                    "application/json": components["schemas"]["SignInResult"];
                 };
             };
             /** @description Validation Error */
@@ -651,7 +658,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Me"];
+                    "application/json": components["schemas"]["SignInResult"];
                 };
             };
             /** @description Validation Error */
@@ -885,11 +892,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
             };
             /** @description Validation Error */
             422: {

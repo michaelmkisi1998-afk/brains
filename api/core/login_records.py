@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from hashlib import sha256
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.orm import Session
 
 from core.models import LoginEvent
@@ -18,6 +18,10 @@ LOCK = timedelta(minutes=15)
 REMEMBER = timedelta(hours=24)
 ADDRESS_LIMIT = 100
 """High, because a whole computer lab can share one internet address."""
+ACCOUNT_LIMIT = 50
+"""Wrong tries on one account from everywhere together, so guessing from many places also stops."""
+WRONG = ("wrong_password", "not_verified")
+"""Counted alike. Otherwise the waiting time would show which addresses have an account."""
 
 
 @dataclass(frozen=True)
@@ -57,46 +61,87 @@ def waiting_time(failures: int) -> timedelta:
 
 
 def slow_down(db: Session, visitor: Visitor, *, email: str) -> None:
-    """Refuse a try that comes too soon. Works the same for an email with no account."""
-    _one_at_a_time(db, f"sign-in:{email}")
-    good = ("signed_in", "password_reset")
-    failures, latest, now = _failures(db, LoginEvent.typed_email == email, "wrong_password", good)
-    if latest and (left := latest + waiting_time(failures) - now) > timedelta(0):
-        record(db, visitor, "slowed_down", email=email)
+    """Refuse a try that comes too soon. Works the same for an email with no account.
+
+    Tries are counted for each email and place together, so a stranger elsewhere cannot keep
+    the real person out by typing wrong passwords.
+    """
+    _one_at_a_time(db, f"sign-in:{email}:{visitor.address}")
+    whose = LoginEvent.typed_email == email
+    here = LoginEvent.address.is_not_distinct_from(visitor.address)
+    good = ("signed_in", "right_password", "password_reset")
+    if (left := _left(db, whose, WRONG, good, here)) > timedelta(0):
+        _record_wait(db, visitor, email, whose, here)
         raise _too_many(left)
     if visitor.address:
         recent = db.scalar(
             select(func.count())
-            .where(LoginEvent.address == visitor.address, LoginEvent.result == "wrong_password")
-            .where(LoginEvent.created_at > now - LOCK)
+            .where(here, LoginEvent.result.in_(WRONG))
+            .where(LoginEvent.created_at > func.now() - LOCK)
         )
         if (recent or 0) >= ADDRESS_LIMIT:
-            record(db, visitor, "slowed_down", email=email)
+            _record_wait(db, visitor, email, here)
             raise _too_many(LOCK)
 
 
-def slow_down_codes(db: Session, user: UUID) -> None:
-    _one_at_a_time(db, f"code:{user}")
-    good = ("right_code",)
-    failures, latest, now = _failures(db, LoginEvent.user_id == user, "wrong_code", good)
-    if latest and (left := latest + waiting_time(failures) - now) > timedelta(0):
+def _record_wait(db: Session, visitor: Visitor, email: str, *same: ColumnElement[bool]) -> None:
+    """Once for each lock, so that refused tries cannot fill the login records."""
+    recent = (LoginEvent.result == "slowed_down", LoginEvent.created_at > func.now() - LOCK)
+    if db.scalar(select(LoginEvent.id).where(*same, *recent).limit(1)) is None:
+        record(db, visitor, "slowed_down", email=email)
+
+
+def _left(
+    db: Session,
+    whose: ColumnElement[bool],
+    bad: tuple[str, ...],
+    good: tuple[str, ...],
+    here: ColumnElement[bool],
+) -> timedelta:
+    """How much longer this person must wait before trying again from this place."""
+    failures, latest, now = _failures(db, whose, bad, good, here)
+    wait = waiting_time(failures)
+    if not _been_here(db, whose, here):
+        everywhere, last, _ = _failures(db, whose, bad, good)
+        if everywhere >= ACCOUNT_LIMIT:
+            latest, wait = last, LOCK
+    return latest + wait - now if latest else timedelta(0)
+
+
+def _been_here(db: Session, whose: ColumnElement[bool], here: ColumnElement[bool]) -> bool:
+    """Whether this person has signed in from this place in the last 30 days."""
+    recent = LoginEvent.created_at > func.now() - timedelta(days=30)
+    query = select(LoginEvent.id).where(whose, here, recent, LoginEvent.result == "signed_in")
+    return db.scalar(query.limit(1)) is not None
+
+
+def slow_down_codes(db: Session, visitor: Visitor, user: UUID) -> None:
+    """By place too. Otherwise a thief with the password could keep the real person out."""
+    _one_at_a_time(db, f"code:{user}:{visitor.address}")
+    here = LoginEvent.address.is_not_distinct_from(visitor.address)
+    whose = LoginEvent.user_id == user
+    if (left := _left(db, whose, ("wrong_code",), ("right_code",), here)) > timedelta(0):
         raise _too_many(left)
 
 
 def _failures(
-    db: Session, whose: object, bad: str, good: tuple[str, ...]
+    db: Session,
+    whose: ColumnElement[bool],
+    bad: tuple[str, ...],
+    good: tuple[str, ...],
+    *only: ColumnElement[bool],
 ) -> tuple[int, datetime | None, datetime]:
     """How many wrong tries since the last right one, when the last was, and the time now."""
     now = db.scalar(select(func.clock_timestamp()))
     assert now is not None  # noqa: S101
     since = (
         select(func.max(LoginEvent.created_at))
-        .where(whose, LoginEvent.result.in_(good))  # type: ignore[arg-type]
+        .where(whose, LoginEvent.result.in_(good))
         .scalar_subquery()
     )
     count, latest = db.execute(
         select(func.count(), func.max(LoginEvent.created_at))
-        .where(whose, LoginEvent.result == bad)  # type: ignore[arg-type]
+        .where(whose, *only, LoginEvent.result.in_(bad))
         .where(LoginEvent.created_at > func.coalesce(since, now - REMEMBER))
         .where(LoginEvent.created_at > now - REMEMBER)
     ).one()

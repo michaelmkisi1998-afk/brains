@@ -4,16 +4,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from core.bodies import Body
 from core.security import LONGEST_PASSWORD
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 # Length rules for new passwords are checked in the service, so the reason can be explained.
 Password = Annotated[str, StringConstraints(min_length=1, max_length=LONGEST_PASSWORD)]
 Token = Annotated[str, StringConstraints(min_length=20, max_length=100)]
-
-
-class Body(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
 
 class SignUp(Body):
@@ -59,6 +56,11 @@ class Me(BaseModel):
     two_step_on: bool
     hq_open: bool
     """True only for an admin who has just entered a two-step code."""
+
+
+class SignInResult(BaseModel):
+    me: Me | None
+    """Nothing when a two-step code is still needed. Until then the person is not signed in."""
 
 
 class TwoStepStart(BaseModel):

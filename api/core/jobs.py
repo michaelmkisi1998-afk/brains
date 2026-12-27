@@ -50,11 +50,13 @@ def start(
 ) -> UUID | None:
     """Save a job and send it once the transaction commits. None if the same one is waiting."""
     queue = _handlers[kind][1]
-    row = {"id": new_id(), "kind": kind, "queue": queue, "input": data, "dedupe_key": dedupe}
+    id = new_id()
+    row = {"id": id, "kind": kind, "queue": queue, "input": data, "dedupe_key": dedupe}
     row |= {"user_id": user, "project_id": project}
     made = db.scalar(insert(Job).values(row).on_conflict_do_nothing().returning(Job.id))
-    if made:
-        after_commit(db, lambda: send(made, queue))
+    # Sent even if the same one is waiting. Otherwise a quicker answer would show that it is,
+    # and so that an email address has an account. The worker ignores an unknown ID.
+    after_commit(db, lambda: send(id, queue))
     return made
 
 

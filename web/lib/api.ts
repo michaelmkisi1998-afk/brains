@@ -3,6 +3,7 @@ import type { components, paths } from './api-types';
 import { words } from './words';
 
 export type Me = components['schemas']['Me'];
+export type SignInResult = components['schemas']['SignInResult'];
 export type Project = components['schemas']['ProjectShown'];
 export type NewProject = components['schemas']['NewProject'];
 export type LoginRecord = components['schemas']['LoginRecord'];

@@ -59,7 +59,13 @@ def give_cookie(response: Response, token: str, days: int) -> None:
     )
 
 
-def signed_in(request: Request, db: Database) -> Person:
+def take_cookie(response: Response) -> None:
+    # Browsers ignore this unless it matches how the cookie was given.
+    give_cookie(response, "", 0)
+
+
+def right_password(request: Request, db: Database) -> Person:
+    """Only for entering a code and signing out. Everything else needs signed_in."""
     token = request.cookies.get(cookie_name(), "")
     found = db.execute(
         select(User, SignIn)
@@ -68,8 +74,21 @@ def signed_in(request: Request, db: Database) -> Person:
         .where(SignIn.expires_at > datetime.now(UTC), User.status == "active")
     ).one_or_none()
     if not found:
-        raise Problem(401, "signed_out", "You are signed out", action="Sign in again.")
-    person = Person(found[0], found[1])
+        raise _signed_out()
+    return Person(found[0], found[1])
+
+
+RightPassword = Annotated[Person, Depends(right_password)]
+
+
+def _signed_out() -> Problem:
+    return Problem(401, "signed_out", "You are signed out", action="Sign in again.")
+
+
+def signed_in(person: RightPassword, db: Database) -> Person:
+    """A person with two-step sign-in on is not signed in until they enter a code."""
+    if person.user.totp_on_at and not person.session.two_step_at:
+        raise _signed_out()
     work_as(db, user=person.user.id)
     return person
 

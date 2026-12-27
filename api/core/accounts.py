@@ -3,6 +3,7 @@
 No answer here reveals whether an email address has an account.
 """
 
+from base64 import b64decode, b64encode
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -18,7 +19,10 @@ from core.database import new_id, transaction
 from core.login_records import Visitor
 from core.models import Job, OneTimeToken, SignIn, User
 from core.problems import Problem
+from core.queue import count
 from core.security import (
+    decrypt,
+    encrypt,
     hash_password,
     hash_token,
     new_token,
@@ -28,8 +32,11 @@ from core.security import (
 from core.settings import settings
 
 SESSION = timedelta(days=30)
+HALFWAY = timedelta(minutes=10)
+"""How long a person with two-step sign-in has to enter the code after the password."""
 LINK_LIFE = {"verify_email": timedelta(hours=24), "reset_password": timedelta(hours=1)}
-LINKS_AN_HOUR = 5
+EMAILS_AN_HOUR = 5
+EMAIL_JOB = b"account_email"
 
 
 def sign_up(db: Session, body: SignUp) -> None:
@@ -47,7 +54,10 @@ def sign_up(db: Session, body: SignUp) -> None:
 
 def _email(db: Session, email: str, why: str) -> None:
     """Always queues a job, and the job decides what to send, so every request looks the same."""
-    jobs.start(db, "account_email", {"email": email, "why": why}, dedupe=f"{why}:{email}")
+    # Encrypted, as the address may belong to someone who never joined BRAINS.
+    hidden = b64encode(encrypt(email.encode(), EMAIL_JOB)).decode()
+    same = f"{why}:{hash_token(email).hex()}"
+    jobs.start(db, "account_email", {"email": hidden, "why": why}, dedupe=same)
 
 
 def ask_for_reset(db: Session, email: str) -> None:
@@ -60,25 +70,19 @@ def ask_for_confirmation(db: Session, email: str) -> None:
 
 @jobs.handles("account_email")
 def send_account_email(job: Job) -> None:
-    email, why = job.input["email"], job.input["why"]
+    why = job.input["why"]
+    email = decrypt(b64decode(job.input["email"]), EMAIL_JOB).decode()
     with transaction() as db:
         user = db.scalar(select(User).where(User.email == email))
         if not user or user.status != "active":
             return
         purpose = "reset_password" if why == "reset" else "verify_email"
-        if purpose == "verify_email" and user.email_verified_at:
-            link = None
-        elif _links_this_hour(db, user.id) >= LINKS_AN_HOUR:
+        # Counted apart, so a stranger's sign-ups cannot use up a person's password resets.
+        if count(f"{why}:{hash_token(email).hex()}", 3600) > EMAILS_AN_HOUR:
             return
-        else:
-            link = _link(db, user.id, purpose)
+        confirmed = purpose == "verify_email" and user.email_verified_at
+        link = None if confirmed else _link(db, user.id, purpose)
     mail.send(email, *_words(purpose, link))
-
-
-def _links_this_hour(db: Session, user: UUID) -> int:
-    since = datetime.now(UTC) - timedelta(hours=1)
-    query = select(func.count()).where(OneTimeToken.user_id == user)
-    return db.scalar(query.where(OneTimeToken.created_at > since)) or 0
 
 
 def _link(db: Session, user: UUID, purpose: str) -> str:
@@ -164,14 +168,9 @@ def sign_in(db: Session, email: str, password: str, visitor: Visitor) -> tuple[s
     if not user.email_verified_at:
         login_records.record(db, visitor, "not_verified", email=email, user=user.id)
         _email(db, email, "sign_up")
-        raise Problem(
-            403,
-            "email_not_confirmed",
-            "Confirm your email first",
-            "We have sent you a new link.",
-            "Open the link in the email, then come back.",
-            keep=True,
-        )
+        # The same answer as a wrong password. A stranger could sign up with someone's address
+        # and then learn here whether it already had an account.
+        raise _wrong()
     return _open(db, user, visitor), user
 
 
@@ -180,19 +179,28 @@ def _wrong() -> Problem:
         401,
         "wrong_sign_in",
         "Access denied",
-        "The email or password is not right.",
-        "Try again, or reset your password.",
+        "The email or password is not right, or the email is not confirmed yet.",
+        "Try again, reset your password, or open the link we emailed you.",
         keep=True,
     )
 
 
 def _open(db: Session, user: User, visitor: Visitor) -> str:
+    """With two-step sign-in on, this session can only enter a code until one is right."""
+    # A password reset or a ban may have finished since the password was checked. The lock makes
+    # one still running wait, and then it ends this session too.
+    query = select(User.password_hash, User.status).where(User.id == user.id).with_for_update()
+    if tuple(db.execute(query).one()) != (user.password_hash, "active"):
+        raise _wrong()
     token = new_token()
-    row = SignIn(
-        user_id=user.id, token_hash=hash_token(token), expires_at=datetime.now(UTC) + SESSION
-    )
+    halfway = user.totp_on_at is not None
+    ends = datetime.now(UTC) + (HALFWAY if halfway else SESSION)
+    row = SignIn(user_id=user.id, token_hash=hash_token(token), expires_at=ends)
     db.add(row)
-    login_records.record(db, visitor, "signed_in", email=user.email, user=user.id)
+    result = "right_password" if halfway else "signed_in"
+    login_records.record(db, visitor, result, email=user.email, user=user.id)
+    if halfway:
+        return token
     write_down(db, "account.signed_in", actor=user.id, target=("session", row.id))
     return token
 
@@ -210,6 +218,13 @@ def reset_password(db: Session, token: str, password: str, visitor: Visitor) -> 
     sign_out_everywhere(db, user.id)
     login_records.record(db, visitor, "password_reset", email=user.email, user=user.id)
     write_down(db, "account.password_reset", actor=user.id, target=("user", user.id))
+
+
+def finish_sign_in(db: Session, user: User, session: SignIn, visitor: Visitor) -> str:
+    """The right code was entered after the password."""
+    login_records.record(db, visitor, "signed_in", email=user.email, user=user.id)
+    write_down(db, "account.signed_in", actor=user.id, target=("session", session.id))
+    return renew(db, session)
 
 
 def renew(db: Session, session: SignIn) -> str:
