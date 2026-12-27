@@ -1,0 +1,2 @@
+#!/bin/sh
+node scripts/secrets.mjs --staged && node scripts/check.mjs quick

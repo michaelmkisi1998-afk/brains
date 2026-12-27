@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "45"
+  },
+  "enabledPlugins": {
+    "railway@railway-skills": true,
+    "cloudflare@cloudflare": true,
+    "security-guidance@claude-plugins-official": true,
+    "expo@claude-plugins-official": true,
+    "pyright-lsp@claude-plugins-official": true
+  },
+  "autoCompactEnabled": true
+}

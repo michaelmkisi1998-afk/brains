@@ -1,0 +1,16 @@
+{
+  "name": "brains",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26" },
+  "workspaces": ["web"],
+  "scripts": {
+    "check": "node scripts/check.mjs quick",
+    "check:full": "node scripts/check.mjs full",
+    "check:local": "node scripts/check-local.mjs",
+    "secrets": "node scripts/secrets.mjs",
+    "fix": "node scripts/fix.mjs",
+    "prepare": "node scripts/hooks.mjs"
+  }
+}

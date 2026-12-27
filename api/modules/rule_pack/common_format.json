@@ -1,0 +1,14 @@
+{
+  "paper_width_cm": 21.0,
+  "paper_height_cm": 29.7,
+  "font": "Times New Roman",
+  "font_size_pt": 12,
+  "line_spacing": 1.5,
+  "justify": true,
+  "margin_left_cm": 4.0,
+  "margin_right_cm": 2.5,
+  "margin_top_cm": 2.5,
+  "margin_bottom_cm": 2.5,
+  "front_page_numbers": "roman",
+  "body_page_numbers": "arabic"
+}
