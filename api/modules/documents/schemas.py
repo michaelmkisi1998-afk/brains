@@ -89,5 +89,12 @@ class Section(Part):
 
 
 class DocumentContent(Part):
-    sections: list[Section]
+    sections: list[Section] = Field(max_length=1000)
     warnings: list[str] = []
+
+    @model_validator(mode="after")
+    def tables_fit(self) -> Self:
+        blocks = [b for s in self.sections for b in s.blocks]
+        if sum(len(b.rows) * b.columns for b in blocks if isinstance(b, Table)) > MOST_CELLS:
+            raise ValueError("The tables in this document are too large")
+        return self

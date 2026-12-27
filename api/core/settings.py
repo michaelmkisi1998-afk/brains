@@ -1,0 +1,47 @@
+"""Settings come from the environment, or from .env on this PC. There are no hidden defaults."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENV_FILE = Path(__file__).parents[2] / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="BRAINS_", env_file=ENV_FILE, extra="ignore")
+
+    environment: Literal["local", "production"]
+    web_address: str
+    """Where people open BRAINS, such as http://localhost:3000. Also the only allowed origin."""
+    database_url: SecretStr
+    """Must use the brains_app role."""
+    redis_url: SecretStr
+    encryption_key: SecretStr
+    """32 random bytes in base64."""
+    schedule_secret: SecretStr
+    mail_url: SecretStr
+    """smtp://host:port, or smtps://user:password@host:port."""
+    mail_from: str
+    trusted_proxies: int = 0
+    """How many of our own servers pass a request on before it reaches the API."""
+
+    @property
+    def secure(self) -> bool:
+        return self.environment == "production"
+
+
+class OwnerSettings(BaseSettings):
+    """Used only by migrations and the owner command, never by the running app."""
+
+    model_config = SettingsConfigDict(env_prefix="BRAINS_", env_file=ENV_FILE, extra="ignore")
+
+    migration_url: SecretStr
+    owner_email: SecretStr = SecretStr("")
+
+
+@lru_cache
+def settings() -> Settings:
+    return Settings()  # pyright: ignore[reportCallIssue]

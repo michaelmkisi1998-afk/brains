@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from modules.documents.schemas import Cell, Table
+from modules.documents.schemas import Cell, DocumentContent, Section, Table
 
 
 @pytest.mark.parametrize(
@@ -26,3 +26,9 @@ def test_huge_tables_are_refused() -> None:
 
 def test_joined_cells_that_fit_are_accepted() -> None:
     Table(columns=2, rows=[[Cell(text="", down=2), Cell(text="")], [Cell(text="")]])
+
+
+def test_many_large_tables_together_are_refused() -> None:
+    table = Table(columns=50, rows=[[]] * 400)
+    with pytest.raises(ValidationError, match="too large"):
+        DocumentContent(sections=[Section(part="body", blocks=[table] * 3)])

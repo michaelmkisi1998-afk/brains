@@ -1,9 +1,15 @@
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from threading import Timer
+from uuid import UUID, uuid4
 
 import pytest
 
+from core import sandbox
 from core.sandbox import SandboxError, _run, docx_to_pdf  # pyright: ignore[reportPrivateUsage]
+
+HANGS, FLOODS = uuid4(), uuid4()
 
 
 @pytest.mark.sandbox
@@ -20,19 +26,29 @@ def test_nothing_inside_can_reach_the_network_or_keep_files() -> None:
 
 @pytest.mark.sandbox
 def test_a_container_that_hangs_is_removed(monkeypatch: pytest.MonkeyPatch) -> None:
-    real = subprocess.run
 
-    def quick(command: list[str], **options: object) -> object:
-        if command[1] == "run":
-            options["timeout"] = 5
-        return real(command, **options)  # type: ignore[call-overload]
+    def soon(_: float, stop: Callable[[], None]) -> Timer:
+        return Timer(5, stop)
 
-    monkeypatch.setattr(subprocess, "run", quick)
+    monkeypatch.setattr(sandbox, "Timer", soon)
+    monkeypatch.setattr(sandbox, "uuid4", lambda: HANGS)
     with pytest.raises(SandboxError, match="too long"):
         _run("trap '' TERM; sleep 600", b"", 60)
-    monkeypatch.undo()
-    left = real(["docker", "ps", "-q", "--filter", "name=brains-sandbox-"], capture_output=True)
-    assert left.stdout == b""
+    assert containers(HANGS) == b""
+
+
+@pytest.mark.sandbox
+def test_too_much_output_is_cut_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sandbox, "MOST_BYTES", 1000)
+    monkeypatch.setattr(sandbox, "uuid4", lambda: FLOODS)
+    with pytest.raises(SandboxError, match="too much"):
+        _run("cat /dev/zero", b"", 20)
+    assert containers(FLOODS) == b""
+
+
+def containers(name: UUID) -> bytes:
+    command = ["docker", "ps", "-q", "--filter", f"name=brains-sandbox-{name.hex}"]
+    return subprocess.run(command, capture_output=True, check=True).stdout  # noqa: S603
 
 
 def test_the_sandbox_gets_no_folder_and_no_settings() -> None:
