@@ -110,7 +110,9 @@ GRANT UPDATE (email, password_hash, full_name, locale, status, email_verified_at
 GRANT SELECT, INSERT, UPDATE ON sessions, one_time_tokens TO brains_app;
 GRANT SELECT, INSERT ON login_events TO brains_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON recovery_codes TO brains_app;
-GRANT SELECT, UPDATE ON users TO brains_privacy;
+GRANT SELECT ON users TO brains_privacy;
+GRANT UPDATE (email, password_hash, full_name, status, email_verified_at,
+  totp_secret_enc, totp_on_at, totp_last_step) ON users TO brains_privacy;
 GRANT SELECT, DELETE ON sessions, one_time_tokens, login_events, recovery_codes TO brains_privacy;
 """)
 

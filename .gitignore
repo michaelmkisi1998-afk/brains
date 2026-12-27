@@ -29,3 +29,6 @@ playwright-report/
 # Downloaded skills. skills-lock.json lists them so they can be installed again.
 /.claude/skills/*
 !/.claude/skills/brains-*/
+
+# Made by editors
+.vscode/

@@ -1,0 +1,7 @@
+.venv
+**/__pycache__
+.*_cache
+**/test_*.py
+conftest.py
+core/slow_worker_for_tests.py
+sandbox

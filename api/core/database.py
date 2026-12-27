@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from functools import lru_cache
 from uuid import UUID
 
-from sqlalchemy import Engine, MetaData, create_engine, text
+from sqlalchemy import Engine, MetaData, Text, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session
 
 from core.problems import Problem
@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 
 
 class Base(DeclarativeBase):
+    type_annotation_map = {str: Text}  # noqa: RUF012
     metadata = MetaData(
         naming_convention={
             "ix": "ix_%(table_name)s_%(column_0_name)s",
@@ -40,6 +41,7 @@ def engine() -> Engine:
     return create_engine(
         settings().database_url.get_secret_value(),
         pool_pre_ping=True,
+        hide_parameters=True,
         connect_args={"prepare_threshold": None},
     )
 

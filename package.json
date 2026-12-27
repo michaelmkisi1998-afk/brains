@@ -3,14 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=26" },
-  "workspaces": ["web"],
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "web"
+  ],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "check": "node scripts/check.mjs quick",
     "check:full": "node scripts/check.mjs full",
     "check:local": "node scripts/check-local.mjs",
     "secrets": "node scripts/secrets.mjs",
     "fix": "node scripts/fix.mjs",
-    "prepare": "node scripts/hooks.mjs"
+    "api-client": "node scripts/api-client.mjs",
+    "owner": "uv run --directory api python -m core.owner"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1"
   }
 }

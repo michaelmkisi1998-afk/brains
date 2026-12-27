@@ -1,0 +1,22 @@
+"""The BRAINS API: uvicorn main:app"""
+
+from fastapi import FastAPI
+
+from core import requests
+from core.logs import set_up_logs
+from core.routes import router as core_routes
+from core.settings import settings
+from modules.projects.routes import router as project_routes
+
+set_up_logs()
+settings()  # Stops at once if a setting is missing.
+app = FastAPI(
+    title="BRAINS",
+    version="1",
+    openapi_url=None if settings().secure else "/api/openapi.json",
+    docs_url=None,
+    redoc_url=None,
+)
+requests.install(app)
+app.include_router(core_routes)
+app.include_router(project_routes)

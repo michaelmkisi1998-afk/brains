@@ -13,11 +13,16 @@ export function run(name, command, args, { cwd = root, env = {}, show = false } 
       stdio: show ? 'inherit' : 'pipe',
     });
     let output = '';
-    child.stdout?.on('data', (d) => { output += d; });
-    child.stderr?.on('data', (d) => { output += d; });
+    child.stdout?.on('data', (d) => {
+      output += d;
+    });
+    child.stderr?.on('data', (d) => {
+      output += d;
+    });
     child.on('error', (e) => resolve({ name, code: 1, output: String(e), seconds: 0 }));
     child.on('close', (code) =>
-      resolve({ name, code: code ?? 1, output, seconds: (Date.now() - started) / 1000 }));
+      resolve({ name, code: code ?? 1, output, seconds: (Date.now() - started) / 1000 }),
+    );
   });
 }
 

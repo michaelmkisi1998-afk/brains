@@ -25,7 +25,32 @@ services:
       interval: 2s
       retries: 30
   mail:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports: ["127.0.0.1:58025:8025", "127.0.0.1:51025:1025"]
+  files:
+    # Stands in for Cloudflare R2.
+    image: versity/versitygw@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command: posix /files
+    environment:
+      ROOT_ACCESS_KEY: local
+      ROOT_SECRET_KEY: localsecret
+    ports: ["127.0.0.1:57070:7070"]
+    volumes:
+      - files:/files
+  worker:
+    # Celery does not support Windows, so the worker runs here.
+    build: ./api
+    command: celery -A worker worker -Q quick,slow -c 2 -l WARNING
+    env_file: .env
+    environment:
+      BRAINS_DATABASE_URL: postgresql+psycopg://brains_app:local@postgres:5432/brains
+      BRAINS_REDIS_URL: redis://redis:6379/0
+      BRAINS_MAIL_URL: smtp://mail:1025
+      BRAINS_MIGRATION_URL: ""
+      BRAINS_OWNER_EMAIL: ""
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
 volumes:
   postgres:
+  files:

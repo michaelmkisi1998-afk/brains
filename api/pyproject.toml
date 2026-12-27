@@ -27,7 +27,8 @@ dev = [
     "pytest>=9",
     "ruff>=0.17",
     "pillow>=13.0.0",
-    "httpx>=0.29.0",
+    "httpx2>=2.18.2",
+    "pytest-xdist>=3.9.0",
 ]
 
 [tool.uv]
@@ -45,14 +46,14 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF", "C4", "PT"]
 "conftest.py" = ["S101"]
 
 [tool.pyright]
-include = ["core", "modules"]
+include = ["core", "modules", "main.py", "worker.py", "openapi.py", "conftest.py", "test_routes.py"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
-testpaths = ["core", "modules"]
+testpaths = ["core", "modules", "test_routes.py"]
 pythonpath = ["."]
 addopts = "-q --strict-markers"
 markers = [

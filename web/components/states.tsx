@@ -1,0 +1,33 @@
+'use client';
+
+import { Refusal } from '@/lib/api';
+import { words } from '@/lib/words';
+import { Button } from './button';
+
+/** Grey shapes, shown only if loading takes longer than a moment. */
+export function Loading() {
+  return (
+    <div role="status" className="late">
+      <span className="sr-only">{words.working}</span>
+      <div className="mb-4 h-11 w-64 max-w-full bg-panel" />
+      <div className="mb-3 h-20 bg-panel" />
+      <div className="h-20 bg-panel" />
+    </div>
+  );
+}
+
+export function Fault({ error, again }: { error: unknown; again: () => void }) {
+  const known = error instanceof Refusal ? error : undefined;
+  return (
+    <div role="alert" className="border-alert border-l-[3px] bg-panel p-6">
+      <h2 className="text-alert">{known?.title ?? words.errors.title}</h2>
+      <p className="mb-4">{known?.detail}</p>
+      {known?.code && (
+        <p className="mb-4 text-small text-dust">
+          {words.errors.code}: {known.code}
+        </p>
+      )}
+      <Button label={words.errors.again} onClick={again} />
+    </div>
+  );
+}

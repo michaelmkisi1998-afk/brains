@@ -35,10 +35,15 @@ jobs:
         with:
           node-version: 26
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: npm ci
       - run: uv sync --locked
         working-directory: api
       - if: env.FULL == 'true'
-        run: docker build -t brains-sandbox:dev api/sandbox
+        run: |
+          docker build -t brains-sandbox:dev api/sandbox &
+          docker compose up -d --wait postgres redis mail &
+          npx playwright install --with-deps chromium &
+          wait -n && wait -n && wait -n
       - if: env.FULL == 'true'
         run: npm run check:full
       - if: env.FULL != 'true'

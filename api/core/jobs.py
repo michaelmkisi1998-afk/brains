@@ -1,0 +1,162 @@
+"""Slow work. Every job is saved in Postgres first. Redis carries only its ID."""
+
+import logging
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from threading import Event, Thread
+from typing import Any, Literal
+from uuid import UUID
+
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from core.database import after_commit, new_id, transaction
+from core.models import Job
+from core.queue import send
+
+log = logging.getLogger(__name__)
+
+BEAT = 15
+SILENT = timedelta(seconds=120)
+WAITING = timedelta(seconds=60)
+
+Handler = Callable[[Job], None]
+_handlers: dict[str, tuple[Handler, Literal["quick", "slow"]]] = {}
+
+
+class CannotFinish(Exception):
+    """The job will never work, so trying again is pointless. The message is shown to people."""
+
+
+def handles(kind: str, queue: Literal["quick", "slow"] = "quick") -> Callable[[Handler], Handler]:
+    """The handler must be safe to run twice."""
+
+    def register(handler: Handler) -> Handler:
+        _handlers[kind] = (handler, queue)
+        return handler
+
+    return register
+
+
+def start(
+    db: Session,
+    kind: str,
+    data: dict[str, Any],
+    *,
+    user: UUID | None = None,
+    project: UUID | None = None,
+    dedupe: str | None = None,
+) -> UUID | None:
+    """Save a job and send it once the transaction commits. None if the same one is waiting."""
+    queue = _handlers[kind][1]
+    row = {"id": new_id(), "kind": kind, "queue": queue, "input": data, "dedupe_key": dedupe}
+    row |= {"user_id": user, "project_id": project}
+    made = db.scalar(insert(Job).values(row).on_conflict_do_nothing().returning(Job.id))
+    if made:
+        after_commit(db, lambda: send(made, queue))
+    return made
+
+
+def run(job_id: UUID) -> None:
+    """Called by the worker. Only one worker can take a job."""
+    with transaction() as db:
+        job = db.scalar(
+            update(Job)
+            .where(Job.id == job_id, Job.status == "queued")
+            .where(or_(Job.not_before.is_(None), Job.not_before <= func.now()))
+            .values(
+                status="running",
+                attempts=Job.attempts + 1,
+                started_at=func.now(),
+                heartbeat_at=func.now(),
+            )
+            .returning(Job)
+        )
+    if not job:
+        return
+    done = Event()
+    pulse = Thread(target=_beat, args=(job.id, job.attempts, done), daemon=True)
+    pulse.start()
+    try:
+        _handlers[job.kind][0](job)
+    except CannotFinish as error:
+        _finish(job, "failed", type(error).__name__, str(error))
+    except Exception as error:
+        log.exception("Job %s failed on try %s", job.id, job.attempts)
+        if job.attempts >= job.max_attempts:
+            _finish(job, "failed", type(error).__name__, "It failed several times.")
+        else:
+            _again(job, type(error).__name__)
+    else:
+        _finish(job, "succeeded")
+    finally:
+        done.set()
+
+
+def _mine(job: Job) -> Any:
+    # If this worker was thought dead and the job was given away, its answer no longer counts.
+    return (Job.id == job.id, Job.status == "running", Job.attempts == job.attempts)
+
+
+def _finish(job: Job, status: str, error: str | None = None, detail: str | None = None) -> None:
+    values: dict[str, Any] = {"status": status, "finished_at": func.now()}
+    values |= {"error_type": error, "error_detail": detail}
+    if status == "succeeded":
+        values["progress"] = 100
+    with transaction() as db:
+        db.execute(update(Job).where(*_mine(job)).values(values))
+
+
+def _again(job: Job, error: str) -> None:
+    wait = 10 * 4 ** (job.attempts - 1)  # 10 seconds, then 40.
+    later = datetime.now(UTC) + timedelta(seconds=wait)
+    with transaction() as db:
+        db.execute(
+            update(Job)
+            .where(*_mine(job))
+            .values(status="queued", not_before=later, error_type=error)
+        )
+        after_commit(db, lambda: send(job.id, job.queue, wait + 1))
+
+
+def _beat(job_id: UUID, attempt: int, done: Event) -> None:
+    while not done.wait(BEAT):
+        try:
+            with transaction() as db:
+                db.execute(
+                    update(Job)
+                    .where(Job.id == job_id, Job.status == "running", Job.attempts == attempt)
+                    .values(heartbeat_at=func.now())
+                )
+        except Exception:
+            log.exception("Could not record that job %s is alive", job_id)
+
+
+def sweep(only: UUID | None = None) -> int:
+    """Give back jobs whose worker died, and send again any that Redis lost. Safe to repeat."""
+    now = datetime.now(UTC)
+    with transaction() as db:
+        dead = (Job.status == "running", Job.heartbeat_at < now - SILENT)
+        mine = () if only is None else (Job.id == only,)
+        db.execute(
+            update(Job)
+            .where(*dead, *mine, Job.attempts >= Job.max_attempts)
+            .values(
+                status="failed",
+                finished_at=func.now(),
+                error_type="WorkerStopped",
+                error_detail="It stopped several times.",
+            )
+        )
+        db.execute(update(Job).where(*dead, *mine).values(status="queued", not_before=None))
+        waiting = db.execute(
+            select(Job.id, Job.queue)
+            .where(Job.status == "queued", *mine)
+            .where(func.coalesce(Job.not_before, Job.created_at) < now - WAITING)
+            .order_by(Job.created_at)
+            .limit(500)
+        ).all()
+    for job_id, queue in waiting:
+        send(job_id, queue)
+    return len(waiting)

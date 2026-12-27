@@ -1,0 +1,44 @@
+"""Redis: carries job IDs and counts requests. Nothing here may be the only copy."""
+
+from functools import lru_cache
+from typing import Any
+from uuid import UUID
+
+from celery import Celery  # pyright: ignore[reportMissingTypeStubs]
+from redis import Redis
+
+from core.settings import settings
+
+
+@lru_cache
+def celery() -> Celery:
+    address = settings().redis_url.get_secret_value()
+    app = Celery("brains", broker=address)
+    app.conf.update(  # pyright: ignore[reportUnknownMemberType]
+        task_ignore_result=True,
+        task_serializer="json",
+        accept_content=["json"],
+        broker_connection_retry_on_startup=True,
+        broker_transport_options={"socket_connect_timeout": 3, "socket_timeout": 10},
+        worker_prefetch_multiplier=1,
+        worker_hijack_root_logger=False,
+    )
+    return app
+
+
+def send(job_id: UUID, queue: str, wait: int = 0) -> None:
+    celery().send_task("run", args=[str(job_id)], queue=queue, countdown=wait, retry=False)  # pyright: ignore[reportUnknownMemberType]
+
+
+@lru_cache
+def _redis() -> Redis:
+    return Redis.from_url(settings().redis_url.get_secret_value(), socket_timeout=2)  # pyright: ignore[reportUnknownMemberType]
+
+
+def count(name: str, seconds: int) -> int:
+    """How many times this has happened in the current period, this time included."""
+    pipe: Any = _redis().pipeline()  # pyright: ignore[reportUnknownMemberType]
+    with pipe:
+        pipe.incr(f"count:{name}")
+        pipe.expire(f"count:{name}", seconds, nx=True)
+        return int(pipe.execute()[0])
