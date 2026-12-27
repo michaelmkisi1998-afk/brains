@@ -7,6 +7,7 @@ from pyotp.totp import TOTP
 from sqlalchemy import Engine, text
 
 from conftest import OWNER_URL, PASSWORD, Browser, Researcher
+from core import accounts, two_step
 from core.owner import mark_owner
 
 pytestmark = pytest.mark.database
@@ -66,6 +67,78 @@ def test_two_step_needs_the_password_and_cannot_be_replaced(researcher: Research
     assert client.post(START, json={"password": "wrong password"}).status_code == 401
     turn_on(client)
     assert client.post(START, json={"password": PASSWORD}).status_code == 409
+
+
+def test_nobody_can_swap_the_phone_while_it_is_being_added(
+    browser: Browser, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    email = "swap@example.com"
+    person, thief = researcher(email), browser()
+    thief.post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
+    secret = person.post(START, json={"password": PASSWORD}).json()["secret"]
+    real = two_step.password_matches
+
+    def slow(password: str, stored: str | None) -> bool:
+        assert person.post(ON, json={"code": TOTP(secret).now()}).status_code == 200
+        return real(password, stored)
+
+    monkeypatch.setattr(two_step, "password_matches", slow)
+    assert thief.post(START, json={"password": PASSWORD}).status_code == 409
+
+
+def test_starting_two_step_cannot_be_used_to_guess_the_password(researcher: Researcher) -> None:
+    client = researcher("guess-by-start@example.com")
+    got = [client.post(START, json={"password": "wrong one"}).status_code for _ in range(6)]
+    assert got == [401] * 5 + [429]
+
+
+def test_turning_it_on_ends_sessions_that_gave_no_code(
+    browser: Browser, researcher: Researcher
+) -> None:
+    email = "older-session@example.com"
+    person, older = researcher(email), browser()
+    older.post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
+    _, codes = turn_on(person)
+    assert older.post(ENTER, json={"code": codes[0]}).status_code == 401
+    assert person.get("/api/v1/me").status_code == 200
+
+
+def test_a_sign_in_while_two_step_is_turned_on_still_needs_the_code(
+    browser: Browser, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    email = "overlap@example.com"
+    person = researcher(email)
+    secret = person.post(START, json={"password": PASSWORD}).json()["secret"]
+    real = accounts.password_matches
+
+    def slow(password: str, stored: str | None) -> bool:
+        assert person.post(ON, json={"code": TOTP(secret).now()}).status_code == 200
+        return real(password, stored)
+
+    monkeypatch.setattr(accounts, "password_matches", slow)
+    got = browser().post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
+    assert (got.status_code, got.json()) == (200, {"me": None})
+
+
+def test_codes_guessed_from_many_places_stop(
+    browser: Browser, owner: Engine, researcher: Researcher
+) -> None:
+    email = "many-code-places@example.com"
+    _, codes = turn_on(researcher(email))
+    with owner.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO login_events (id, user_id, typed_email, result, address) "
+                "SELECT uuidv7(), id, email, 'wrong_code', '198.51.100.' || n "
+                "FROM users, generate_series(1, 50) n WHERE email = :e"
+            ),
+            {"e": email},
+        )
+    body = {"email": email, "password": PASSWORD}
+    for address, answer in (("192.0.2.50", 429), ("testclient", 200)):
+        client = browser(address)
+        client.post("/api/v1/auth/sign-in", json=body)
+        assert client.post(ENTER, json={"code": codes[0]}).status_code == answer, address
 
 
 def test_a_stolen_password_is_not_enough(

@@ -8,7 +8,7 @@ from pyotp.totp import TOTP
 from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
-from core import login_records
+from core import accounts, login_records
 from core.account_schemas import TwoStepStart
 from core.activity import write_down
 from core.login_records import Visitor
@@ -28,6 +28,9 @@ def begin(db: Session, user: User, password: str, visitor: Visitor) -> TwoStepSt
     if not password_matches(password, user.password_hash):
         login_records.record(db, visitor, "wrong_password", email=user.email, user=user.id)
         raise Problem(401, "wrong_password", "The password is not right", keep=True)
+    # Read again and locked. Otherwise someone with the password could replace the phone while
+    # the real person is turning this on.
+    db.refresh(user, with_for_update=True)
     if user.totp_on_at:
         raise Problem(409, "already_on", "Two-step sign-in is already on")
     secret = random_base32()
@@ -37,9 +40,11 @@ def begin(db: Session, user: User, password: str, visitor: Visitor) -> TwoStepSt
 
 
 def turn_on(db: Session, user: User, session: SignIn, code: str, visitor: Visitor) -> list[str]:
+    db.refresh(user, with_for_update=True)
     if user.totp_on_at or not user.totp_secret_enc:
         raise Problem(409, "not_started", "Start two-step sign-in first")
     _check(db, user, code, visitor, recovery=False)
+    accounts.sign_out_everywhere(db, user.id, but=session.id)  # They never gave a code.
     user.totp_on_at = session.two_step_at = datetime.now(UTC)
     codes = ["-".join(_letters(5) for _ in range(2)) for _ in range(RECOVERY_CODES)]
     db.execute(delete(RecoveryCode).where(RecoveryCode.user_id == user.id))

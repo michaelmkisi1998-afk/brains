@@ -1,9 +1,13 @@
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import timedelta
+from threading import Event
+from time import sleep
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 
 from conftest import PASSWORD, Browser, Post, Researcher
 from core import accounts
@@ -95,20 +99,127 @@ def test_a_sign_in_during_a_reset_does_not_survive_it(
     assert thief.get("/api/v1/me").status_code == 401
 
 
+def test_a_sign_in_waits_for_a_reset_still_being_saved(
+    browser: Browser, post: Post, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    email = "race-2@example.com"
+    researcher(email)
+    person, thief = browser(), browser()
+    person.post("/api/v1/auth/password-reset", json={"email": email})
+    new = {"token": post.link(email), "password": "mvua-kubwa-dodoma"}
+    changed = Event()
+    real_match, real_end = accounts.password_matches, accounts.sign_out_everywhere
+
+    def pause(db: Session, user: UUID) -> None:
+        changed.set()  # The new password is written, but not saved yet.
+        sleep(1)
+        real_end(db, user)
+
+    with ThreadPoolExecutor(1) as pool:
+        resets: list[Future[int]] = []
+
+        def slow(password: str, stored: str | None) -> bool:
+            right = real_match(password, stored)
+            finish = "/api/v1/auth/password-reset/finish"
+            resets.append(pool.submit(lambda: person.post(finish, json=new).status_code))
+            assert changed.wait(20)
+            return right
+
+        monkeypatch.setattr(accounts, "password_matches", slow)
+        monkeypatch.setattr(accounts, "sign_out_everywhere", pause)
+        assert sign_in(thief, email) == 401
+        assert resets[0].result() == 200
+
+
+def test_a_ban_during_a_sign_in_stops_it(
+    browser: Browser, owner: Engine, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    email = "banned-meanwhile@example.com"
+    researcher(email)
+    real = accounts.password_matches
+
+    def slow(password: str, stored: str | None) -> bool:
+        with owner.begin() as c:
+            c.execute(text("UPDATE users SET status = 'banned' WHERE email = :e"), {"e": email})
+        return real(password, stored)
+
+    monkeypatch.setattr(accounts, "password_matches", slow)
+    assert sign_in(browser(), email) == 401
+
+
+def test_a_strangers_wait_does_not_show_when_the_person_signs_in(
+    browser: Browser, researcher: Researcher
+) -> None:
+    email = "watched@example.com"
+    researcher(email)
+    stranger = browser("203.0.113.77")
+    for _ in range(5):
+        sign_in(stranger, email, "wrong password")
+    assert sign_in(browser(), email) == 200
+    assert sign_in(stranger, email, "wrong password") == 429
+
+
+def test_one_place_cannot_try_many_accounts(browser: Browser, owner: Engine) -> None:
+    with owner.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO login_events (id, typed_email, result, address) "
+                "SELECT uuidv7(), n || '@example.com', 'wrong_password', '203.0.113.88' "
+                "FROM generate_series(1, 99) n"
+            )
+        )
+    client = browser("203.0.113.88")
+    assert sign_in(client, "one-more@example.com") == 401
+    assert sign_in(client, "two-more@example.com") == 429
+    assert sign_in(browser("203.0.113.89"), "two-more@example.com") == 401
+
+
+def test_one_place_cannot_send_floods_of_email(browser: Browser) -> None:
+    client = browser()
+    path = "/api/v1/auth/password-reset"
+    got = [client.post(path, json={"email": f"f{n}@example.com"}).status_code for n in range(61)]
+    assert got == [202] * 60 + [429]
+
+
+def test_a_link_cannot_be_used_to_guess_the_password(browser: Browser, post: Post) -> None:
+    client, email = browser(), "guess-by-link@example.com"
+    body = {"full_name": "X", "email": email, "password": PASSWORD}
+    client.post("/api/v1/auth/sign-up", json=body)
+    wrong = {"token": post.link(email), "password": "wrong password"}
+    path = "/api/v1/auth/confirm-email"
+    assert [client.post(path, json=wrong).status_code for _ in range(6)] == [401] * 5 + [429]
+
+
+def test_a_reset_ends_every_other_link(
+    browser: Browser, post: Post, researcher: Researcher
+) -> None:
+    client, email = browser(), "two-links@example.com"
+    researcher(email)
+    links: list[str] = []
+    for _ in range(2):
+        client.post("/api/v1/auth/password-reset", json={"email": email})
+        links.append(post.link(email))
+    path = "/api/v1/auth/password-reset/finish"
+    new = "mvua-kubwa-dodoma"
+    got = [client.post(path, json={"token": t, "password": new}).status_code for t in links]
+    assert got == [200, 410]
+
+
 def test_a_character_that_cannot_be_saved_is_refused(browser: Browser) -> None:
     body = {"full_name": "a\x00b", "email": "nul@example.com", "password": PASSWORD}
     got = browser().post("/api/v1/auth/sign-up", json=body)
     assert (got.status_code, got.json()["detail"]) == (422, "Check: full_name.")
 
 
+@pytest.mark.parametrize("path", ["sign-out", "sign-out-everywhere"])
 def test_signing_out_clears_the_secure_cookie(
-    researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+    researcher: Researcher, monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:
-    client = researcher("cookie@example.com")
+    client = researcher(f"cookie-{path}@example.com")
     token = client.cookies["brains"]
     monkeypatch.setattr(settings(), "environment", "production")
     secure = {"cookie": f"__Host-brains={token}"}
-    got = client.post("/api/v1/auth/sign-out", headers=secure)
+    got = client.post(f"/api/v1/auth/{path}", headers=secure)
     assert got.status_code == 204
     cookie = got.headers["set-cookie"].lower()
     assert cookie.startswith("__host-brains=")

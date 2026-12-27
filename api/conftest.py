@@ -31,7 +31,7 @@ os.environ |= {
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine, create_engine, text  # noqa: E402
 
-from core import accounts, jobs, mail  # noqa: E402
+from core import accounts, jobs, login_records, mail  # noqa: E402
 from core.database import engine  # noqa: E402
 
 PASSWORD = "maji-safi-kijijini"  # noqa: S105
@@ -114,6 +114,8 @@ def browser(post: Post, monkeypatch: pytest.MonkeyPatch) -> Browser:
         return counts[name]
 
     monkeypatch.setattr(routes, "count", count)
+    # A slow computer must not outlast the first wait in the middle of a test.
+    monkeypatch.setattr(login_records, "FIRST_WAIT", 60)
 
     def make(address: str = "testclient") -> TestClient:
         origin = {"origin": "http://localhost:3000"}

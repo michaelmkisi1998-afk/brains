@@ -14,6 +14,7 @@ from core.requests import request_id
 
 FREE_TRIES = 5
 LOCK_AFTER = 10
+FIRST_WAIT = 5
 LOCK = timedelta(minutes=15)
 REMEMBER = timedelta(hours=24)
 ADDRESS_LIMIT = 100
@@ -71,7 +72,7 @@ def waiting_time(failures: int) -> timedelta:
         return timedelta(0)
     if failures >= LOCK_AFTER:
         return LOCK
-    return timedelta(seconds=5 * 2 ** (failures - FREE_TRIES))
+    return timedelta(seconds=FIRST_WAIT * 2 ** (failures - FREE_TRIES))
 
 
 def slow_down(db: Session, visitor: Visitor, *, email: str) -> None:
@@ -155,7 +156,9 @@ def _failures(
     assert now is not None  # noqa: S101
     since = (
         select(func.max(LoginEvent.created_at))
-        .where(whose, LoginEvent.result.in_(good))
+        # Only from the places being counted. Otherwise a stranger's wait would end early when the
+        # real person signs in, and so show that the account exists.
+        .where(whose, *only, LoginEvent.result.in_(good))
         .scalar_subquery()
     )
     count, latest = db.execute(

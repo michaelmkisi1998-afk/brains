@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import hmac
 import secrets
 import unicodedata
 from functools import lru_cache
@@ -62,6 +63,11 @@ def new_token() -> str:
 
 def hash_token(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
+
+
+def fingerprint(text: str) -> str:
+    """The same for the same text, but nobody can test guesses against it without our key."""
+    return hmac.digest(_key(), b"fingerprint:" + text.encode(), "sha256").hex()
 
 
 def encrypt(plain: bytes, belongs_to: bytes) -> bytes:

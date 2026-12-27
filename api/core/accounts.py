@@ -23,6 +23,7 @@ from core.queue import count
 from core.security import (
     decrypt,
     encrypt,
+    fingerprint,
     hash_password,
     hash_token,
     new_token,
@@ -56,8 +57,9 @@ def _email(db: Session, email: str, why: str) -> None:
     """Always queues a job, and the job decides what to send, so every request looks the same."""
     # Encrypted, as the address may belong to someone who never joined BRAINS.
     hidden = b64encode(encrypt(email.encode(), EMAIL_JOB)).decode()
-    same = f"{why}:{hash_token(email).hex()}"
-    jobs.start(db, "account_email", {"email": hidden, "why": why}, dedupe=same)
+    jobs.start(
+        db, "account_email", {"email": hidden, "why": why}, dedupe=f"{why}:{fingerprint(email)}"
+    )
 
 
 def ask_for_reset(db: Session, email: str) -> None:
@@ -78,7 +80,7 @@ def send_account_email(job: Job) -> None:
             return
         purpose = "reset_password" if why == "reset" else "verify_email"
         # Counted apart, so a stranger's sign-ups cannot use up a person's password resets.
-        if count(f"{why}:{hash_token(email).hex()}", 3600) > EMAILS_AN_HOUR:
+        if count(f"{why}:{fingerprint(email)}", 3600) > EMAILS_AN_HOUR:
             return
         confirmed = purpose == "verify_email" and user.email_verified_at
         link = None if confirmed else _link(db, user.id, purpose)
@@ -167,9 +169,8 @@ def sign_in(db: Session, email: str, password: str, visitor: Visitor) -> tuple[s
         raise Problem(403, "banned", "This account is banned", "Contact BRAINS support.", keep=True)
     if not user.email_verified_at:
         login_records.record(db, visitor, "not_verified", email=email, user=user.id)
-        _email(db, email, "sign_up")
-        # The same answer as a wrong password. A stranger could sign up with someone's address
-        # and then learn here whether it already had an account.
+        # The same answer and work as a wrong password. A stranger could sign up with someone's
+        # address and then learn here whether it already had an account.
         raise _wrong()
     return _open(db, user, visitor), user
 
@@ -187,10 +188,12 @@ def _wrong() -> Problem:
 
 def _open(db: Session, user: User, visitor: Visitor) -> str:
     """With two-step sign-in on, this session can only enter a code until one is right."""
-    # A password reset or a ban may have finished since the password was checked. The lock makes
-    # one still running wait, and then it ends this session too.
-    query = select(User.password_hash, User.status).where(User.id == user.id).with_for_update()
-    if tuple(db.execute(query).one()) != (user.password_hash, "active"):
+    # A password reset, a ban or two-step sign-in may have been saved since the password was
+    # checked. Locked, so that one still being saved is waited for.
+    checked = user.password_hash
+    db.flush()
+    db.refresh(user, with_for_update=True)
+    if (user.password_hash, user.status) != (checked, "active"):
         raise _wrong()
     token = new_token()
     halfway = user.totp_on_at is not None
@@ -240,9 +243,8 @@ def sign_out(db: Session, session: SignIn) -> None:
     write_down(db, "account.signed_out", actor=session.user_id, target=("session", session.id))
 
 
-def sign_out_everywhere(db: Session, user: UUID) -> None:
+def sign_out_everywhere(db: Session, user: UUID, *, but: UUID | None = None) -> None:
     values: dict[str, Any] = {"revoked_at": func.now()}
-    db.execute(
-        update(SignIn).where(SignIn.user_id == user, SignIn.revoked_at.is_(None)).values(values)
-    )
+    theirs = update(SignIn).where(SignIn.user_id == user, SignIn.revoked_at.is_(None))
+    db.execute((theirs.where(SignIn.id != but) if but else theirs).values(values))
     write_down(db, "account.signed_out_everywhere", actor=user, target=("user", user))
