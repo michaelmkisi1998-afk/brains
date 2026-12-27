@@ -19,15 +19,24 @@ class Run(Part):
     underline: bool = False
     raised: bool = False
     lowered: bool = False
+    unsure: bool = False
+    """Read from a picture of the page, and it may be wrong."""
 
 
-class Heading(Part):
+class Placed(Part):
+    page: int | None = Field(default=None, ge=1)
+    """Where it starts in the original file, counted from 1."""
+
+
+class Heading(Placed):
     kind: Literal["heading"] = "heading"
     level: int = Field(ge=1, le=6)
     text: str
+    unsure: bool = False
+    """It only looks like a heading, so the researcher checks it first."""
 
 
-class Paragraph(Part):
+class Paragraph(Placed):
     kind: Literal["paragraph"] = "paragraph"
     runs: list[Run]
     layout: Literal["normal", "centre", "left", "hanging"] = "normal"
@@ -38,9 +47,10 @@ class Cell(Part):
     text: str
     across: int = Field(default=1, ge=1, le=MOST_COLUMNS)
     down: int = Field(default=1, ge=1)
+    unsure: bool = False
 
 
-class Table(Part):
+class Table(Placed):
     kind: Literal["table"] = "table"
     caption: str | None = None
     rows: list[list[Cell]]
@@ -65,14 +75,14 @@ class Table(Part):
         return self
 
 
-class Figure(Part):
+class Figure(Placed):
     kind: Literal["figure"] = "figure"
     caption: str | None = None
     image: bytes
     width_cm: float = Field(gt=0)
 
 
-class Contents(Part):
+class Contents(Placed):
     """A list that BRAINS fills in: contents, tables or figures."""
 
     kind: Literal["contents"] = "contents"
@@ -88,9 +98,29 @@ class Section(Part):
     blocks: list[Block]
 
 
+Lost = Literal[
+    "text_box",
+    "comment",
+    "footnote",
+    "endnote",
+    "equation",
+    "chart",
+    "drawing",
+    "picture",
+    "embedded_file",
+    "tracked_change",
+    "header_or_footer",
+    "page",
+]
+
+
 class DocumentContent(Part):
     sections: list[Section] = Field(max_length=1000)
     warnings: list[str] = []
+    lost: dict[Lost, Annotated[int, Field(ge=1)]] = {}
+    """What the file had and this does not. The researcher sees the whole list."""
+    pages: int | None = Field(default=None, ge=1)
+    used_ocr: bool = False
 
     @model_validator(mode="after")
     def tables_fit(self) -> Self:
