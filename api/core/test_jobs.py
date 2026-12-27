@@ -105,6 +105,8 @@ def test_a_killed_worker_and_a_lost_message(
 
     assert slow.HANDLER
     gate, log = tmp_path / "open", tmp_path / "log"
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM jobs"))  # The sweep below counts any that other tests left.
 
     # 1. The message to Redis is lost. Nothing happens until the sweep sends it again.
     def lost(id: UUID, queue: str, wait: int = 0) -> None:
