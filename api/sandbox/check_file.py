@@ -85,11 +85,19 @@ def _check_archive(data: bytes, budget: Budget, *, inside: bool) -> tuple[set[st
             parts = archive.infolist()
             _check_names(parts)
             types: dict[str, str] = {}
+            to_click: dict[str, set[str]] = {}
+            opened: dict[str, set[str]] = {}
             for part in parts:
-                content = _read(archive, part, budget)
+                content, name = _read(archive, part, budget), part.filename.lower()
                 if part.filename == "[Content_Types].xml":
                     types = _types(content)
-                _check_part(part.filename.lower(), content, budget, inside=inside)
+                elif name.endswith(".rels"):
+                    to_click[name.replace("_rels/", "").removesuffix(".rels")] = _links(content)
+                elif name.endswith(".xml"):
+                    opened[name] = _opened(content)
+                _check_part(name, content, budget, inside=inside)
+            if any(ids & opened.get(name, set()) for name, ids in to_click.items()):
+                raise Refused("remote")
             return {p.filename for p in parts}, types
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, struct.error) as error:
         raise Refused("broken") from error
@@ -151,50 +159,161 @@ def _types(xml: bytes) -> dict[str, str]:
     """What each part says it is."""
     found: dict[str, str] = {}
 
-    def element(values: dict[str, str]) -> None:
+    def element(_: str, values: dict[str, str]) -> None:
         kind = values.get("ContentType", "")
         if "macroenabled" in kind.lower() or "vbaproject" in kind.lower():
             raise Refused("macros")
+        # Only parts called .xml are read for things that Word would load.
+        named = values.get("PartName", "." + values.get("Extension", ""))
+        word = "wordprocessingml" in kind.lower() and kind.lower().endswith("+xml")
+        if word and not named.lower().endswith(".xml"):
+            raise Refused("names")
         found[values.get("PartName", f"*{len(found)}")] = kind
 
     _each_element(xml, element)
     return found
 
 
-def _check_links(xml: bytes) -> None:
+def _links(xml: bytes) -> set[str]:
     """Word opens some linked things by itself, such as a template, and one may hold macros.
 
-    A web address to click and a picture on a website cannot. A template on the writer's own
-    computer is common, and means nothing on any other computer.
+    A web address to click and a picture on a website cannot, so they pass. This returns their
+    IDs. A template on the writer's own computer is common, and means nothing on any other.
     """
+    passed: set[str] = set()
 
-    def element(values: dict[str, str]) -> None:
+    def element(_: str, values: dict[str, str]) -> None:
+        kind = values.get("Type", "").rsplit("/", 1)[-1].lower()
+        if kind == "afchunk":  # A whole web page or other file, which Word adds as it opens.
+            raise Refused("remote")
         if values.get("TargetMode", "").strip().lower() != "external":
             return
-        kind = values.get("Type", "").rsplit("/", 1)[-1]
-        target = unquote(values.get("Target", "")).strip()
-        on_website = re.match(r"https?://", target, re.IGNORECASE)
-        if kind == "hyperlink" or (kind == "image" and on_website):
-            return
-        on_drive = re.match(r"(file:///)?[a-z]:[\\/]", target, re.IGNORECASE)
-        beside_it = ":" not in target and not target.startswith(("/", "\\"))
-        if not (on_drive or beside_it):
+        target = unquote(values.get("Target", ""))
+        if kind == "hyperlink" or (kind == "image" and _on_website(target)):
+            if _on_network(target):
+                raise Refused("remote")
+            passed.add(values.get("Id", ""))
+        elif _elsewhere(target):
             raise Refused("remote")
 
     _each_element(xml, element)
+    return passed
 
 
-def _each_element(xml: bytes, look: Callable[[dict[str, str]], None]) -> None:
+def _tight(target: str) -> str:
+    return re.sub(r"[\s\x00-\x1f]", "", target).lower()
+
+
+def _on_website(target: str) -> bool:
+    return _tight(target).startswith(("http://", "https://"))
+
+
+def _on_network(target: str) -> bool:
+    """A shared folder. Windows sends the reader's sign-in details to it."""
+    place = _tight(target)
+    if place.startswith("file:"):
+        return not re.match(r"file:(///|//localhost/|/)?(?![/\\])", place)
+    return bool(re.match(r"[/\\]{2}", place))
+
+
+def _elsewhere(target: str) -> bool:
+    named = re.match(r"[a-z][a-z0-9+.-]+:", _tight(target))  # Two letters or more: not a drive.
+    return _on_network(target) or bool(named and named.group() != "file:")
+
+
+OPENS = ("attachedTemplate", "OLEObject", "control", "sourceFileName", "dataSource", "src")
+CODE = ("instrText", "delInstrText")
+FIELDS = ("INCLUDEPICTURE", "INCLUDETEXT", "INCLUDE", "IMPORT", "LINK", "RD", "DATABASE")
+
+
+def _opened(xml: bytes) -> set[str]:
+    """Refuses fields that load something from elsewhere. Returns the links that Word opens."""
+    ids: set[str] = set()
+    fields: list[Field] = []
+
+    def element(name: str, values: dict[str, str]) -> None:
+        name = name.rsplit(":", 1)[-1]
+        inside = {key.rsplit(":", 1)[-1]: value for key, value in values.items()}
+        if name in ("altChunk", "subDoc"):
+            raise Refused("remote")
+        if name in OPENS:
+            ids.add(inside.get("id", ""))
+        elif name == "fldSimple":
+            Field(inside.get("instr", "")).check()
+        elif name == "fldChar":
+            step = inside.get("fldCharType", "")
+            if step == "begin":
+                if fields and not fields[-1].done:
+                    fields[-1].nested = True
+                fields.append(Field())
+            elif fields:
+                fields[-1].check()
+                if step == "end":
+                    fields.pop()
+
+    def words(name: str, text: str) -> None:
+        if fields and name.rsplit(":", 1)[-1] in CODE:
+            fields[-1].code += text
+
+    _each_element(xml, element, words)
+    for field in fields:
+        field.check()
+    return ids
+
+
+class Field:
+    """A field is a small command in the text, such as a page number or a linked picture."""
+
+    def __init__(self, code: str = "") -> None:
+        self.code, self.nested, self.done = code, False, False
+
+    def check(self) -> None:
+        if self.done:
+            return
+        self.done = True
+        words = re.findall(r'["\u201c\u201d]([^"\u201c\u201d]*)["\u201c\u201d]|(\S+)', self.code)
+        kind = "".join(words[0]).upper() if words else ""
+        if kind in ("DDE", "DDEAUTO"):
+            raise Refused("remote")  # It starts another program.
+        if kind not in (*FIELDS, "HYPERLINK"):
+            return
+        if self.nested and kind != "HYPERLINK":
+            raise Refused("remote")  # Another field writes the address, so it cannot be read here.
+        for quoted, bare in words[1:]:
+            if re.match(r"\\[^\\]", bare):
+                continue  # A switch, such as \\* MERGEFORMAT.
+            target = quoted or bare
+            far = _on_network(target) if kind == "HYPERLINK" else _elsewhere(target)
+            if far and not (kind == "INCLUDEPICTURE" and _on_website(target)):
+                raise Refused("remote")
+
+
+def _each_element(
+    xml: bytes,
+    look: Callable[[str, dict[str, str]], None],
+    words: Callable[[str, str], None] | None = None,
+) -> None:
     """Office files never define their own XML words, so refuse that."""
+    inside: list[str] = []
 
-    def element(_: str, values: dict[str, str]) -> None:
-        look(values)
+    def element(name: str, values: dict[str, str]) -> None:
+        inside.append(name)
+        look(name, values)
+
+    def end(_: str) -> None:
+        inside.pop()
+
+    def text(data: str) -> None:
+        if words:
+            words(inside[-1], data)
 
     def doctype(*_: Any) -> None:
         raise Refused("broken")
 
     parser = expat.ParserCreate()
     parser.StartElementHandler = element
+    parser.EndElementHandler = end
+    parser.CharacterDataHandler = text
     parser.StartDoctypeDeclHandler = doctype
     try:
         parser.Parse(xml, True)
@@ -205,8 +324,6 @@ def _each_element(xml: bytes, look: Callable[[dict[str, str]], None]) -> None:
 def _check_part(name: str, content: bytes, budget: Budget, *, inside: bool) -> None:
     if name.endswith(("vbaproject.bin", "vbadata.xml")):
         raise Refused("macros")
-    if name.endswith(".rels"):
-        _check_links(content)
     if content.startswith(OLE):
         if _utf16("_VBA_PROJECT") in content:
             raise Refused("macros")
