@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "web/**",
+      "scripts/**",
+      "tests/**",
+      "*.json",
+      "!**/.next",
+      "!**/api-types.ts",
+      "!**/next-env.d.ts",
+      "!**/package-lock.json"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": { "domains": { "next": "recommended", "react": "recommended" } }
+}

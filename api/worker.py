@@ -1,0 +1,16 @@
+"""The background worker: celery -A worker worker -Q quick,slow"""
+
+from uuid import UUID
+
+from core import accounts as accounts  # Registers its jobs.
+from core.jobs import run
+from core.logs import set_up_logs
+from core.queue import celery
+
+set_up_logs()
+app = celery()
+
+
+@app.task(name="run")  # pyright: ignore[reportUnknownMemberType, reportUntypedFunctionDecorator]
+def run_job(job_id: str) -> None:
+    run(UUID(job_id))

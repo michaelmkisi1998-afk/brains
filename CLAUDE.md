@@ -7,7 +7,7 @@
 - `docs/Tools.md`: tools and integrations.
 - `docs/RULE-PACK.md`: university rules and sources.
 - `docs/ARCHITECTURE.md`: the approved system design.
-- `docs/DATABASE.md`: the database design (not deployed). `docs/schema.sql` is its SQL draft.
+- `docs/DATABASE.md`: the database design (not live). `api/migrations/` holds what is built, `docs/schema.sql` the draft for the rest.
 - `docs/UI_UX.md`: screens, military wording, the realistic 3D game world, sign-in tips, components and interaction rules. `docs/pictures/` shows layout only; its robots were rejected.
 - `docs/ADMIN.md`: the owner and admin side, and all its controls.
 - `docs/STATA-NOTES.md`: Stata tips for the RUN folder and output reader (Phase 6).

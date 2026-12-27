@@ -1,0 +1,2 @@
+# The same line endings on every computer, so the checks give the same answer.
+* text=auto eol=lf

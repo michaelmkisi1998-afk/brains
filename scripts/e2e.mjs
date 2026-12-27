@@ -1,0 +1,113 @@
+// Browser tests on the built site, with their own database, queue and ports.
+// Add --built to use the last build again. Other words go to Playwright.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, openSync } from 'node:fs';
+import { join } from 'node:path';
+import { root, run } from './run.mjs';
+
+const node = process.execPath;
+const api = join(root, 'api');
+const web = join(root, 'web');
+const next = join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
+const built = process.argv.includes('--built');
+const database = (role) => `postgresql+psycopg://${role}:local@127.0.0.1:55432/brains_browser_test`;
+const env = {
+  BRAINS_ENVIRONMENT: 'local',
+  BRAINS_WEB_ADDRESS: 'http://localhost:3001',
+  BRAINS_DATABASE_URL: database('brains_app'),
+  BRAINS_MIGRATION_URL: database('brains_owner'),
+  BRAINS_REDIS_URL: 'redis://127.0.0.1:56379/8',
+  BRAINS_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  BRAINS_SCHEDULE_SECRET: randomBytes(32).toString('base64'),
+  BRAINS_MAIL_URL: 'smtp://127.0.0.1:51025',
+  BRAINS_MAIL_FROM: 'BRAINS <no-reply@brains.example>',
+  BRAINS_TRUSTED_PROXIES: '0',
+  BRAINS_API_URL: 'http://127.0.0.1:8011',
+};
+
+async function must(name, command, args, cwd = root) {
+  const { code, output } = await run(name, command, args, { cwd, env });
+  if (code !== 0) {
+    console.error(`${name} failed\n${output}`);
+    process.exit(1);
+  }
+}
+const sql = (text) => [
+  ...['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'brains_owner', '-d', 'postgres'],
+  ...['-v', 'ON_ERROR_STOP=1', '-c', text],
+];
+
+await Promise.all([
+  built || must('web build', node, [next, 'build'], web),
+  (async () => {
+    await must(
+      'old test database',
+      'docker',
+      sql('DROP DATABASE IF EXISTS brains_browser_test WITH (FORCE)'),
+    );
+    await must('test database', 'docker', sql('CREATE DATABASE brains_browser_test'));
+    await must('test queue', 'docker', [
+      'compose',
+      'exec',
+      '-T',
+      'redis',
+      'redis-cli',
+      '-n',
+      '8',
+      'flushdb',
+    ]);
+    await must('migrations', 'uv', ['run', 'alembic', 'upgrade', 'head'], api);
+  })(),
+]);
+
+const python = join(
+  api,
+  '.venv',
+  ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']),
+);
+mkdirSync(join(root, 'tmp'), { recursive: true });
+const log = openSync(join(root, 'tmp', 'browser-test-servers.log'), 'w');
+const start = (command, args, cwd) =>
+  spawn(command, args, {
+    cwd,
+    env: { ...process.env, ...env },
+    stdio: ['ignore', log, log],
+  });
+const programs = [
+  start(
+    python,
+    ['-m', 'uvicorn', 'main:app', '--port', '8011', '--no-access-log', '--log-level', 'warning'],
+    api,
+  ),
+  start(
+    python,
+    ['-m', 'celery', '-A', 'worker', 'worker', '-P', 'solo', '-Q', 'quick,slow', '-l', 'ERROR'],
+    api,
+  ),
+  start(node, [next, 'start', '--hostname', 'localhost', '--port', '3001'], web),
+];
+let code = 1;
+try {
+  const end = Date.now() + 40_000;
+  for (const site of [env.BRAINS_API_URL, env.BRAINS_WEB_ADDRESS]) {
+    while (
+      !(await fetch(`${site}/api/health`).then(
+        (r) => r.ok,
+        () => false,
+      ))
+    ) {
+      if (Date.now() > end)
+        throw new Error('The test site did not start. See tmp/browser-test-servers.log');
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+  const playwright = join(root, 'node_modules', '@playwright', 'test', 'cli.js');
+  const args = [playwright, 'test', ...process.argv.slice(2).filter((a) => a !== '--built')];
+  ({ code } = await run('browser tests', node, args, { show: true, env }));
+} catch (error) {
+  console.error(error);
+} finally {
+  for (const p of programs) p.kill();
+}
+process.exit(code);

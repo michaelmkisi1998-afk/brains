@@ -11,7 +11,9 @@ const found = existsSync(winget)
 const gitleaks = found[0] ?? 'gitleaks';
 
 const staged = process.argv.includes('--staged');
-const args = staged ? ['git', '--staged', '--redact', '--no-banner'] : ['git', '--redact', '--no-banner'];
+const args = staged
+  ? ['git', '--staged', '--redact', '--no-banner']
+  : ['git', '--redact', '--no-banner'];
 const { code, output } = await run('secrets', gitleaks, args);
 if (code !== 0) console.log(output);
 console.log(code === 0 ? 'pass  secret scan' : 'FAIL  secret scan');

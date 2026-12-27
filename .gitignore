@@ -22,6 +22,7 @@ coverage/
 test-results/
 playwright-report/
 *.tsbuildinfo
+next-env.d.ts
 *.log
 /tmp/
 .claude/settings.local.json
@@ -29,3 +30,6 @@ playwright-report/
 # Downloaded skills. skills-lock.json lists them so they can be installed again.
 /.claude/skills/*
 !/.claude/skills/brains-*/
+
+# Made by editors
+.vscode/

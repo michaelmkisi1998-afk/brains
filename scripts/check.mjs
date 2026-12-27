@@ -12,20 +12,35 @@ const quick = [
   run('python lint', 'uv', ['run', 'ruff', 'check', '.'], api),
   run('python types', 'uv', ['run', 'pyright'], api),
   run('python tests', 'uv', ['run', 'pytest', '-m', 'not sandbox and not database'], api),
+  run(
+    'starts with only the live packages',
+    'uv',
+    ['run', '--isolated', '--no-dev', '--locked', 'python', 'live_start.py'],
+    api,
+  ),
+  run('api client is current', node, ['scripts/api-client.mjs', '--check']),
 ];
 if (existsSync(join(root, 'web', 'package.json'))) {
   const web = { cwd: join(root, 'web') };
   quick.push(
     run('web format and lint', node, [bin('@biomejs/biome/bin/biome'), 'check', '.']),
-    run('web types', node, [bin('typescript/bin/tsc'), '--noEmit'], web),
+    run('web page types', node, [bin('next/dist/bin/next'), 'typegen'], web).then((made) =>
+      made.code ? made : run('web types', node, [bin('typescript/bin/tsc'), '--noEmit'], web),
+    ),
     run('web tests', node, [bin('vitest/vitest.mjs'), 'run'], web),
   );
 }
 let ok = await together(quick);
 
 if (full && ok) {
-  // One after another: they share Docker, the database and this computer's memory.
-  ok = await together([run('sandbox tests', 'uv', ['run', 'pytest', '-m', 'sandbox'], api)]);
-  ok = (await together([run('database tests', 'uv', ['run', 'pytest', '-m', 'database'], api)])) && ok;
+  const pytest = (kind) => ['run', 'pytest', '-n', '3', '-m', kind];
+  ok = await together([
+    run('sandbox tests', 'uv', pytest('sandbox'), api),
+    run('database tests', 'uv', pytest('database'), api),
+    run('python packages with known faults', 'uv', ['audit', '--locked', '--no-dev'], api),
+    run('web packages with known faults', node, [process.env.npm_execpath, 'audit', '--omit=dev']),
+  ]);
+  // On its own: it builds the site and opens three browsers.
+  ok = (await together([run('browser tests', node, ['scripts/e2e.mjs'])])) && ok;
 }
 process.exit(ok ? 0 : 1);

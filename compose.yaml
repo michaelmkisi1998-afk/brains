@@ -1,0 +1,64 @@
+# Everything BRAINS needs on this PC, reachable from this PC only.
+# These passwords protect nothing but local test data.
+name: brains
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: brains_owner
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: brains
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./api/migrations/roles.sql:/docker-entrypoint-initdb.d/1-roles.sql:ro
+      - ./scripts/local-passwords.sql:/docker-entrypoint-initdb.d/2-passwords.sql:ro
+    healthcheck:
+      test: pg_isready -U brains_owner -h 127.0.0.1
+      interval: 2s
+      retries: 30
+  redis:
+    image: redis:8-alpine
+    ports: ["127.0.0.1:56379:6379"]
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 30
+  mail:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports: ["127.0.0.1:58025:8025", "127.0.0.1:51025:1025"]
+  files:
+    # Stands in for Cloudflare R2.
+    image: versity/versitygw@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command: posix /files
+    environment:
+      ROOT_ACCESS_KEY: local
+      ROOT_SECRET_KEY: localsecret
+    ports: ["127.0.0.1:57070:7070"]
+    volumes:
+      - files:/files
+  worker:
+    # Celery does not support Windows, so the worker runs here.
+    build: ./api
+    command: celery -A worker worker -Q quick,slow -c 2 -l WARNING
+    env_file:
+      - path: .env
+        required: false # GitHub starts only the other services, and has no .env.
+    environment:
+      BRAINS_DATABASE_URL: postgresql+psycopg://brains_app:local@postgres:5432/brains
+      BRAINS_REDIS_URL: redis://redis:6379/0
+      BRAINS_MAIL_URL: smtp://mail:1025
+      BRAINS_MIGRATION_URL: ""
+      BRAINS_OWNER_EMAIL: ""
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A worker inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 20s
+      start_period: 60s
+      start_interval: 3s
+volumes:
+  postgres:
+  files:
