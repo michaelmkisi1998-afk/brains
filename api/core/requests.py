@@ -5,6 +5,7 @@ import logging
 import time
 from contextvars import ContextVar
 from hashlib import sha256
+from ipaddress import IPv6Address, ip_address
 from uuid import UUID
 
 from fastapi import FastAPI, Request
@@ -31,8 +32,19 @@ def client_address(request: Request) -> str | None:
     if hops:
         chain = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",")]
         if len(chain) >= hops and chain[-hops]:
-            return chain[-hops][:45]
-    return request.client.host if request.client else None
+            return _in_full(chain[-hops][:45])
+    return _in_full(request.client.host) if request.client else None
+
+
+def _in_full(address: str) -> str:
+    """IPv6 without shortening, so that addresses on one network begin alike."""
+    try:
+        found = ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(found, IPv6Address) and found.ipv4_mapped:
+        return str(found.ipv4_mapped)
+    return found.exploded
 
 
 def _answer(problem: Problem) -> JSONResponse:

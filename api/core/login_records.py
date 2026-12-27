@@ -18,6 +18,7 @@ LOCK = timedelta(minutes=15)
 REMEMBER = timedelta(hours=24)
 ADDRESS_LIMIT = 100
 """High, because a whole computer lab can share one internet address."""
+IPV6_NETWORK = len("2001:0db8:0000:0001:")
 ACCOUNT_LIMIT = 50
 """Wrong tries on one account from everywhere together, so guessing from many places also stops."""
 WRONG = ("wrong_password", "not_verified")
@@ -28,6 +29,19 @@ WRONG = ("wrong_password", "not_verified")
 class Visitor:
     address: str | None
     user_agent: str | None
+
+    @property
+    def place(self) -> str | None:
+        """The address, or the network for IPv6, where one home has countless addresses."""
+        if self.address and ":" in self.address:
+            return self.address[:IPV6_NETWORK]
+        return self.address
+
+
+def _same_place(visitor: Visitor) -> ColumnElement[bool]:
+    if visitor.place and visitor.place != visitor.address:
+        return LoginEvent.address.startswith(visitor.place, autoescape=True)
+    return LoginEvent.address.is_not_distinct_from(visitor.address)
 
 
 def record(
@@ -66,11 +80,11 @@ def slow_down(db: Session, visitor: Visitor, *, email: str) -> None:
     Tries are counted for each email and place together, so a stranger elsewhere cannot keep
     the real person out by typing wrong passwords.
     """
-    _one_at_a_time(db, f"sign-in:{email}:{visitor.address}")
+    _one_at_a_time(db, f"sign-in:{email}:{visitor.place}")
     whose = LoginEvent.typed_email == email
-    here = LoginEvent.address.is_not_distinct_from(visitor.address)
+    here = _same_place(visitor)
     good = ("signed_in", "right_password", "password_reset")
-    if (left := _left(db, whose, WRONG, good, here)) > timedelta(0):
+    if (left := _left(db, whose, WRONG, good, here, f"sign-in:{email}")) > timedelta(0):
         _record_wait(db, visitor, email, whose, here)
         raise _too_many(left)
     if visitor.address:
@@ -97,11 +111,14 @@ def _left(
     bad: tuple[str, ...],
     good: tuple[str, ...],
     here: ColumnElement[bool],
+    account: str,
 ) -> timedelta:
     """How much longer this person must wait before trying again from this place."""
     failures, latest, now = _failures(db, whose, bad, good, here)
     wait = waiting_time(failures)
     if not _been_here(db, whose, here):
+        # Tries sent together from many places would otherwise all fit under the limit.
+        _one_at_a_time(db, account)
         everywhere, last, _ = _failures(db, whose, bad, good)
         if everywhere >= ACCOUNT_LIMIT:
             latest, wait = last, LOCK
@@ -117,10 +134,12 @@ def _been_here(db: Session, whose: ColumnElement[bool], here: ColumnElement[bool
 
 def slow_down_codes(db: Session, visitor: Visitor, user: UUID) -> None:
     """By place too. Otherwise a thief with the password could keep the real person out."""
-    _one_at_a_time(db, f"code:{user}:{visitor.address}")
-    here = LoginEvent.address.is_not_distinct_from(visitor.address)
+    _one_at_a_time(db, f"code:{user}:{visitor.place}")
+    here = _same_place(visitor)
     whose = LoginEvent.user_id == user
-    if (left := _left(db, whose, ("wrong_code",), ("right_code",), here)) > timedelta(0):
+    if (
+        left := _left(db, whose, ("wrong_code",), ("right_code",), here, f"code:{user}")
+    ) > timedelta(0):
         raise _too_many(left)
 
 

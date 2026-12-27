@@ -132,13 +132,23 @@ def test_a_thief_with_the_password_cannot_block_the_code(
 
 @pytest.mark.parametrize("kind", ["phone", "recovery"])
 def test_one_code_sent_twice_at_once_works_once(
-    browser: Browser, researcher: Researcher, kind: str
+    browser: Browser, owner: Engine, researcher: Researcher, kind: str
 ) -> None:
     email = f"same-{kind}-code@example.com"
     app, codes = turn_on(researcher(email))
     clients = [browser(f"192.0.2.{n}") for n in range(8)]
     for client in clients:
         client.post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
+    with owner.begin() as c:
+        # At places not seen before, the account's own limit would answer first.
+        c.execute(
+            text(
+                "INSERT INTO login_events (id, user_id, typed_email, result, address) "
+                "SELECT uuidv7(), id, email, 'signed_in', '192.0.2.' || n "
+                "FROM users, generate_series(0, 7) n WHERE email = :e"
+            ),
+            {"e": email},
+        )
     # Turning it on used the present code, so this is the next one.
     code = codes[0] if kind == "recovery" else app.at(datetime.now(UTC) + timedelta(seconds=30))
 

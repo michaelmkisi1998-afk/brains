@@ -237,6 +237,39 @@ def test_many_guesses_at_once_do_not_get_past_the_limit(
     assert got.count(401) <= 5
 
 
+def test_guesses_at_once_from_many_places_stop_at_the_account_limit(
+    browser: Browser, owner: Engine, researcher: Researcher
+) -> None:
+    email = "many-places@example.com"
+    researcher(email)
+    with owner.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO login_events (id, typed_email, result, address) "
+                "SELECT uuidv7(), :e, 'wrong_password', '198.51.100.' || n "
+                "FROM generate_series(1, 48) n"
+            ),
+            {"e": email},
+        )
+    clients = [browser(f"203.0.113.{n}") for n in range(20)]
+
+    def guess(client: TestClient) -> int:
+        return sign_in(client, email, "wrong password")
+
+    with ThreadPoolExecutor(20) as pool:
+        got = [*pool.map(guess, clients), *pool.map(guess, clients)]
+    assert set(got) <= {401, 429}
+    assert got.count(401) <= 2
+
+
+def test_one_ipv6_home_is_one_place(browser: Browser) -> None:
+    email = "six@example.com"
+    tries = [sign_in(browser(f"2001:db8:0:1::{n:x}"), email) for n in range(1, 7)]
+    assert tries == [401] * 5 + [429]
+    assert sign_in(browser("2001:db8:0:1:a:b:c:d"), email) == 429
+    assert sign_in(browser("2001:db8:0:2::1"), email) == 401
+
+
 def test_every_try_is_recorded_without_the_password(
     browser: Browser, owner: Engine, researcher: Researcher, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -317,15 +350,18 @@ def test_signing_up_with_an_address_does_not_show_whether_it_had_an_account(
     taken, free = "taken@example.com", "free@example.com"
     researcher(taken)
     stranger = browser("203.0.113.9")
-    answers: list[list[object]] = []
+    answers: list[list[tuple[int, str]]] = []
     for email in (taken, free):
         body = {"full_name": "X", "email": email, "password": "the strangers one"}
         assert stranger.post("/api/v1/auth/sign-up", json=body).status_code == 202
         del body["full_name"]
         tries = [stranger.post("/api/v1/auth/sign-in", json=body) for _ in range(6)]
-        answers.append([(t.status_code, {**t.json(), "request_id": None}) for t in tries])
+        # The seconds left to wait depend on how fast this computer is.
+        answers.append(
+            [(t.status_code, "" if t.status_code == 429 else t.json()["detail"]) for t in tries]
+        )
     assert answers[0] == answers[1]
-    assert [status for status, _ in answers[0]] == [401] * 5 + [429]  # type: ignore[misc]
+    assert [status for status, _ in answers[0]] == [401] * 5 + [429]
 
 
 def test_a_stranger_cannot_lock_someone_out(

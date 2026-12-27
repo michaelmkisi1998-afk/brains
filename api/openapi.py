@@ -13,6 +13,7 @@ NEEDED = {
     "SCHEDULE_SECRET": "none",
     "MAIL_URL": "smtp://localhost:1",
     "MAIL_FROM": "none",
+    "TRUSTED_PROXIES": "0",
 }
 os.environ |= {f"BRAINS_{name}": value for name, value in NEEDED.items()}
 

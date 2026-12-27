@@ -41,7 +41,9 @@ services:
     # Celery does not support Windows, so the worker runs here.
     build: ./api
     command: celery -A worker worker -Q quick,slow -c 2 -l WARNING
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false # GitHub starts only the other services, and has no .env.
     environment:
       BRAINS_DATABASE_URL: postgresql+psycopg://brains_app:local@postgres:5432/brains
       BRAINS_REDIS_URL: redis://redis:6379/0
