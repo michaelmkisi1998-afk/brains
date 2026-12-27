@@ -12,6 +12,12 @@ const quick = [
   run('python lint', 'uv', ['run', 'ruff', 'check', '.'], api),
   run('python types', 'uv', ['run', 'pyright'], api),
   run('python tests', 'uv', ['run', 'pytest', '-m', 'not sandbox and not database'], api),
+  run(
+    'starts with only the live packages',
+    'uv',
+    ['run', '--isolated', '--no-dev', '--locked', 'python', 'live_start.py'],
+    api,
+  ),
   run('api client is current', node, ['scripts/api-client.mjs', '--check']),
 ];
 if (existsSync(join(root, 'web', 'package.json'))) {

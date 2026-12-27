@@ -6,6 +6,7 @@ const api = process.env.BRAINS_API_URL ?? 'http://127.0.0.1:8010';
 const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false, // Our own rules live in docs/.
+  experimental: { agentUpgrade: false },
   turbopack: { root: join(import.meta.dirname, '..') },
   rewrites: async () => [{ source: '/api/:path*', destination: `${api}/api/:path*` }],
   headers: async () => [
