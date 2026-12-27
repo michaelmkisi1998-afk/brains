@@ -18,6 +18,7 @@ from core.activity import write_down
 from core.database import new_id, transaction
 from core.models import File, Job
 from core.problems import Problem, not_found
+from core.queue import count
 from core.sandbox import FileType, Reason, check_file
 from core.store import Link
 
@@ -27,6 +28,8 @@ MEDIA: dict[FileType, str] = {
 }
 TYPES: dict[str, FileType] = {media: type for type, media in MEDIA.items()}
 MOST_BYTES = 50 * 1024 * 1024
+MOST_A_DAY = 100
+"""New files for each person, because anyone can make many projects."""
 MOST_UNFINISHED = 10
 """For each project, so that one person cannot fill the store or the queue."""
 ABANDONED = timedelta(hours=2)
@@ -40,6 +43,8 @@ REASONS: dict[Reason, str] = {
     "broken": "This file is damaged or not complete. Save it again and send the new copy.",
     "encrypted": "This file is locked with a password. Remove the password and send it again.",
     "macros": "This file has macros, which are small programs. Save it without them, as .docx.",
+    "remote": "This file loads something from another computer when it opens, such as a template. "
+    "In Word, remove the link or save the text in a new document, then send that.",
     "bomb": "This file unpacks to far more than its size. It is not safe to open.",
     "nested": "This file has another archive hidden inside it. Remove it and send the file again.",
     "names": "This file has parts with unsafe names. Save it again in Word and send the new copy.",
@@ -100,6 +105,15 @@ def ask(
                 f"A project can have {MOST_UNFINISHED} unfinished uploads.",
                 "Finish or wait for the others first.",
                 wait=600,
+            )
+        if count(f"files:{user}", 86400) > MOST_A_DAY:
+            raise Problem(
+                429,
+                "too_many_uploads",
+                "Too many files today",
+                f"You can send {MOST_A_DAY} new files a day.",
+                "Try again tomorrow.",
+                wait=86400,
             )
         upload = uuid4()
         file = File(id=new_id(), project_id=project, kind="original", sha256=digest, **promised)

@@ -405,6 +405,16 @@ def test_limits_come_before_the_link(researcher: Researcher) -> None:
     assert client.post(project(client), json=about(data)).status_code == 200
 
 
+def test_many_projects_do_not_give_more_files(
+    researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(files, "MOST_A_DAY", 3)
+    client, other = researcher("files-daily@example.com"), researcher("files-other@example.com")
+    got = [client.post(project(client), json=about(b"x")).status_code for _ in range(4)]
+    assert got == [200] * 3 + [429]
+    assert other.post(project(other), json=about(b"x")).status_code == 200
+
+
 @pytest.mark.parametrize(
     "change",
     [

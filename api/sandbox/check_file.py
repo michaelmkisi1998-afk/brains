@@ -8,14 +8,17 @@ file. Any other ending means that the check itself failed, so the file is not ac
 
 import io
 import json
+import re
 import struct
 import subprocess
 import sys
 import time
 import zipfile
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 from xml.parsers import expat
 
 MB = 1024 * 1024
@@ -116,13 +119,23 @@ def _check_names(parts: list[zipfile.ZipInfo]) -> None:
         pieces = name.removesuffix("/").split("/")
         link = (part.external_attr >> 16) & 0o170000 == 0o120000
         odd = any(ord(c) < 32 or ord(c) == 127 or c in "\\:" for c in name)
-        if link or odd or len(name) > 255 or {"", ".", ".."} & set(pieces):
+        # A part can carry a second name, and another program may use that one.
+        two = part.filename != name or b"\x75\x70" in _extra_kinds(part.extra)
+        if link or odd or two or len(name) > 255 or {"", ".", ".."} & set(pieces):
             raise Refused("names")
         if name.lower() in seen:
             raise Refused("names")  # Two programs could each read a different one.
         seen.add(name.lower())
         if part.flag_bits & 0x41:
             raise Refused("encrypted")
+
+
+def _extra_kinds(extra: bytes) -> set[bytes]:
+    kinds: set[bytes] = set()
+    while len(extra) >= 4:
+        kinds.add(extra[:2])
+        extra = extra[4 + int.from_bytes(extra[2:4], "little") :]
+    return kinds
 
 
 def _read(archive: zipfile.ZipFile, part: zipfile.ZipInfo, budget: Budget) -> bytes:
@@ -135,14 +148,47 @@ def _read(archive: zipfile.ZipFile, part: zipfile.ZipInfo, budget: Budget) -> by
 
 
 def _types(xml: bytes) -> dict[str, str]:
-    """What each part says it is. Office files never define their own XML words, so refuse that."""
+    """What each part says it is."""
     found: dict[str, str] = {}
 
-    def element(_: str, values: dict[str, str]) -> None:
+    def element(values: dict[str, str]) -> None:
         kind = values.get("ContentType", "")
         if "macroenabled" in kind.lower() or "vbaproject" in kind.lower():
             raise Refused("macros")
         found[values.get("PartName", f"*{len(found)}")] = kind
+
+    _each_element(xml, element)
+    return found
+
+
+def _check_links(xml: bytes) -> None:
+    """Word opens some linked things by itself, such as a template, and one may hold macros.
+
+    A web address to click and a picture on a website cannot. A template on the writer's own
+    computer is common, and means nothing on any other computer.
+    """
+
+    def element(values: dict[str, str]) -> None:
+        if values.get("TargetMode", "").strip().lower() != "external":
+            return
+        kind = values.get("Type", "").rsplit("/", 1)[-1]
+        target = unquote(values.get("Target", "")).strip()
+        on_website = re.match(r"https?://", target, re.IGNORECASE)
+        if kind == "hyperlink" or (kind == "image" and on_website):
+            return
+        on_drive = re.match(r"(file:///)?[a-z]:[\\/]", target, re.IGNORECASE)
+        beside_it = ":" not in target and not target.startswith(("/", "\\"))
+        if not (on_drive or beside_it):
+            raise Refused("remote")
+
+    _each_element(xml, element)
+
+
+def _each_element(xml: bytes, look: Callable[[dict[str, str]], None]) -> None:
+    """Office files never define their own XML words, so refuse that."""
+
+    def element(_: str, values: dict[str, str]) -> None:
+        look(values)
 
     def doctype(*_: Any) -> None:
         raise Refused("broken")
@@ -154,12 +200,13 @@ def _types(xml: bytes) -> dict[str, str]:
         parser.Parse(xml, True)
     except expat.ExpatError as error:
         raise Refused("broken") from error
-    return found
 
 
 def _check_part(name: str, content: bytes, budget: Budget, *, inside: bool) -> None:
     if name.endswith(("vbaproject.bin", "vbadata.xml")):
         raise Refused("macros")
+    if name.endswith(".rels"):
+        _check_links(content)
     if content.startswith(OLE):
         if _utf16("_VBA_PROJECT") in content:
             raise Refused("macros")

@@ -4,6 +4,7 @@ import gzip
 import io
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 import check_file
@@ -119,6 +120,76 @@ def test_a_bad_word_file_is_refused(data: bytes, reason: str) -> None:
     with pytest.raises(Refused) as got:
         check_word(data)
     assert got.value.reason == reason
+
+
+RELS = (
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="r1" Type="http://x/relationships/{}" Target="{}" TargetMode="{}"/>'
+    "</Relationships>"
+)
+
+
+def linked(kind: str, target: str, mode: str = "External") -> bytes:
+    return made.small_word(
+        {"word/_rels/settings.xml.rels": RELS.format(kind, target, mode).encode()}
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "target"),
+    [
+        ("hyperlink", "https://www.udsm.ac.tz/"),
+        ("hyperlink", "mailto:amina@example.com"),
+        ("image", "https://example.com/logo.png"),
+        ("attachedTemplate", "file:///C:\\Users\\Amina\\Templates\\Thesis%20UDSM.dotx"),
+        ("attachedTemplate", "D:/Thesis.dotx"),
+        ("attachedTemplate", "Thesis.dotx"),
+        ("oleObject", "file:///C:/Data/results.xlsx"),
+    ],
+)
+def test_ordinary_links_are_accepted(kind: str, target: str) -> None:
+    check_word(linked(kind, target))
+
+
+@pytest.mark.parametrize(
+    ("kind", "target"),
+    [
+        ("attachedTemplate", "https://evil.example/a.dotm"),
+        ("attachedTemplate", " HTTP://evil.example/a.dotm"),
+        ("attachedTemplate", "file://evil.example/a.dotm"),
+        ("attachedTemplate", "file:////evil.example/a.dotm"),
+        ("attachedTemplate", "\\\\evil.example\\a.dotm"),
+        ("attachedTemplate", " \\\\evil.example\\a.dotm"),
+        ("attachedTemplate", "%5C%5Cevil.example%5Ca.dotm"),
+        ("attachedTemplate", "//evil.example/a.dotm"),
+        ("oleObject", "mhtml:http://evil.example/a.html!x"),
+        ("frame", "https://evil.example/"),
+        ("subDocument", "https://evil.example/a.docx"),
+        ("image", "\\\\evil.example\\a.png"),
+    ],
+)
+def test_a_file_that_loads_from_elsewhere_is_refused(kind: str, target: str) -> None:
+    inside = made.archive(
+        {
+            "[Content_Types].xml": b"<Types/>",
+            "xl/_rels/workbook.xml.rels": RELS.format(kind, target, "external").encode(),
+        }
+    )
+    for data in (linked(kind, target), made.small_word({"word/embeddings/a.xlsx": inside})):
+        with pytest.raises(Refused) as got:
+            check_word(data)
+        assert got.value.reason == "remote"
+
+
+@pytest.mark.parametrize("checksum", [zlib.crc32(b"word/plain.xml"), 0])
+def test_a_part_with_a_second_name_is_refused(checksum: int) -> None:
+    """Python skips a second name with a wrong checksum. Another program may not."""
+    info = zipfile.ZipInfo("word/plain.xml")
+    second = b"\x01" + checksum.to_bytes(4, "little") + b"word/other.xml"
+    info.extra = b"\x75\x70" + len(second).to_bytes(2, "little") + second
+    with pytest.raises(Refused) as got:
+        check_word(_with(info))
+    assert got.value.reason == "names"
 
 
 def test_the_same_name_twice_and_a_link_are_refused() -> None:

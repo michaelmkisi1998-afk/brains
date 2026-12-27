@@ -28,7 +28,16 @@ CHECK = 'exec timeout --kill-after=5 "$1" python3 -I /opt/check_file.py "$2"'
 
 FileType = Literal["docx", "pdf"]
 Reason = Literal[
-    "wrong_type", "old_word", "broken", "encrypted", "macros", "bomb", "nested", "names", "virus"
+    "wrong_type",
+    "old_word",
+    "broken",
+    "encrypted",
+    "macros",
+    "remote",
+    "bomb",
+    "nested",
+    "names",
+    "virus",
 ]
 
 
