@@ -33,6 +33,13 @@ export function TitleBar({
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const title = useRef<HTMLHeadingElement>(null);
+  const back = useRef(false);
+  // After the title is drawn again, however long that takes.
+  useEffect(() => {
+    if (renaming || !back.current) return;
+    back.current = false;
+    title.current?.focus();
+  }, [renaming]);
 
   /** What is typed goes first, because the files are made from what BRAINS has. */
   async function extract() {
@@ -56,8 +63,8 @@ export function TitleBar({
         document={document}
         calls={calls}
         close={() => {
+          back.current = true;
           setRenaming(false);
-          requestAnimationFrame(() => title.current?.focus());
         }}
       />
     );

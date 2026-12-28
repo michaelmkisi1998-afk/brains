@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { linkLook, TwoLines } from '@/components/button';
 import type { Version } from '@/lib/documents';
 import { exportsPath } from '@/lib/exports';
@@ -20,16 +20,17 @@ const w = words.editor;
  * Nothing here can save, and nothing is kept on this device.
  */
 export function Reading({ project, document, sections, calls }: Opened & { project: string }) {
-  const [chosen, setChosen] = useState<string>();
+  const [goal, setGoal] = useState<{ id: string }>();
+  const chosen = goal?.id;
   const [seen, setSeen] = useState<Version>();
   const choose = useCallback((id: string) => {
     setSeen(undefined);
-    setChosen(id);
-    // After the paper is back, if a version was in its place.
-    requestAnimationFrame(() =>
-      window.document.getElementById(placeOf(id))?.scrollIntoView({ block: 'start' }),
-    );
+    setGoal({ id });
   }, []);
+  // After the paper is back, if a version was in its place. Each choice is a new goal.
+  useEffect(() => {
+    if (goal) window.document.getElementById(placeOf(goal.id))?.scrollIntoView({ block: 'start' });
+  }, [goal]);
   return (
     <>
       <p className="mb-2">
