@@ -319,6 +319,17 @@ def test_a_document_that_would_hold_up_everyone_is_refused() -> None:
     long = Paragraph(runs=[Run(text="x" * 1_000_000)])
     assert service.too_large(content(*[long] * 4)) is None
     assert "too long" in (service.too_large(content(*[long] * 5)) or "")
+    # Small to send, large to write: a list repeats long captions, and so on.
+    wordy = Table(columns=1, rows=[[Cell(text="a")]], caption="x" * 100_000)
+    assert service.too_large(content(lists, *[wordy] * 10)) is None
+    assert "too long" in (service.too_large(content(*[lists] * 50, wordy)) or "")
+    broken = Paragraph(runs=[Run(text="\n" * 300_000)])
+    assert "too long" in (service.too_large(content(broken)) or "")
+    cells = Table(columns=1, rows=[[Cell(text="\t" * 300_000)]])
+    assert "too long" in (service.too_large(content(cells)) or "")
+    photo = Figure(image=b"x" * 1024 * 1024, width_cm=5)
+    assert service.too_large(content(*[photo] * 80)) is None
+    assert "pictures" in (service.too_large(content(*[photo] * 81)) or "")
     empty = Paragraph(runs=[])
     assert "too long" in (service.too_large(content(*[empty] * 20_001)) or "")
 

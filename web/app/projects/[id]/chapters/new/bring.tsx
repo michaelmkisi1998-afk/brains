@@ -8,9 +8,17 @@ import { Button } from '@/components/button';
 import { Choice, type Errors, Field, Problems, useSend } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { Refusal } from '@/lib/api';
-import { drop, mine, type Upload } from '@/lib/device-store';
+import { drop, type Upload } from '@/lib/device-store';
 import { checkPath, type Kind } from '@/lib/documents';
-import { type Ending, faultIn, finish, type Progress, titleFrom, upload } from '@/lib/upload';
+import {
+  type Ending,
+  faultIn,
+  finish,
+  type Progress,
+  titleFrom,
+  unfinished,
+  upload,
+} from '@/lib/upload';
 import { words } from '@/lib/words';
 import { DropArea } from './drop-area';
 import { Steps } from './steps';
@@ -44,6 +52,7 @@ function Desk({ project, user }: { project: string; user: string }) {
   const [going, setGoing] = useState<Going>();
   const [refused, setRefused] = useState<{ why: string; code?: string }>();
   const [cut, setCut] = useState<Upload>();
+  const [elsewhere, setElsewhere] = useState<Upload[]>([]);
   const [looked, setLooked] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const sending = useRef<AbortController>(null);
@@ -87,23 +96,31 @@ function Desk({ project, user }: { project: string; user: string }) {
     [project, router, store],
   );
 
+  /** Takes up an upload where it is now. */
+  const goOn = useCallback(
+    async (one: Upload, cancel: AbortController) => {
+      setTitle(one.title);
+      setKind(one.kind as Kind);
+      const end = await follow(one.name, (show, signal) => finish(one, { show, signal }), cancel);
+      if (end && 'cut' in end) setCut(one);
+    },
+    [follow],
+  );
+
   // The page may have been closed in the middle of an upload.
   useEffect(() => {
     const cancel = new AbortController();
     (async () => {
-      const [last] = (await mine('uploads').catch(() => [])).filter((u) => u.project === project);
+      const found = await unfinished(project, user);
       if (cancel.signal.aborted) return;
+      setElsewhere(found.elsewhere);
+      const [last] = found.here;
       setLooked(true);
       if (!last) return;
-      setTitle(last.title);
-      setKind(last.kind as Kind);
-      const work = (show: (p: Partial<Progress>) => void, signal: AbortSignal) =>
-        finish(last, { show, signal });
-      const end = await follow(last.name, work, cancel);
-      if (end && 'cut' in end) setCut(last);
+      await goOn(last, cancel);
     })();
     return () => cancel.abort();
-  }, [project, follow]);
+  }, [project, user, goOn]);
 
   // Someone who went to another page must not be pulled away from it later.
   useEffect(() => () => sending.current?.abort(), []);
@@ -179,6 +196,28 @@ function Desk({ project, user }: { project: string; user: string }) {
             }}
           />
         </div>
+      )}
+      {!cut && elsewhere.length > 0 && (
+        <section className="mb-6 bg-panel p-4">
+          <h2>{w.elsewhere}</h2>
+          <p className="text-small text-dust">{w.elsewhereHint}</p>
+          <ul>
+            {elsewhere.map((one) => (
+              <li key={one.key} className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <span className="min-w-0">{one.name}</span>
+                <Button
+                  label={w.goOn}
+                  aria-label={w.goOnWith(one.name)}
+                  kind="quiet"
+                  onClick={() => {
+                    sending.current = new AbortController();
+                    goOn(one, sending.current);
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <DropArea file={file} choose={choose} error={fault ? w[fault] : form.errors.file} />
       {file && !fault && (

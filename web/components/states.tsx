@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Refusal } from '@/lib/api';
 import { words } from '@/lib/words';
 import { Button } from './button';
@@ -13,6 +14,20 @@ export function Loading() {
       <div className="mb-3 h-20 bg-panel" />
       <div className="h-20 bg-panel" />
     </div>
+  );
+}
+
+/** The server does not tell whether something is not there, or belongs to someone else. */
+export const isMissing = (error: unknown) =>
+  error instanceof Refusal && (error.status === 404 || error.status === 422);
+
+export function Missing({ back = '/home', label = words.project.back as string }) {
+  return (
+    <>
+      <h1>{words.errors.missingTitle}</h1>
+      <p className="mb-4">{words.errors.missing}</p>
+      <Link href={back}>{label}</Link>
+    </>
   );
 }
 

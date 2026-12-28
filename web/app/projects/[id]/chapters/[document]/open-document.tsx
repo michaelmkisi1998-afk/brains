@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type ReactNode, useMemo } from 'react';
 import { Button } from '@/components/button';
-import { Fault, Loading } from '@/components/states';
+import { Fault, isMissing, Loading, Missing } from '@/components/states';
 import { Refusal } from '@/lib/api';
 import {
   type DocumentApi,
@@ -42,14 +42,8 @@ export function OpenDocument({
     onSuccess: () => store.invalidateQueries({ queryKey: documentKey(project, document) }),
   });
   if (!data) {
-    if (error instanceof Refusal && (error.status === 404 || error.status === 422)) {
-      return (
-        <>
-          <h1>{words.errors.missingTitle}</h1>
-          <p className="mb-4">{words.errors.missing}</p>
-          <Link href={`/projects/${project}`}>{words.project.briefing[1]}</Link>
-        </>
-      );
+    if (isMissing(error)) {
+      return <Missing back={`/projects/${project}`} label={words.project.briefing[1]} />;
     }
     return error ? <Fault error={error} again={refetch} /> : <Loading />;
   }

@@ -12,6 +12,7 @@
 - `docs/ADMIN.md`: the owner and admin side, and all its controls.
 - `docs/STATA-NOTES.md`: Stata tips for the RUN folder and output reader (Phase 6).
 - `docs/PAGE-PROOF.md`: proof that Word and PDF pages agree, and its known limits.
+- `docs/ART.md`: game art shortlist, sources and licences.
 
 # Compact instructions
 

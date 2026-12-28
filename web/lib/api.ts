@@ -40,7 +40,9 @@ export async function ask<T>(
     text('type') || 'our_fault',
     got.response.status,
     text('title') || words.errors.title,
-    [text('detail'), text('action')].filter(Boolean).join(' '),
+    // An answer without words did not come from BRAINS itself, so its server is not there.
+    [text('detail'), text('action') || words.errors.todo[text('type')]].filter(Boolean).join(' ') ||
+      (text('title') ? '' : words.errors.silent),
     got.response.status >= 500 ? text('request_id') : '',
   );
 }

@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from core.bodies import Body
+from modules.projects.schemas import Level
 
 
 class FormatRules(BaseModel):
@@ -61,7 +62,7 @@ class RuleShown(BaseModel):
 
 class RulesShown(BaseModel):
     kind: Kind
-    level: str | None
+    level: Level | None
     school: SchoolShown | None
     rules: list[RuleShown]
     newer_rules: bool
@@ -70,6 +71,10 @@ class RulesShown(BaseModel):
 
 class ChooseSchool(Body):
     school_id: UUID | None
+
+
+class ChooseLevel(Body):
+    level: Level | None
 
 
 class NewOwnRule(Body):

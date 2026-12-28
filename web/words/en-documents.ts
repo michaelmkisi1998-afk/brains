@@ -79,6 +79,10 @@ export const documents = {
     failed: 'We could not read this document.',
     other: 'Choose another file',
     forget: 'Forget this upload',
+    elsewhere: 'On their way from another browser',
+    elsewhereHint: 'These files were sent to this project, but are not chapters yet.',
+    goOn: 'Go on',
+    goOnWith: (name: string) => `Go on with ${name}`,
   },
   start: {
     title: 'New dossier',

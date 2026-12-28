@@ -2,32 +2,25 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { linkLook, TwoLines } from '@/components/button';
 import { Frame } from '@/components/frame';
-import { Fault, Loading } from '@/components/states';
-import { api, ask, Refusal } from '@/lib/api';
+import { Fault, isMissing, Loading, Missing } from '@/components/states';
+import { api, ask } from '@/lib/api';
 import { showDate, words } from '@/lib/words';
 import { Dossier } from './dossier';
 
 export function Briefing({ id }: { id: string }) {
-  return <Frame>{() => <Overview id={id} />}</Frame>;
+  return <Frame>{(me) => <Overview id={id} user={me.id} />}</Frame>;
 }
 
-function Overview({ id }: { id: string }) {
+function Overview({ id, user }: { id: string; user: string }) {
   const { data, error, refetch } = useQuery({
     queryKey: ['projects', id],
     queryFn: () =>
       ask(api.GET('/api/v1/projects/{project_id}', { params: { path: { project_id: id } } })),
   });
   const back = <Link href="/home">{words.project.back}</Link>;
-  if (error instanceof Refusal && (error.status === 404 || error.status === 422)) {
-    return (
-      <>
-        <h1>{words.errors.missingTitle}</h1>
-        <p className="mb-4">{words.errors.missing}</p>
-        {back}
-      </>
-    );
-  }
+  if (isMissing(error)) return <Missing />;
   if (error) return <Fault error={error} again={refetch} />;
   if (!data) return <Loading />;
   return (
@@ -47,7 +40,18 @@ function Overview({ id }: { id: string }) {
         <dt className="text-dust">{words.project.made}</dt>
         <dd>{showDate(data.created_at)}</dd>
       </dl>
-      <Dossier project={id} />
+      <Dossier project={id} user={user} />
+      <nav
+        aria-label={words.project.areas}
+        className="mt-10 flex flex-wrap gap-3 border-t border-raised pt-6"
+      >
+        <Link href={`/projects/${id}/rules`} className={linkLook('quiet')}>
+          <TwoLines of={words.rules.link} />
+        </Link>
+        <Link href={`/projects/${id}/exports`} className={linkLook('quiet')}>
+          <TwoLines of={words.exports.link} />
+        </Link>
+      </nav>
     </>
   );
 }

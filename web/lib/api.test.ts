@@ -21,6 +21,9 @@ test('shows what the server said and what to do', async () => {
 test('shows a code only when it was our fault', async () => {
   await expect(ask(answer(500, { request_id: 'r' }))).rejects.toMatchObject({ code: 'r' });
   await expect(ask(answer(502, 'Bad Gateway'))).rejects.toBeInstanceOf(Refusal);
+  await expect(ask(answer(502, 'Bad Gateway'))).rejects.toMatchObject({
+    detail: expect.stringContaining('try again'),
+  });
 });
 
 test('says so when there is no connection', async () => {

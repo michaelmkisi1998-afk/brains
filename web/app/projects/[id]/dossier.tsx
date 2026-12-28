@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { linkLook, TwoLines } from '@/components/button';
 import { Fault, Loading } from '@/components/states';
-import { mine } from '@/lib/device-store';
 import { checkPath, type DocumentShown, editorPath, everyDocument } from '@/lib/documents';
+import { unfinished } from '@/lib/upload';
 import { showDate, words } from '@/lib/words';
 
 const w = words.dossier;
@@ -18,15 +18,17 @@ const stateOf = (d: DocumentShown) =>
       : 'ready';
 
 /** The documents of this project, and the ways to add one. */
-export function Dossier({ project }: { project: string }) {
+export function Dossier({ project, user }: { project: string; user: string }) {
   const { data, error, refetch } = useQuery({
     queryKey: ['projects', project, 'documents'],
     queryFn: () => everyDocument(project),
   });
   const { data: onWay } = useQuery({
     queryKey: ['projects', project, 'uploads'],
-    queryFn: async () =>
-      (await mine('uploads').catch(() => [])).filter((u) => u.project === project),
+    queryFn: async () => {
+      const { here, elsewhere } = await unfinished(project, user);
+      return [...here, ...elsewhere];
+    },
     staleTime: 0,
   });
   const add = `/projects/${project}/chapters/new`;

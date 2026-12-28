@@ -51,6 +51,7 @@ MOST_LISTED = 5_000
 """Lines in all the contents lists together. Each list repeats every heading or caption."""
 MOST_LETTERS = 5_000_000
 MOST_PICTURES = 80 * 1024 * 1024
+PICTURES_TOO_LARGE = "The pictures in this document are too large. Use smaller ones."
 NOT_MADE = "BRAINS could not make these files just now. Try again."
 LIMITS = ("most_pages", "least_pages", "most_words", "abstract_words")
 
@@ -202,26 +203,44 @@ def assemble(
     return DocumentContent(sections=parts)
 
 
+def _cost(text: str | None) -> int:
+    """Letters, but a line break or a tab costs as much as the whole XML element that it becomes."""
+    return len(text or "") + 20 * sum((text or "").count(c) for c in "\n\r\t")
+
+
 def too_large(content: DocumentContent) -> str | None:
-    """The files are built in the worker, where a hostile document could hold up everyone."""
+    """The files are built in the worker, where a hostile document could hold up everyone.
+
+    So this counts what will be written, which can be far more than what was sent.
+    """
     blocks = [b for part in content.sections for b in part.blocks]
-    named = {"headings": 0, "tables": 0, "figures": 0}
-    letters = 0
+    lines = {"headings": 0, "tables": 0, "figures": 0}
+    listed = {"headings": 0, "tables": 0, "figures": 0}
+    letters = pictures = 0
     for block in blocks:
+        name, kind = None, "headings"
         if isinstance(block, Heading):
-            named["headings"] += 1
-            letters += len(block.text)
-        elif isinstance(block, Table | Figure):
-            named["tables" if isinstance(block, Table) else "figures"] += 1
-            letters += len(block.caption or "")
-        if isinstance(block, Paragraph):
-            letters += sum(len(r.text) for r in block.runs) + 20 * len(block.runs)
+            name, kind = block.text, "headings"
         elif isinstance(block, Table):
-            letters += sum(len(cell.text) for row in block.rows for cell in row)
+            name, kind = block.caption, "tables"
+            letters += sum(_cost(cell.text) for row in block.rows for cell in row)
+        elif isinstance(block, Figure):
+            name, kind = block.caption, "figures"
+            pictures += len(block.image)  # Each time it is shown, even if it is the same one.
+        elif isinstance(block, Paragraph):
+            letters += _cost(block.marker) + sum(_cost(r.text) + 20 for r in block.runs)
+        if name is not None:
+            letters += _cost(name)
+            lines[kind] += 1
+            listed[kind] += _cost(name)
+    lists = [b.of for b in blocks if isinstance(b, Contents)]
+    if sum(lines[of] for of in lists) > MOST_LISTED:
+        return "This document has too many contents lists. Remove the ones you do not need."
+    letters += sum(listed[of] for of in lists)
     if len(blocks) > MOST_BLOCKS or letters > MOST_LETTERS:
         return "This document is too long to export in one piece. Split it into smaller documents."
-    if sum(named[b.of] for b in blocks if isinstance(b, Contents)) > MOST_LISTED:
-        return "This document has too many contents lists. Remove the ones you do not need."
+    if pictures > MOST_PICTURES:
+        return PICTURES_TOO_LARGE
     return None
 
 
@@ -245,7 +264,7 @@ def _make(job: Job) -> None:
     if not any(heading or blocks for heading, _, _, blocks in saved):
         return _fail(project, id, "This document is empty. Write something first.")
     if sum(file.size for file in kept_pictures) > MOST_PICTURES:
-        return _fail(project, id, "The pictures in this document are too large. Use smaller ones.")
+        return _fail(project, id, PICTURES_TOO_LARGE)
     pictures = {file.id: files.read_kept(file) for file in kept_pictures}
     try:
         content = assemble(saved, pictures)

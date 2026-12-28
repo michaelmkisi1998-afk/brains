@@ -5,6 +5,7 @@ import { Button } from '@/components/button';
 import { Choice, type Errors, Field, Problems, useSend } from '@/components/form';
 import { Refusal } from '@/lib/api';
 import type { DocumentApi, Line } from '@/lib/documents';
+import { sameKey } from '@/lib/repeat';
 import { words } from '@/lib/words';
 import { LEVELS } from './check/found';
 import type { Savers } from './use-savers';
@@ -169,10 +170,12 @@ export function AddSection({
 }) {
   const [heading, setHeading] = useState('');
   const [level, setLevel] = useState(first);
+  const [keyFor] = useState(sameKey);
   const form = useSend(
     () => (heading.trim() ? ({} as Errors) : { 'new-heading': words.check.noHeading }),
     async () => {
-      const { id } = await calls.add(heading.trim(), level, after);
+      const name = heading.trim();
+      const { id } = await calls.add(name, level, after, keyFor(name, level, after));
       await done(id);
     },
   );

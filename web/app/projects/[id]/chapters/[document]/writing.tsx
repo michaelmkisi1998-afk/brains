@@ -11,6 +11,7 @@ import { Lonely } from './lonely';
 import { OpenDocument, type Opened } from './open-document';
 import { SectionDesk } from './section-desk';
 import { AddSection, SectionList } from './section-list';
+import { TitleBar } from './title-bar';
 import { useSavers } from './use-savers';
 import { VersionShown } from './version-shown';
 import { Versions } from './versions';
@@ -80,9 +81,7 @@ function Desk({
           </p>
         </>
       )}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 font-label! text-heading! normal-case!">{document.title}</h1>
-        {/* The export button belongs here. */}
+      <TitleBar project={project} document={document} calls={calls} savers={savers} say={setSaid}>
         <Button
           kind="quiet"
           label={focus ? w.unfocus : w.focus}
@@ -90,7 +89,7 @@ function Desk({
           onClick={() => setFocus(!focus)}
           className="max-lg:hidden"
         />
-      </div>
+      </TitleBar>
       {document.source_file_id && !document.confirmed_at && (
         <p className="mb-4 border-l-[3px] border-brass bg-panel p-3">
           {w.unchecked} <Link href={checkPath(project, document.id)}>{w.goCheck}</Link>

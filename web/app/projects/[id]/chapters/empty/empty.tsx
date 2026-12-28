@@ -8,6 +8,7 @@ import { Button } from '@/components/button';
 import { Choice, type Errors, Field, Problems, useSend } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { editorPath, type Kind, makeDocument } from '@/lib/documents';
+import { sameKey } from '@/lib/repeat';
 import { words } from '@/lib/words';
 
 export function Empty({ project }: { project: string }) {
@@ -32,10 +33,11 @@ function Questions({ project }: { project: string }) {
   const [kind, setKind] = useState<Kind>('proposal');
   const router = useRouter();
   const store = useQueryClient();
+  const [keyFor] = useState(sameKey);
   const form = useSend(
     () => (title.trim() ? ({} as Errors) : { title: words.upload.noTitle }),
     async () => {
-      const made = await makeDocument(project, kind, title, null);
+      const made = await makeDocument(project, kind, title, null, keyFor(kind, title));
       await store.invalidateQueries({ queryKey: ['projects', project, 'documents'] });
       router.push(editorPath(project, made.id));
     },

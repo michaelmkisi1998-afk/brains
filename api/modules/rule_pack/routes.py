@@ -6,6 +6,7 @@ from core.access import Database, SignedIn
 from modules.projects.service import InProject
 from modules.rule_pack import service
 from modules.rule_pack.schemas import (
+    ChooseLevel,
     ChooseSchool,
     Kind,
     NewOwnRule,
@@ -37,6 +38,18 @@ def choose_school(
     kind: Kind = "proposal",
 ) -> RulesShown:
     service.choose_school(db, project.id, person.user.id, body.school_id)
+    return service.show(db, project.id, kind)
+
+
+@router.put(RULES + "/level")
+def choose_level(
+    body: ChooseLevel,
+    project: InProject,
+    person: SignedIn,
+    db: Database,
+    kind: Kind = "proposal",
+) -> RulesShown:
+    service.choose_level(db, project.id, person.user.id, body.level)
     return service.show(db, project.id, kind)
 
 

@@ -1,6 +1,6 @@
 import { api, ask, Refusal } from './api';
-import { drop, keep, type Upload } from './device-store';
-import { type DocumentShown, type Kind, makeDocument } from './documents';
+import { drop, keep, mine, type Upload } from './device-store';
+import { type DocumentShown, everyDocument, type Kind, makeDocument } from './documents';
 import { words } from './words';
 
 export const MOST_MB = 50;
@@ -160,4 +160,24 @@ export async function finish(thing: Upload, { show, signal }: Watch): Promise<En
   const document = await patient(() => makeDocument(project, kind as Kind, title, key));
   await drop('uploads', key).catch(() => {});
   return { document };
+}
+
+/** Uploads that are not documents yet: those of this browser first, then those of any other. */
+export async function unfinished(project: string, user: string) {
+  const here = (await mine('uploads').catch(() => [])).filter((u) => u.project === project);
+  const params = { path: { project_id: project } };
+  const got = await Promise.all([
+    ask(api.GET('/api/v1/projects/{project_id}/files', { params })),
+    everyDocument(project),
+  ]).catch(() => undefined);
+  if (!got) return { here, elsewhere: [] }; // What this browser knows is enough to go on.
+  const [files, documents] = got;
+  const known = new Set([...documents.map((d) => d.source_file_id), ...here.map((u) => u.key)]);
+  const elsewhere = files.items
+    .filter((file) => ['waiting', 'scanning', 'clean'].includes(file.status) && !known.has(file.id))
+    .map((file): Upload => {
+      const plan = { user, project, title: titleFrom(file.name) || file.name, kind: 'proposal' };
+      return { key: file.id, name: file.name, ...plan, sent: file.status !== 'waiting' };
+    });
+  return { here, elsewhere };
 }

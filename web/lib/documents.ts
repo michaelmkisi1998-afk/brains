@@ -33,8 +33,14 @@ export function documentApi(project: string, document: string) {
       const keepalive = leaving && JSON.stringify(body).length < 15_000;
       return ask(api.PUT(SECTION, { params: over(section, version), body, keepalive }));
     },
-    add: (heading: string, level: number, after: string | null) =>
-      ask(api.POST(`${ONE}/sections`, { params: { path }, body: { heading, level, after } })),
+    add: (heading: string, level: number, after: string | null, key: string) =>
+      ask(
+        api.POST(`${ONE}/sections`, {
+          params: { path, header: { 'Idempotency-Key': key } },
+          body: { heading, level, after },
+        }),
+      ),
+    change: (body: S['DocumentChanges']) => ask(api.PATCH(ONE, { params: { path }, body })),
     remove: (section: string, version: number) =>
       ask(api.DELETE(SECTION, { params: over(section, version) })),
     move: (section: string, version: number, after: string | null) =>
@@ -70,10 +76,17 @@ export type DocumentApi = ReturnType<typeof documentApi>;
 export const everyDocument = async (project: string) =>
   (await ask(api.GET(DOCUMENTS, { params: { path: { project_id: project } } }))).items;
 
-export const makeDocument = (project: string, kind: Kind, title: string, file: string | null) =>
+/** `key` makes an empty document safe to ask for twice. An uploaded file is safe already. */
+export const makeDocument = (
+  project: string,
+  kind: Kind,
+  title: string,
+  file: string | null,
+  key?: string,
+) =>
   ask(
     api.POST(DOCUMENTS, {
-      params: { path: { project_id: project } },
+      params: { path: { project_id: project }, header: { 'Idempotency-Key': key } },
       body: { kind, title, file_id: file },
     }),
   );

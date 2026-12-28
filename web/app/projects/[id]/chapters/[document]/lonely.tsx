@@ -6,6 +6,7 @@ import { Refusal } from '@/lib/api';
 import type { Text } from '@/lib/blocks';
 import { type Draft, drop } from '@/lib/device-store';
 import type { DocumentApi } from '@/lib/documents';
+import { sameKey } from '@/lib/repeat';
 import { words } from '@/lib/words';
 
 const w = words.editor.gone;
@@ -24,6 +25,7 @@ export function PutBack({
   forget: () => Promise<void>;
   done: (id?: string) => Promise<void>;
 }) {
+  const [keyFor] = useState(sameKey);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   async function run(back: boolean) {
@@ -33,7 +35,12 @@ export function PutBack({
       let id: string | undefined;
       if (back) {
         const heading = text.heading.trim() || w.name;
-        const made = await calls.add(heading, text.level, after);
+        const made = await calls.add(
+          heading,
+          text.level,
+          after,
+          keyFor(heading, text.level, after),
+        );
         await calls.write(made.id, { ...text, heading }, made.row_version);
         id = made.id;
       }

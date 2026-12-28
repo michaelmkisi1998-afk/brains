@@ -1,6 +1,7 @@
 """A project's rules: the common ones, its school's over them, and its own over both."""
 
 from datetime import datetime
+from typing import cast
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from core.activity import write_down
 from core.problems import not_found
+from modules.projects.schemas import Level
 from modules.projects.service import settings_of
 from modules.rule_pack import rules
 from modules.rule_pack.models import OwnRule, Rule, RulePack, School
@@ -41,7 +43,7 @@ def show(db: Session, project_id: UUID, kind: Kind) -> RulesShown:
     theirs = _pack(db, school.id, chosen.rules_as_of) if school else None
     newest = {_pack(db, None), _pack(db, school.id) if school else None}
     own = list(db.scalars(select(OwnRule).where(OwnRule.project_id == project_id)))
-    level = chosen.qualification_level
+    level = cast("Level | None", chosen.qualification_level)
     return RulesShown(
         kind=kind,
         level=level,
@@ -66,6 +68,17 @@ def choose_school(db: Session, project_id: UUID, user: UUID, school_id: UUID | N
     chosen.rules_as_of = func.now()
     target = ("school", school_id) if school_id else None
     write_down(db, "rules.school_chosen", actor=user, project=project_id, target=target)
+    db.flush()
+
+
+def choose_level(db: Session, project_id: UUID, user: UUID, level: Level | None) -> None:
+    """The version of the rules stays the same. Only which of them reach this project changes."""
+    chosen = settings_of(db, project_id, lock=True)
+    if chosen.qualification_level == level:
+        return
+    details = {"old": chosen.qualification_level, "new": level}
+    chosen.qualification_level = level
+    write_down(db, "rules.level_chosen", actor=user, project=project_id, details=details)
     db.flush()
 
 

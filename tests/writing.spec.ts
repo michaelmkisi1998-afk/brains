@@ -73,20 +73,83 @@ test('an empty document from the briefing to a saved version, and back', async (
   await expect(page.getByRole('article', { name: 'Version 4' })).toContainText('Wells are dry.');
 });
 
+/** Keeps the device store busy, as on a slow disk, so that every write waits until it is let go. */
+const holdStore = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((held) => {
+        const ask = indexedDB.open('brains', 1);
+        ask.onsuccess = () => {
+          const drafts = ask.result.transaction('drafts', 'readwrite').objectStore('drafts');
+          const again = () => {
+            if ('letGo' in window) return;
+            drafts.count().onsuccess = again;
+            held();
+          };
+          again();
+        };
+      }),
+  );
+/** What the store holds once every write that was waiting has finished. */
+const keptText = (page: Page) =>
+  page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((done) => {
+      const ask = indexedDB.open('brains', 1);
+      ask.onsuccess = () => done(ask.result);
+    });
+    const read = () =>
+      new Promise<{ text: { blocks: { runs: { text: string }[] }[] } }[]>((done) => {
+        // As a writer, it waits its turn behind the others.
+        const step = db.transaction('drafts', 'readwrite');
+        const all = step.objectStore('drafts').getAll();
+        step.oncomplete = () => done(all.result);
+      });
+    await read(); // One write may start another with newer text, and that one is before the next read.
+    const drafts = await read();
+    return drafts.map((d) => d.text.blocks.flatMap((b) => b.runs.map((r) => r.text)).join(''));
+  });
+
 test('closing the browser while typing loses nothing', async ({ page, context }) => {
   const { editor, words } = await start(page, 'One');
+  const typed = 'The last word I typed';
   // Nothing can reach BRAINS, not even while the page closes, so only this device has the text.
   await context.setOffline(true);
-  await write(page, 'The last word I typed');
-  await page.close();
+  // The page would also write again each time it tries to send. Its clock stands still instead.
+  await context.clock.install();
+  await context.clock.pauseAt(Date.now() + 60_000);
+  await holdStore(page);
+  await write(page, typed);
+
+  // While the text is not on the device yet, the person is asked before it is lost.
+  const asked = page.waitForEvent('dialog');
+  await page.close({ runBeforeUnload: true });
+  const question = await asked;
+  expect(question.type()).toBe('beforeunload');
+  await question.dismiss();
+  await expect(paper(page)).toHaveText(typed);
+
+  // Once it is there, nobody is asked, and nothing is lost.
+  await page.evaluate(() => Object.assign(window, { letGo: true }));
+  await expect.poll(() => keptText(page)).toEqual([typed]);
+  const dialogs: string[] = [];
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.type());
+    await dialog.accept();
+  });
+  const closed = page.waitForEvent('close');
+  await page.close({ runBeforeUnload: true });
+  await closed;
+  expect(dialogs).toEqual([]);
+
+  await context.clock.resume();
   await context.setOffline(false);
   expect(await words()).toBe('');
   const next = await context.newPage();
   await next.goto(editor);
-  await expect(paper(next)).toHaveText('The last word I typed');
+  await expect(paper(next)).toHaveText(typed);
   await expect(next.getByText('that had not been sent')).toBeVisible();
   await expect(saved(next)).toBeVisible();
-  expect(await words()).toBe('The last word I typed');
+  expect(await words()).toBe(typed);
 });
 
 test('offline the text stays here, and it is sent when the line is back', async ({
@@ -210,4 +273,51 @@ test('signing out asks about text that was not sent, and leaves nothing behind',
   expect(left).toEqual([]);
   await page.goto(editor);
   await expect(page).toHaveURL('/sign-in');
+});
+
+test('a new title and kind, and a lost answer that does not make two', async ({ page }) => {
+  const { place } = await start(page, 'One');
+  await page.getByRole('button', { name: 'Change title' }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toBeFocused();
+  await page.getByLabel('Title', { exact: true }).fill('Wells and time');
+  await page.getByLabel('What is it?').selectOption('Dissertation or thesis');
+  await screenIsSound(page);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Wells and time' })).toBeFocused();
+  expect((await api(page, 'GET', place)).document).toMatchObject({
+    title: 'Wells and time',
+    kind: 'dissertation',
+  });
+
+  // BRAINS does it, but the answer never arrives, so the person presses the button again.
+  let lose = true;
+  await page.route('**/sections', async (route) => {
+    if (route.request().method() !== 'POST' || !lose) return route.continue();
+    lose = false;
+    await route.fetch();
+    await route.abort();
+  });
+  const list = page.locator('summary').first();
+  if (!(await page.getByRole('button', { name: 'Add a section' }).isVisible())) await list.click();
+  await page.getByRole('button', { name: 'Add a section' }).click();
+  await page.getByLabel('Heading', { exact: true }).fill('Two');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('No connection. Check your internet')).toBeVisible();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Text of Two' })).toBeVisible();
+  expect((await api(page, 'GET', place)).sections).toHaveLength(2);
+});
+
+test('an upload that another browser began is found again', async ({ page }) => {
+  await enlist(page, newEmail('elsewhere'));
+  const project = await newProject(page);
+  // The other browser asked to send this file, and then it was closed.
+  const file = { name: 'chapter one.pdf', type: 'pdf', bytes: 9, sha256: 'ab'.repeat(32) };
+  await api(page, 'POST', `/${project}/files`, file);
+  await page.goto(`/projects/${project}`);
+  await expect(page.getByText('“chapter one.pdf” is on its way.')).toBeVisible();
+  await page.getByRole('link', { name: 'See how far it is' }).click();
+  await screenIsSound(page);
+  await page.getByRole('button', { name: 'Go on with chapter one.pdf' }).click();
+  await expect(page.getByText('did not arrive in full')).toBeVisible();
 });

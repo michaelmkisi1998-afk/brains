@@ -82,6 +82,22 @@ def test_a_level_changes_the_rules(researcher: Researcher) -> None:
     }
 
 
+def test_the_level_can_be_changed_later(researcher: Researcher) -> None:
+    client = researcher("level-later@example.com")
+    at = _project(client, None)
+    client.put(f"{at}/school", json={"school_id": _school(client, "TUMA")})
+    query = {"kind": "dissertation"}
+    before = _values(client, at, "dissertation")
+    shown = client.put(f"{at}/level", json={"level": "masters"}, params=query).json()
+    now = {key: rule["value"] for key, rule in _rules(shown).items()}
+    # By hand, from TUMA's own rules: six chapters for a master's, five without a level.
+    assert (before["chapter_layout"], now["chapter_layout"]) == ("five", "six")
+    assert shown["level"] == client.get(at).json()["level"] == "masters"
+    assert client.put(f"{at}/level", json={"level": "professor"}).status_code == 422
+    assert client.put(f"{at}/level", json={"level": None}, params=query).json()["level"] is None
+    assert _values(client, at, "dissertation") == before
+
+
 def test_the_researchers_own_rule_beats_both(researcher: Researcher) -> None:
     client = researcher("own@example.com")
     at = _project(client)
