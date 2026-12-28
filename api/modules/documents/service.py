@@ -17,7 +17,7 @@ from sqlalchemy import Text, cast, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from core import files, jobs
+from core import files, jobs, switches
 from core.activity import write_down
 from core.database import new_id, transaction
 from core.models import Job
@@ -156,6 +156,7 @@ def make(
             if document.parse_status != "failed":
                 return document
             document.parse_status, document.parse_error = "queued", None
+        switches.need(db, "imports")
         _limit("reads", user, READS_A_DAY)
         data = {"document": str(document.id)}
         name = _reading(document.id)

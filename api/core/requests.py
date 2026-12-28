@@ -115,10 +115,15 @@ def install(app: FastAPI) -> None:
     answer_errors(app)
 
 
-def answer_errors(app: FastAPI) -> None:
+def answer_errors(app: FastAPI, *, record: bool = True) -> None:
+    """An app inside another one does not record a fault, because the outer one also does."""
+
     @app.exception_handler(Problem)
-    def expected(_: Request, error: Problem) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
-        return _answer(error)
+    def expected(request: Request, error: Problem) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        answer = _answer(error)
+        if cookie := getattr(request.state, "device_cookie", None):
+            answer.headers.append("set-cookie", cookie)
+        return answer
 
     @app.exception_handler(RequestValidationError)
     def invalid(_: Request, error: RequestValidationError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
@@ -133,7 +138,8 @@ def answer_errors(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     def unexpected(_: Request, error: Exception) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
-        record_error("api", error)
+        if record:
+            record_error("api", error)
         return _answer(
             Problem(
                 500,

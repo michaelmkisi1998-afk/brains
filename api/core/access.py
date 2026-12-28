@@ -42,6 +42,10 @@ def _visitor(request: Request, response: Response) -> Visitor:
     if not 20 <= len(device) <= 100:
         device = new_token()
         give_cookie(response, device, DEVICE_DAYS, name)
+        # A refusal is another response. Without this a banned person's browser never gets it.
+        refusal = Response()
+        give_cookie(refusal, device, DEVICE_DAYS, name)
+        request.state.device_cookie = refusal.headers["set-cookie"]
     return Visitor(client_address(request), request.headers.get("user-agent"), hash_token(device))
 
 

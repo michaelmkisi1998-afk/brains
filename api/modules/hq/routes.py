@@ -11,9 +11,10 @@ from fastapi import APIRouter, Depends, Query
 from core import jobs, two_step
 from core.access import AsOwner, Database, FromVisitor, InHq, Person, from_schedule
 from core.account_schemas import Message
+from core.problems import not_found
 from modules.hq import book, logins, people, purge
 from modules.hq.logins import Which
-from modules.hq.look import View
+from modules.hq.look import View, note
 from modules.hq.schemas import (
     ActionShown,
     Ban,
@@ -29,12 +30,17 @@ from modules.projects.schemas import ProjectList, ProjectShown
 
 router = APIRouter(prefix="/api")
 PERSON = "/v1/hq/people/{person_id}"
-Typed = Annotated[str, Query(max_length=200)]
+Typed = Annotated[str, Query(max_length=200, pattern=r"^[^\x00]*$")]
 
 
 def confirm(db: Database, person: Person, code: str, visitor: FromVisitor) -> None:
     """Always first. If the code is wrong, only that is saved, and nothing else has happened."""
     two_step.enter(db, person.user, person.session, code, visitor)
+    # The code check may have waited while this admin was being banned. Look again.
+    db.flush()
+    db.refresh(person.session)
+    if person.user.status != "active" or not person.user.is_admin or person.session.revoked_at:
+        raise not_found()
 
 
 @router.get("/v1/hq/logins")
@@ -69,7 +75,8 @@ def show_person(person_id: UUID, _: InHq, db: Database) -> PersonShown:
 
 
 @router.get(PERSON + "/projects")
-def projects_of(person_id: UUID, _: AsOwner, view: View) -> ProjectList:
+def projects_of(person_id: UUID, me: AsOwner, db: Database, view: View) -> ProjectList:
+    note(db, me.user, "user", person_id)
     rows = projects.every_one_of(view, person_id)
     return ProjectList(items=[ProjectShown.model_validate(p) for p in rows], next=None)
 

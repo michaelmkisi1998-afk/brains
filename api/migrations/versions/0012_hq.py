@@ -24,7 +24,7 @@ answers that identify people in a survey must never be added."""
 def upgrade() -> None:
     op.execute("""
 GRANT USAGE ON SCHEMA public TO brains_viewer;
-GRANT SELECT ON institutions, rule_packs, rule_pack_rules, jobs TO brains_viewer;
+GRANT SELECT ON institutions, rule_packs, rule_pack_rules TO brains_viewer;
 GRANT SELECT ON projects, project_members TO brains_viewer;
 CREATE POLICY viewer_access ON projects FOR SELECT TO brains_viewer USING (true);
 CREATE POLICY viewer_access ON project_members FOR SELECT TO brains_viewer USING (true);
@@ -109,24 +109,33 @@ GRANT SELECT, INSERT ON announcements TO brains_app;
 GRANT UPDATE (ended_at) ON announcements TO brains_app;
 GRANT SELECT, DELETE ON support_requests, invitations TO brains_privacy;
 
+-- Nobody needs temporary tables. They could stand in front of a real one in a function that
+-- works with the owner's rights, so such a function also names its schema.
+DO $$ BEGIN
+  EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
+END $$;
 -- Only a total, because row security rightly hides each project's files from HQ.
 CREATE FUNCTION brains_storage_used() RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(sum(bytes), 0)::bigint FROM files WHERE status <> 'purged' $$;
+  SET search_path = '' AS $$
+  SELECT coalesce(sum(bytes), 0)::bigint FROM public.files WHERE status <> 'purged' $$;
 REVOKE ALL ON FUNCTION brains_storage_used() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION brains_storage_used() TO brains_app;
 """)
     for table in CONTENT:
+        only = " AND sensitivity = 'project'" if table == "files" else ""
         op.execute(f"""
 GRANT SELECT ON {table} TO brains_viewer;
 CREATE POLICY viewer_access ON {table} FOR SELECT TO brains_viewer
-  USING (project_id = (SELECT brains_project()));
+  USING (project_id = (SELECT brains_project()){only});
 """)
 
 
 def downgrade() -> None:
     op.execute("""
 DROP FUNCTION brains_storage_used();
+DO $$ BEGIN
+  EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO PUBLIC', current_database());
+END $$;
 DROP TABLE support_requests, announcements, tips, invitations, app_settings;
 """)
     for table in (*CONTENT, "projects", "project_members"):
@@ -134,6 +143,6 @@ DROP TABLE support_requests, announcements, tips, invitations, app_settings;
             f"DROP POLICY viewer_access ON {table}; REVOKE ALL ON {table} FROM brains_viewer"
         )
     op.execute("""
-REVOKE ALL ON institutions, rule_packs, rule_pack_rules, jobs FROM brains_viewer;
+REVOKE ALL ON institutions, rule_packs, rule_pack_rules FROM brains_viewer;
 REVOKE USAGE ON SCHEMA public FROM brains_viewer;
 """)

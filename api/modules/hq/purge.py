@@ -1,4 +1,4 @@
-"""Deletes removed accounts for good, 30 days after they were removed.
+"""Deletes removed accounts for good, 30 days after they were removed, and old records.
 
 It works as the brains_privacy role, the only one that can delete. That role can blank a person's
 details, but never write others in their place.
@@ -12,6 +12,7 @@ from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.orm import Session
 
 from core import jobs, store
+from core.accounts import email_jobs
 from core.activity import write_down
 from core.models import Job, User
 from core.settings import PrivacySettings
@@ -28,7 +29,9 @@ THEIRS = (
 ROWS = (
     f"DELETE FROM projects WHERE id IN ({THEIRS})",  # noqa: S608
     "DELETE FROM project_members WHERE user_id = :u",
-    "DELETE FROM jobs WHERE user_id = :u",
+    "DELETE FROM jobs WHERE user_id = :u OR dedupe_key = ANY(:j)",
+    "DELETE FROM support_requests WHERE user_id = :u",
+    "DELETE FROM invitations WHERE email = :e",
     "DELETE FROM idempotency_keys WHERE user_id = :u",
     "DELETE FROM login_events WHERE user_id = :u OR typed_email = :e",
     "DELETE FROM sessions WHERE user_id = :u",
@@ -40,6 +43,15 @@ ROWS = (
     "ban_reason = NULL, email_verified_at = NULL, totp_secret_enc = NULL, totp_on_at = NULL, "
     "totp_last_step = NULL WHERE id = :u",
 )
+
+OLD = (
+    "DELETE FROM jobs WHERE finished_at < now() - interval '90 days'",
+    "DELETE FROM error_events WHERE created_at < now() - interval '90 days'",
+    "DELETE FROM sessions WHERE expires_at < now() - interval '30 days'",
+    "DELETE FROM one_time_tokens WHERE expires_at < now() - interval '30 days'",
+    "DELETE FROM login_events WHERE created_at < now() - interval '12 months'",
+)
+"""Kept only as long as they are useful."""
 
 
 @lru_cache
@@ -55,10 +67,20 @@ def _engine() -> Engine:
 @jobs.handles(KIND, "slow")
 def purge(_: Job) -> None:
     due = select(User.id).where(User.status == "removed", User.removed_at < func.now() - UNDO_FOR)
-    with Session(_engine()) as db:
+    with Session(_engine()) as db, db.begin():
+        for sql in OLD:
+            db.execute(text(sql))
         waiting = db.scalars(due).all()
+    failed = 0
     for id in waiting:
-        _one(id)
+        try:
+            _one(id)
+        except Exception:
+            # One account that cannot be deleted yet must not hold up the others.
+            log.exception("Could not delete a removed account")
+            failed += 1
+    if failed:
+        raise RuntimeError(f"{failed} accounts are not deleted yet")
 
 
 def _one(id: UUID) -> None:
@@ -71,7 +93,7 @@ def _one(id: UUID) -> None:
         )
         if not user:
             return
-        who = {"u": id, "e": user.email}
+        who = {"u": id, "e": user.email, "j": email_jobs(user.email or "")}
         # The files first. If this stops halfway, the rows are still here to start again from.
         keys = text(f"SELECT storage_key FROM files WHERE project_id IN ({THEIRS})")  # noqa: S608
         for key in db.scalars(keys, {"u": id}).all():

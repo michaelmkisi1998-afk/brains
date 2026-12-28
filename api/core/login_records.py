@@ -109,6 +109,14 @@ def _record_wait(db: Session, visitor: Visitor, email: str, *same: ColumnElement
         record(db, visitor, "slowed_down", email=email)
 
 
+def record_banned(db: Session, visitor: Visitor, email: str, user: UUID) -> None:
+    """Once in a while for each place, so that a banned person cannot fill the login records."""
+    here = (LoginEvent.user_id == user, _same_place(visitor), LoginEvent.result == "banned")
+    recent = LoginEvent.created_at > func.now() - LOCK
+    if db.scalar(select(LoginEvent.id).where(*here, recent).limit(1)) is None:
+        record(db, visitor, "banned", email=email, user=user)
+
+
 def _left(
     db: Session,
     whose: ColumnElement[bool],

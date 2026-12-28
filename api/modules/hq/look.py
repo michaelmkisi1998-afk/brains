@@ -17,17 +17,17 @@ from sqlalchemy.orm import Session
 from starlette.routing import BaseRoute
 
 from core.access import Database, Person, as_owner, in_hq, open_database, right_password, signed_in
-from core.activity import write_down
 from core.database import transaction, work_as
-from core.models import AuditEvent
+from core.models import AuditEvent, User
 from core.problems import not_found
 from core.requests import answer_errors
 from core.settings import settings
+from modules.hq import book
 from modules.projects import service as projects
 from modules.projects.service import Project, in_project
 
 AGAIN = func.make_interval(0, 0, 0, 0, 0, 30)
-"""One line in the Logbook covers half an hour in the same project."""
+"""One line in the Logbook covers half an hour for the same project or person."""
 
 
 @lru_cache
@@ -53,18 +53,16 @@ def _owner_looks(project_id: UUID, request: Request) -> Person:
     """Checked on the usual connection, because the other one cannot see any accounts."""
     with transaction() as db:
         owner = as_owner(in_hq(signed_in(right_password(request, db), db)))
-        target = (AuditEvent.actor_user_id == owner.user.id, AuditEvent.target_id == project_id)
-        recent = (AuditEvent.action == "hq.looked", AuditEvent.created_at > func.now() - AGAIN)
-        if db.scalar(select(AuditEvent.id).where(*target, *recent).limit(1)) is None:
-            write_down(
-                db,
-                "hq.looked",
-                actor=owner.user.id,
-                kind="admin",
-                target=("project", project_id),
-                details={"old": None, "new": None},
-            )
+        note(db, owner.user, "project", project_id)
         return owner
+
+
+def note(db: Session, owner: User, kind: str, id: UUID) -> None:
+    """Each look is in the Logbook."""
+    same = (AuditEvent.actor_user_id == owner.id, AuditEvent.target_id == id)
+    recent = (AuditEvent.action == "hq.looked", AuditEvent.created_at > func.now() - AGAIN)
+    if db.scalar(select(AuditEvent.id).where(*same, *recent).limit(1)) is None:
+        book.write(db, owner, "looked", None, None, (kind, id))
 
 
 def looked_at(
@@ -95,7 +93,7 @@ def look_app(routers: list[APIRouter]) -> FastAPI:
             r for r in router.routes if isinstance(r, APIRoute) and _reads_a_project(r)
         ]
         made.include_router(APIRouter(routes=only))
-    answer_errors(made)
+    answer_errors(made, record=False)
     return made
 
 

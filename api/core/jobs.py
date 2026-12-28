@@ -152,6 +152,8 @@ def _finish(job: Job, status: str, error: str | None = None, detail: str | None 
     values |= {"error_type": error, "error_detail": detail}
     if status == "succeeded":
         values["progress"] = 100
+        if not job.project_id:
+            values["input"] = {}  # It may hold an address, which is not needed any more.
     with transaction() as db:
         db.execute(update(Job).where(*_mine(job)).values(values))
 

@@ -1,6 +1,7 @@
 """Ban, remove, undo, and who may do what. Codes come from a phone app that each boss has."""
 
 from datetime import datetime
+from threading import Thread
 from uuid import UUID
 
 import pytest
@@ -10,9 +11,11 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import ProgrammingError
 
 from conftest import PASSWORD, Boss, Browser, Post, Researcher
-from core import store
+from core import accounts, store
 from core.database import engine, new_id
+from core.models import Job
 from core.settings import PrivacySettings, settings
+from modules.hq import purge
 
 pytestmark = pytest.mark.database
 PEOPLE = "/api/v1/hq/people"
@@ -238,6 +241,12 @@ def test_after_30_days_the_account_and_its_work_are_gone(
             text("UPDATE project_members SET revoked_at = now() WHERE project_id = :p"),
             {"p": given.json()["id"]},
         )
+    # What else holds something of theirs: a request for help, an invitation, and email jobs.
+    assert gone.post("/api/v1/support", json={"message": "Private words"}).status_code == 201
+    boss.client.post("/api/v1/hq/invitations", json={"email": "gone@example.com"})
+    gone.post("/api/v1/auth/password-reset", json={"email": "gone@example.com"})
+    names = accounts.email_jobs("gone@example.com")
+    assert _count(owner, "jobs", "dedupe_key = ANY(:v)", names) >= 2
     for id in ids.values():
         boss.do(id, "remove", reason=WHY, full_name="Amina Mfano")
 
@@ -265,18 +274,108 @@ def test_after_30_days_the_account_and_its_work_are_gone(
         assert (row.status, row.email, row.full_name, row.password_hash) == ("closed",) + (
             None,
         ) * 3
-        for table in ("sessions", "login_events", "blocked_devices", "admin_reasons", "jobs"):
+        for table in (
+            "sessions",
+            "login_events",
+            "blocked_devices",
+            "admin_reasons",
+            "jobs",
+            "support_requests",
+        ):
             found = c.execute(
                 text(f"SELECT count(*) FROM {table} WHERE user_id = :i"),  # noqa: S608
                 {"i": ids["gone"]},
             )
             assert found.scalar_one() == 0, table
+    assert _count(owner, "invitations", "email = :v", "gone@example.com") == 0
+    assert _count(owner, "jobs", "dedupe_key = ANY(:v)", names) == 0
     assert store.stored() == {f"files/{places['kept']}/{files['kept']}"}
     assert boss.do(ids["gone"], "undo-remove").status_code == 404
     assert boss.do(ids["kept"], "undo-remove").json()["status"] == "active"
     again = {"full_name": "Amina", "email": "gone@example.com", "password": PASSWORD}
     kept.post("/api/v1/auth/sign-up", json=again)
     assert post.link("gone@example.com"), "The email address is free again"
+
+
+def _count(owner: Engine, table: str, where: str, value: object) -> int:
+    with owner.connect() as c:
+        found = c.execute(text(f"SELECT count(*) FROM {table} WHERE {where}"), {"v": value})  # noqa: S608
+        return found.scalar_one()
+
+
+def test_one_account_that_cannot_be_deleted_does_not_hold_up_the_next(
+    boss: Boss, bucket: None, owner: Engine, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = [UUID(id_of(researcher(f"stuck-{n}@example.com"))) for n in range(2)]
+    for id in ids:
+        boss.do(str(id), "remove", reason=WHY, full_name="Amina Mfano")
+    with owner.begin() as c:
+        c.execute(
+            text("UPDATE users SET removed_at = now() - interval '31 days' WHERE id = ANY(:i)"),
+            {"i": ids},
+        )
+    assert boss.do(str(ids[0]), "undo-remove").json()["type"] == "too_late"
+    real, tried = purge._one, list[UUID]()  # pyright: ignore[reportPrivateUsage]
+
+    def one(id: UUID) -> None:
+        tried.append(id)
+        if id == tried[0]:
+            raise RuntimeError
+        real(id)
+
+    monkeypatch.setattr(purge, "_one", one)
+    with pytest.raises(RuntimeError, match="1 accounts"):
+        purge.purge(Job())
+    assert set(ids) <= set(tried)
+    closed = "id = ANY(:v) AND status = 'closed'"
+    assert _count(owner, "users", closed, ids) == (1 if tried[0] in ids else 2)
+
+
+def test_a_new_browser_of_a_banned_person_is_blocked_and_cannot_fill_the_tables(
+    boss: Boss, browser: Browser, owner: Engine, researcher: Researcher
+) -> None:
+    email = "evader@example.com"
+    id = id_of(researcher(email))
+    boss.do(id, "ban", reason=WHY)
+    private_window = browser()
+    for _ in range(5):
+        assert enter(private_window, email).json()["type"] == "banned"
+    again = {"full_name": "New", "email": "evader-2@example.com", "password": PASSWORD}
+    refused = private_window.post("/api/v1/auth/sign-up", json=again)
+    assert refused.json()["type"] == "device_blocked"
+    assert _count(owner, "login_events", "user_id = :v AND result = 'banned'", id) == 1
+
+
+def test_an_admin_banned_while_their_action_waits_does_nothing(
+    boss: Boss, owner: Engine, researcher: Researcher
+) -> None:
+    helper = Boss(researcher("late@example.com"), owner)
+    boss.do(helper.id, "admin", admin=True)
+    body = {"text": "Too late", "code": helper.code()}
+    got: list[Response] = []
+    with owner.connect() as c:
+        c.execute(text("SELECT 1 FROM users WHERE id = :i FOR UPDATE"), {"i": helper.id})
+        late = Thread(
+            target=lambda: got.append(helper.client.post("/api/v1/hq/announcements", json=body))
+        )
+        late.start()
+        late.join(3)
+        assert late.is_alive(), "It must be waiting for the lock"
+        c.execute(
+            text("UPDATE users SET status = 'banned', banned_at = now() WHERE id = :i"),
+            {"i": helper.id},
+        )
+        c.execute(
+            text("UPDATE sessions SET revoked_at = now() WHERE user_id = :i"), {"i": helper.id}
+        )
+        c.commit()
+    late.join(30)
+    assert got[0].status_code == 404
+    assert _count(owner, "announcements", "text = :v", "Too late") == 0
+
+
+def test_a_search_with_a_letter_that_no_name_has_is_refused(boss: Boss) -> None:
+    assert boss.client.get(f"{PEOPLE}?search=%00").status_code == 422
 
 
 HOLD = "UPDATE users SET status = 'banned', banned_at = now() WHERE id = :target"

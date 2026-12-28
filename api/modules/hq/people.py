@@ -3,7 +3,7 @@
 The database checks the same limits again (migration 0011).
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import delete, func, or_, select, tuple_
@@ -141,6 +141,8 @@ def undo_remove(db: Session, admin: User, id: UUID) -> None:
     user = _open(db, admin, id)
     if user.status != "removed":
         raise Problem(409, "not_removed", "This account is not removed")
+    if user.removed_at and user.removed_at < datetime.now(UTC) - UNDO_FOR:
+        raise Problem(409, "too_late", "The 30 days are over, and this account is being deleted")
     user.status = "banned" if user.banned_at else "active"
     user.removed_at = user.removed_by = None
     db.flush()

@@ -38,6 +38,8 @@ HALFWAY = timedelta(minutes=10)
 LINK_LIFE = {"verify_email": timedelta(hours=24), "reset_password": timedelta(hours=1)}
 EMAILS_AN_HOUR = 5
 EMAIL_JOB = b"account_email"
+DEVICES = 100
+"""Blocked for one person at most, so that new numbers cannot fill the table."""
 
 
 def sign_up(db: Session, body: SignUp, visitor: Visitor) -> None:
@@ -83,6 +85,11 @@ def _email(db: Session, email: str, why: str) -> None:
     jobs.start(
         db, "account_email", {"email": hidden, "why": why}, dedupe=f"{why}:{fingerprint(email)}"
     )
+
+
+def email_jobs(email: str) -> list[str]:
+    """The names of the jobs that hold this address, for when the account is deleted."""
+    return [f"{why}:{fingerprint(email)}" for why in ("sign_up", "reset")]
 
 
 def ask_for_reset(db: Session, email: str) -> None:
@@ -189,7 +196,7 @@ def sign_in(db: Session, email: str, password: str, visitor: Visitor) -> tuple[s
         )
         raise _wrong()
     if user.status == "banned":
-        login_records.record(db, visitor, "banned", email=email, user=user.id)
+        login_records.record_banned(db, visitor, email, user.id)
         block_device(db, user.id, visitor.device)
         why = f"Reason: {user.ban_reason}" if user.ban_reason_shown and user.ban_reason else ""
         help = "Contact BRAINS support."
@@ -203,7 +210,8 @@ def sign_in(db: Session, email: str, password: str, visitor: Visitor) -> tuple[s
 
 
 def block_device(db: Session, user: UUID, device: bytes | None) -> None:
-    if device:
+    known = select(func.count()).where(BlockedDevice.user_id == user)
+    if device and (db.scalar(known) or 0) < DEVICES:
         row = {"id": new_id(), "user_id": user, "device_hash": device}
         db.execute(insert(BlockedDevice).values(row).on_conflict_do_nothing())
 

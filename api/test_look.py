@@ -1,6 +1,7 @@
 """The owner looks at a project. Nobody else can, and looking changes nothing."""
 
 import re
+from typing import Any
 
 import pytest
 from fastapi.routing import APIRoute, iter_route_contexts
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
 
 from conftest import Boss, Browser, Post, Researcher
 from core import store
@@ -16,6 +18,7 @@ from core.settings import settings
 from main import PROJECT, app
 from modules.exports import test_exports
 from modules.hq.look import look_app
+from modules.rule_pack import service as rules
 
 LOOK = "/api/look"
 seen = test_exports.seen
@@ -115,7 +118,44 @@ def test_the_owner_sees_the_same_as_the_researcher_and_it_is_logged_once(
         logged = c.execute(
             text("SELECT target_id::text FROM audit_events WHERE action = 'hq.looked'")
         )
-        assert list(logged.scalars()).count(project) == 1
+        found = list(logged.scalars())
+        assert (found.count(project), found.count(me)) == (1, 1)
+
+
+@pytest.mark.database
+def test_looking_really_uses_the_connection_that_cannot_write(
+    boss: Boss, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    amina = researcher("which-role@example.com")
+    body = {"title": "Maji", "starting_point": "topic"}
+    project = amina.post("/api/v1/projects", json=body).json()["id"]
+    roles: list[str] = []
+    real = rules.show
+
+    def show(db: Session, *rest: Any) -> object:
+        roles.append(db.scalar(text("SELECT current_user")) or "")
+        return real(db, *rest)
+
+    monkeypatch.setattr(rules, "show", show)
+    address = f"/api/v1/projects/{project}/rules"
+    assert amina.get(address).status_code == 200
+    assert boss.client.get(LOOK + address).status_code == 200
+    assert roles == ["brains_app", "brains_viewer"]
+
+
+@pytest.mark.database
+def test_looking_at_an_export_that_is_still_being_made(
+    boss: Boss, bucket: None, owner: Engine, researcher: Researcher, seen: object
+) -> None:
+    """The researcher's own look marks it as failed when its job is gone. The owner's must not."""
+    amina = researcher("still-making@example.com")
+    at, document, _ = test_exports.written(amina)
+    address = f"{at}/exports/{test_exports.ask(amina, document)['id']}"
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM jobs"))
+    looked = boss.client.get(LOOK + address)
+    assert (looked.status_code, looked.json()["status"]) == (200, "preparing")
+    assert amina.get(address).json()["status"] == "failed"
 
 
 @pytest.mark.database

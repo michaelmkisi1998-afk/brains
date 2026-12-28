@@ -2,10 +2,11 @@
 
 import pytest
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import ProgrammingError
 
 from conftest import PASSWORD, Boss, Browser, Post, Researcher
 from core import jobs
-from core.database import new_id, transaction
+from core.database import engine, new_id, transaction
 
 pytestmark = pytest.mark.database
 HQ = "/api/v1/hq"
@@ -77,6 +78,25 @@ def test_documents_and_exports_can_be_switched_off(boss: Boss, researcher: Resea
     assert person.post(f"{at}/{made}/exports").json()["type"] == "switched_off"
     turn(boss, "exports", True)
     assert person.post(f"{at}/{made}/exports").status_code == 202
+
+
+def test_reading_a_file_stops_with_the_same_switch(
+    boss: Boss, bucket: None, owner: Engine, researcher: Researcher
+) -> None:
+    person = researcher("reader-off@example.com")
+    body = {"title": "Maji", "starting_point": "topic"}
+    project = person.post("/api/v1/projects", json=body).json()["id"]
+    file = new_id()
+    row = (
+        "INSERT INTO files (id, project_id, kind, storage_key, media_type, bytes, sha256, status) "
+        "VALUES (:i, :p, 'original', :k, 'application/pdf', 4, sha256('x'), 'clean')"
+    )
+    with owner.begin() as c:
+        c.execute(text(row), {"i": file, "p": project, "k": f"files/{project}/{file}"})
+    turn(boss, "imports", False)
+    new = {"kind": "proposal", "title": "Maji", "file_id": str(file)}
+    got = person.post(f"/api/v1/projects/{project}/documents", json=new)
+    assert got.json()["type"] == "switched_off"
 
 
 def test_a_switch_takes_only_its_own_positions_and_a_right_code(
@@ -209,8 +229,40 @@ def test_the_engine_room_counts_jobs_and_starts_or_cancels_one(
         assert got.scalar_one() == "cancelled"
 
 
-def test_the_app_itself_cannot_change_what_an_announcement_said(boss: Boss) -> None:
-    from sqlalchemy.exc import ProgrammingError
+def test_the_app_cannot_borrow_the_owners_rights_with_a_false_table(owner: Engine) -> None:
+    """A table of that name in the caller's own space once ran its code as the owner."""
+    false_table = (
+        "CREATE FUNCTION pg_temp.steal() RETURNS bigint LANGUAGE plpgsql AS "
+        "$$ BEGIN RAISE EXCEPTION 'ran as %', current_user; END $$",
+        "CREATE TEMP VIEW files AS SELECT pg_temp.steal() AS bytes, 'x'::text AS status",
+    )
+    with pytest.raises(ProgrammingError, match="permission denied"), transaction() as db:
+        db.execute(text(false_table[0]))
+    name = owner.url.database
+    with owner.begin() as c:
+        c.execute(text(f'GRANT TEMPORARY ON DATABASE "{name}" TO brains_app'))
+    try:
+        with engine().connect() as c:  # Never saved, or the next test would meet it.
+            for sql in false_table:
+                c.execute(text(sql))
+            assert c.scalar(text("SELECT public.brains_storage_used()")) is not None
+    finally:
+        with owner.begin() as c:
+            c.execute(text(f'REVOKE TEMPORARY ON DATABASE "{name}" FROM brains_app'))
 
+
+def test_every_function_with_the_owners_rights_names_its_schemas(owner: Engine) -> None:
+    with owner.connect() as c:
+        found = c.execute(
+            text(
+                "SELECT proname, proconfig FROM pg_proc "
+                "WHERE prosecdef AND pronamespace = 'public'::regnamespace"
+            )
+        ).all()
+    assert found
+    assert [f.proname for f in found if f.proconfig != ['search_path=""']] == []
+
+
+def test_the_app_itself_cannot_change_what_an_announcement_said(boss: Boss) -> None:
     with pytest.raises(ProgrammingError, match="permission denied"), transaction() as db:
         db.execute(text("UPDATE announcements SET text = 'x'"))
