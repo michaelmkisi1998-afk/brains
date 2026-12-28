@@ -5,12 +5,22 @@ import io
 import time
 import zipfile
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import check_file
 import pytest
 from check_file import Refused, check_word, definitions_are_fresh
+from pypdf import PdfWriter
+from pypdf.actions import JavaScript
+from pypdf.generic import (
+    ArrayObject,
+    DictionaryObject,
+    NameObject,
+    NumberObject,
+    TextStringObject,
+)
 
 from core import files_for_tests as made
 
@@ -238,6 +248,10 @@ def test_ordinary_fields_are_accepted(inside: str) -> None:
         field("DD<x:Choice><w:instrText>zz</w:instrText></x:Choice>E x y")
         .replace("DD<x:Choice>", "DD</w:instrText><x:Choice>")
         .replace("</x:Choice>E", "</x:Choice><w:instrText>E"),
+        '<w:fldChar w:fldCharType="begin"/><w:instrText> INCLUDETEXT </w:instrText>'
+        '<w:fldSimple w:instr="QUOTE 104"/><w:fldChar w:fldCharType="end"/>',
+        '<w:fldChar w:fldCharType="begin"/><w:fldSimple w:instr="QUOTE 68"/>'
+        '<w:instrText> x y</w:instrText><w:fldChar w:fldCharType="end"/>',
         '<w:fldSimple x:instr="PAGE" w:instr="DDE x y" y:instr="PAGE"/>',
         '<w:fldChar w:fldCharType="begin"/>'
         + field(" QUOTE 68 ")
@@ -429,3 +443,49 @@ def test_the_virus_list_must_be_there_and_be_new(tmp_path: Path) -> None:
     assert not definitions_are_fresh(tmp_path, now)
     _list(tmp_path, "daily.cld", now)
     assert definitions_are_fresh(tmp_path, now), "The newer of two lists counts"
+
+
+def _pdf(change: Callable[[PdfWriter], object]) -> bytes:
+    writer = PdfWriter()
+    writer.add_blank_page(200, 200)
+    change(writer)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def _link(action: str, **other: str) -> Callable[[PdfWriter], object]:
+    """A place on the page to click."""
+    entries = {NameObject("/S"): NameObject(f"/{action}")}
+    entries |= {NameObject(f"/{k}"): TextStringObject(v) for k, v in other.items()}
+    note = {
+        NameObject("/Type"): NameObject("/Annot"),
+        NameObject("/Subtype"): NameObject("/Link"),
+        NameObject("/Rect"): ArrayObject([NumberObject(n) for n in (0, 0, 9, 9)]),
+        NameObject("/A"): DictionaryObject(entries),
+    }
+    return lambda w: w.pages[0].__setitem__(
+        NameObject("/Annots"), ArrayObject([DictionaryObject(note)])
+    )
+
+
+PDFS: list[tuple[Callable[[PdfWriter], object], bool]] = [
+    (lambda _: None, False),
+    (_link("URI", URI="https://www.udsm.ac.tz/"), False),
+    (_link("GoToR", F="other.pdf"), False),
+    (_link("Launch", F="cmd.exe"), True),
+    (_link("SubmitForm", F="https://evil.example/"), True),
+    (_link("JavaScript"), True),
+    (_link("Other", JS="app.alert(1)"), True),
+    (lambda w: w.add_open_action(JavaScript("app.alert(1)")), True),
+    (lambda w: w.add_attachment("a.txt", b"hello"), True),
+]
+
+
+@pytest.mark.parametrize(("change", "active"), PDFS)
+def test_a_pdf_that_runs_something_is_found(
+    change: Callable[[PdfWriter], object], active: bool, tmp_path: Path
+) -> None:
+    path = tmp_path / "a.pdf"
+    path.write_bytes(_pdf(change))
+    assert check_file._is_active(path) == active  # pyright: ignore[reportPrivateUsage]

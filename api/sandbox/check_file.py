@@ -269,6 +269,8 @@ def _opened(xml: bytes) -> set[str]:
         if space not in WORDS:
             return
         if name == "fldSimple":
+            if fields and not fields[-1].done:
+                fields[-1].add_field()
             Field(0, values.get(f"{space} instr", "")).check()
         elif name == "fldChar":
             step = values.get(f"{space} fldCharType", "")
@@ -433,11 +435,50 @@ def check_pdf(data: bytes) -> None:
         raise Refused("encrypted")
     if done.returncode != 0 or not locked:
         raise Refused("broken")
-    scripts, files = _tool("pdfinfo", "-js", COPY), _tool("pdfdetach", "-list", COPY)
-    if scripts.returncode or files.returncode:
-        raise Refused("broken")
-    if scripts.stdout.strip() or not files.stdout.startswith(b"0 embedded files"):
+    if _is_active(Path(COPY)):
         raise Refused("active")
+
+
+ACTIONS = {"Launch", "JavaScript", "ImportData", "SubmitForm", "Rendition", "GoToE"}
+
+
+def _is_active(path: Path) -> bool:
+    """Whether any object in the PDF runs something, or holds another file."""
+    sys.path.append("/opt/packages")
+    from pdfminer.pdfdocument import PDFDocument
+    from pdfminer.pdfparser import PDFParser
+    from pdfminer.pdftypes import PDFObjectNotFound, PDFStream
+    from pdfminer.psparser import PSLiteral
+
+    def look(thing: Any) -> bool:
+        waiting = [thing]
+        while waiting:
+            one: Any = waiting.pop()
+            if isinstance(one, PDFStream):
+                one = one.attrs
+            if isinstance(one, dict):
+                action: Any = one.get("S")  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
+                if isinstance(action, PSLiteral) and action.name in ACTIONS:
+                    return True
+                if one.keys() & {"JS", "EF", "XFA"}:  # pyright: ignore[reportUnknownMemberType]
+                    return True
+                waiting += one.values()  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+            elif isinstance(one, list):
+                waiting += one  # pyright: ignore[reportUnknownArgumentType]
+        return False
+
+    with path.open("rb") as file:
+        try:
+            document = PDFDocument(PDFParser(file))
+            for id in {id for xref in document.xrefs for id in xref.get_objids()}:
+                try:
+                    if look(document.getobj(id)):
+                        return True
+                except PDFObjectNotFound:
+                    continue
+        except Exception as error:
+            raise Refused("broken") from error
+    return False
 
 
 def _tool(*command: str) -> subprocess.CompletedProcess[bytes]:

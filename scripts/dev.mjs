@@ -34,7 +34,14 @@ for (const [name, command, args, options] of [
     // The worker used to be a container. An old one would take jobs that it cannot do.
     ['compose', 'up', '-d', '--wait', '--remove-orphans'],
   ],
-  ['sandbox', 'docker', ['build', '--tag', 'brains-sandbox:dev', join(root, 'api', 'sandbox')]],
+  [
+    'sandbox',
+    'docker',
+    [
+      ...['build', '--tag', 'brains-sandbox:dev'],
+      ...['--file', join(root, 'api', 'sandbox', 'Dockerfile'), join(root, 'api')],
+    ],
+  ],
   ['database update', 'uv', ['run', 'alembic', 'upgrade', 'head'], api],
   ['bucket', 'uv', ['run', 'python', '-m', 'core.store'], api],
 ]) {

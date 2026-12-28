@@ -32,6 +32,7 @@ dev = [
     "httpx2>=2.18.2",
     "pytest-xdist>=3.9.0",
     "boto3-stubs[s3]>=1.45.8",
+    "pdfplumber>=0.11.11",
 ]
 
 [tool.uv]
@@ -57,8 +58,9 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["core", "modules", "sandbox", "test_routes.py"]
-pythonpath = ["."]
-addopts = "-q --strict-markers"
+pythonpath = [".", "sandbox"]
+# Without importlib, pytest puts core/ first, and then "sandbox" means core/sandbox.py.
+addopts = "-q --strict-markers --import-mode=importlib"
 markers = [
     "sandbox: needs Docker, the brains-sandbox image and its virus list. Some need the database too",
     "database: needs the test Postgres",

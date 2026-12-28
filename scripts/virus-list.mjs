@@ -6,7 +6,13 @@ import { root, run } from './run.mjs';
 const image = 'brains-sandbox:dev';
 const show = process.argv.includes('--show');
 for (const [name, args] of [
-  ['sandbox image', ['build', '--quiet', '--tag', image, join(root, 'api', 'sandbox')]],
+  [
+    'sandbox image',
+    [
+      ...['build', '--quiet', '--tag', image],
+      ...['--file', join(root, 'api', 'sandbox', 'Dockerfile'), join(root, 'api')],
+    ],
+  ],
   [
     'virus list',
     [

@@ -1,0 +1,8 @@
+# Docker reads this file instead of api/.dockerignore. Only what is named here can be copied.
+*
+!sandbox/*.py
+!sandbox/requirements.txt
+!modules/documents/reader.py
+!modules/documents/schemas.py
+sandbox/test_*.py
+sandbox/*_for_tests.py

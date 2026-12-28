@@ -6,6 +6,7 @@ clean:    a permanent copy is kept, and can be downloaded
 rejected: it was deleted, and the reason is kept
 """
 
+import logging
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID, uuid4
@@ -22,6 +23,8 @@ from core.queue import count
 from core.sandbox import FileType, Reason, check_file
 from core.store import Link
 
+log = logging.getLogger(__name__)
+
 MEDIA: dict[FileType, str] = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pdf": "application/pdf",
@@ -31,7 +34,7 @@ MOST_BYTES = 50 * 1024 * 1024
 MOST_A_DAY = 100
 """New files for each person, because anyone can make many projects."""
 MOST_BYTES_A_DAY = 1024 * 1024 * 1024
-"""For each person. Everyone together may send 20 times as much."""
+"""That one person may promise. What really arrives from everyone may be 20 times as much."""
 MOST_UNFINISHED = 10
 """For each project, so that one person cannot fill the store or the queue."""
 ABANDONED = timedelta(hours=2)
@@ -90,6 +93,8 @@ def ask(
         return file, None
     promised = {"original_name": name, "media_type": MEDIA[type], "size": size}
     if file:
+        if size > file.size:
+            _limit_bytes(user, size - file.size)
         # Always writes, which moves updated_at and so gives the new link its full time.
         db.execute(
             update(File)
@@ -112,18 +117,14 @@ def ask(
                 "Finish or wait for the others first.",
                 wait=600,
             )
-        if (
-            count(f"files:{user}", 86400) > MOST_A_DAY
-            or count(f"file_bytes:{user}", 86400, size) > MOST_BYTES_A_DAY
-            or count("file_bytes", 86400, size) > 20 * MOST_BYTES_A_DAY
-        ):
+        if count(f"files:{user}", 86400) > MOST_A_DAY:
+            raise _too_much()
+        _limit_bytes(user, size)
+        # Only what arrived counts here. Otherwise a few people could block everyone with promises.
+        if count("file_bytes", 86400, 0) > 20 * MOST_BYTES_A_DAY:
+            log.warning("Everyone together has sent the most that is allowed in a day")
             raise Problem(
-                429,
-                "too_many_uploads",
-                "Too many files today",
-                f"You can send {MOST_A_DAY} new files a day, and 1 GB in all.",
-                "Try again tomorrow.",
-                wait=86400,
+                503, "uploads_paused", "Uploads are paused", "BRAINS has received too many today."
             )
         upload = uuid4()
         file = File(id=new_id(), project_id=project, kind="original", sha256=digest, **promised)
@@ -134,6 +135,23 @@ def ask(
         write_down(db, "file.asked", actor=user, project=project, target=("file", file.id))
         _tidy_later(db, project, file.id, upload)
     return file, store.upload_link(file.storage_key, size)
+
+
+def _too_much() -> Problem:
+    return Problem(
+        429,
+        "too_many_uploads",
+        "Too many files today",
+        f"You can send {MOST_A_DAY} new files a day, and 1 GB in all.",
+        "Try again tomorrow.",
+        wait=86400,
+    )
+
+
+def _limit_bytes(user: UUID, size: int) -> None:
+    if count(f"file_bytes:{user}", 86400, size) > MOST_BYTES_A_DAY:
+        count(f"file_bytes:{user}", 86400, -size)  # A smaller file may still fit.
+        raise _too_much()
 
 
 def _tidy_later(db: Session, project: UUID, id: UUID, upload: UUID) -> None:
@@ -193,6 +211,7 @@ def _check(job: Job) -> None:
         file = _find(db, project, id)
     if file and file.status == "scanning":
         data = store.read(file.storage_key, file.size)
+        count("file_bytes", 86400, len(data or b""))
         reason = _reason(file, data)
         kept = f"files/{project}/{id}"
         if data is not None and not reason:

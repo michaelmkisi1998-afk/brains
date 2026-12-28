@@ -491,14 +491,23 @@ def test_many_projects_do_not_give_more_files(
     assert other.post(project(other), json=about(b"x")).status_code == 200
 
 
+@pytest.fixture
+def own_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Everyone shares one count, so other tests would add to it."""
+    mine_only, real = uuid4().hex, files.count
+
+    def count(name: str, seconds: int, amount: int = 1) -> int:
+        return real(f"{mine_only}:{name}", seconds, amount)
+
+    monkeypatch.setattr(files, "count", count)
+
+
+@pytest.mark.usefixtures("own_count")
 def test_large_files_are_limited_for_a_person_and_for_everyone(
     researcher: Researcher, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    mine_only = uuid4().hex  # Other tests count towards the shared limit too.
-    real = files.count
-    monkeypatch.setattr(files, "count", lambda n, *a: real(f"{mine_only}:{n}", *a))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     monkeypatch.setattr(files, "MOST_BYTES_A_DAY", 100)
-    people = [researcher(f"files-large-{n}@example.com") for n in range(21)]
+    people = [researcher(f"files-large-{n}@example.com") for n in range(26)]
     at = [project(p) for p in people]
 
     def ask(n: int, size: int, digest: int) -> int:
@@ -506,8 +515,20 @@ def test_large_files_are_limited_for_a_person_and_for_everyone(
         return people[n].post(at[n], json=body).status_code
 
     assert [ask(0, 60, 1), ask(0, 60, 2)] == [200, 429]
-    assert [ask(n, 100, 1) for n in range(1, 20)] == [200] * 19
-    assert ask(20, 100, 1) == 429, "Everyone together has sent enough"
+    assert ask(0, 90, 1) == 200, "30 more for a file it already knows"
+    assert ask(0, 101, 1) == 429, "A known file cannot grow past the limit either"
+    assert [ask(n, 100, 1) for n in range(1, 25)] == [200] * 24, "Promises block nobody else"
+    files.count("file_bytes", 86400, 2001)
+    assert ask(25, 1, 1) == 503
+
+
+@pytest.mark.usefixtures("own_count")
+def test_what_arrives_counts_towards_everyones_limit(researcher: Researcher, post: Post) -> None:
+    client, data = researcher("files-arrived@example.com"), word()
+    upload(client, project(client), data)
+    assert files.count("file_bytes", 86400, 0) == 0
+    post.deliver()
+    assert files.count("file_bytes", 86400, 0) == len(data)
 
 
 @pytest.mark.parametrize(
