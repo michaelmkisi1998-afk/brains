@@ -1,11 +1,13 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/button';
 import { Refusal } from '@/lib/api';
 import { downloadExport, type Export, oneExport, type Said, say } from '@/lib/exports';
 import { isLook } from '@/lib/look';
 import type { Rules } from '@/lib/rules';
+import { play } from '@/lib/sound';
 import { showTime, words } from '@/lib/words';
 
 const w = words.exports;
@@ -29,6 +31,13 @@ export function OneExport({
     enabled: first.status === 'preparing',
     refetchInterval: ({ state }) => (state.data?.status === 'preparing' ? 2000 : false),
   });
+  const before = useRef(first.status);
+  useEffect(() => {
+    if (before.current === 'preparing' && data.status !== 'preparing') {
+      play(data.status === 'ready' ? 'comms' : 'error');
+    }
+    before.current = data.status;
+  }, [data.status]);
   const get = useMutation({
     mutationFn: (type: 'docx' | 'pdf') => downloadExport(project, first.id, type),
   });

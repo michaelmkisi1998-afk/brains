@@ -13,6 +13,7 @@ import { TwoLines } from './button';
 import { Door } from './door';
 import { Footer } from './footer';
 import { useLeaving } from './leaving';
+import { Speaker } from './sounds';
 import { Closed, Fault, isClosed, Loading, Missing } from './states';
 
 export function useMe() {
@@ -112,11 +113,12 @@ export function Frame({
                   <TwoLines of={label} />
                 </Link>
               ))}
+              <Speaker className="sm:ml-auto" />
               <button
                 type="button"
                 onClick={signOut}
                 disabled={leaving}
-                className="flex min-h-12 cursor-pointer flex-col px-3 py-1 text-left hover:bg-raised sm:ml-auto"
+                className="flex min-h-12 cursor-pointer flex-col px-3 py-1 text-left hover:bg-raised"
               >
                 <TwoLines of={words.frame.signOut} />
               </button>

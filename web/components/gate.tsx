@@ -4,6 +4,7 @@ import type { ReactNode, Ref } from 'react';
 import { useNotices } from '@/lib/notices';
 import { words } from '@/lib/words';
 import { Footer } from './footer';
+import { Speaker } from './sounds';
 import { Tips } from './tips';
 
 /** The page before the base: sign in, enlist and reset. */
@@ -26,9 +27,12 @@ export function Gate({
   const { data } = useNotices();
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col px-4 pt-8 pb-2 sm:pt-[12dvh]">
-      <header className="mb-6">
-        <p className="font-stencil text-heading">{words.brand.name}</p>
-        <p className="text-small text-dust">{words.brand.line}</p>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4">
+        <div>
+          <p className="font-stencil text-heading">{words.brand.name}</p>
+          <p className="text-small text-dust">{words.brand.line}</p>
+        </div>
+        <Speaker className="-mr-3" />
       </header>
       <main id="content" className="cut border-t-[3px] border-brass bg-panel p-6">
         <h1 ref={heading} tabIndex={-1} className="outline-none">

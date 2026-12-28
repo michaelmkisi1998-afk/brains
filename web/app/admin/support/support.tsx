@@ -110,7 +110,7 @@ function Reply({ id, done, close }: { id: string; done: () => void; close: () =>
       />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" label={w.send} busy={form.busy} />
-        <Button label={words.hq.cancel} kind="quiet" onClick={close} />
+        <Button label={words.hq.cancel} kind="quiet" data-sound="back" onClick={close} />
       </div>
     </form>
   );

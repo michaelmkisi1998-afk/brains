@@ -2,6 +2,7 @@
 
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Refusal } from '@/lib/api';
+import { play } from '@/lib/sound';
 import { words } from '@/lib/words';
 
 export type Errors = Record<string, string>;
@@ -54,7 +55,11 @@ export function Problems({
   const box = useRef<HTMLDivElement>(null);
   const list = Object.entries(form.errors);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new try moves the focus here.
-  useEffect(() => box.current?.focus(), [form.tries]);
+  useEffect(() => {
+    if (!box.current) return;
+    box.current.focus();
+    play('error');
+  }, [form.tries]);
   if (!list.length && !form.refusal) return null;
   return (
     <div

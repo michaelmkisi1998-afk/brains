@@ -198,7 +198,7 @@ function Write({
       </label>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" label={w.save} busy={form.busy} />
-        <Button label={words.hq.cancel} kind="quiet" onClick={close} />
+        <Button label={words.hq.cancel} kind="quiet" data-sound="back" onClick={close} />
       </div>
     </form>
   );

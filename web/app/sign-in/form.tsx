@@ -64,6 +64,7 @@ export function SignIn() {
         />
         <Button
           type="submit"
+          data-sound="gate"
           label={words.signIn.button}
           busy={form.busy}
           className="mt-2 w-full"
@@ -109,6 +110,7 @@ function SecurityCheck({ enter, back }: { enter: (me: Me) => void; back: () => v
       </form>
       <button
         type="button"
+        data-sound="back"
         onClick={back}
         className="mt-6 min-h-12 cursor-pointer text-intel underline"
       >

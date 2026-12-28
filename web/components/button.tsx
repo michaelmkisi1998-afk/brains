@@ -36,6 +36,7 @@ export function Button({
     <button
       type="button"
       aria-disabled={busy}
+      data-sound={kind === 'quiet' ? 'click' : 'heavy'}
       {...rest}
       className={`${LOOK} ${KIND[kind]} ${busy ? 'cursor-progress opacity-70' : ''} ${className}`}
       onClick={busy ? (e) => e.preventDefault() : rest.onClick}

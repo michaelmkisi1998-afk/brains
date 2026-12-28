@@ -76,6 +76,7 @@ export function SignUp() {
         />
         <Button
           type="submit"
+          data-sound="gate"
           label={words.signUp.button}
           busy={form.busy}
           className="mt-2 w-full"

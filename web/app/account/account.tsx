@@ -9,6 +9,7 @@ import { CodeField } from '@/components/code-field';
 import { type Errors, Field, Problems, useSend } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { useLeaving } from '@/components/leaving';
+import { Volume } from '@/components/sounds';
 import { api, ask, type Me } from '@/lib/api';
 import { belongsTo } from '@/lib/device-store';
 import { words } from '@/lib/words';
@@ -27,6 +28,9 @@ export function Account() {
             <br />
             {me.email}
           </p>
+          <Part of={w.sound}>
+            <Volume />
+          </Part>
           <Part of={w.twoStep}>
             <TwoStep me={me} />
           </Part>

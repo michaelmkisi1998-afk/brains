@@ -88,6 +88,7 @@ export const en = {
     signOut: ['Sign off', 'Sign out'],
     menu: 'Main menu',
   },
+  sound: { name: 'Sound', on: 'On', off: 'Off', volume: 'Volume' },
   home: {
     hello: (name: string) => `Commander ${name}`,
     first: 'Welcome aboard. Choose how you want to start.',
@@ -162,6 +163,7 @@ export const en = {
   account: {
     title: 'Barracks',
     line: 'My account',
+    sound: ['Sound', 'Clicks and radio tones. This device remembers your choice.'],
     twoStep: ['Two-step sign-in', 'A code from your phone as well as your password'],
     off: 'Two-step sign-in is off.',
     on: 'Two-step sign-in is on.',

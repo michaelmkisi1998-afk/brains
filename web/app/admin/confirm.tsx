@@ -70,7 +70,12 @@ export function Confirm({
         {children?.(form)}
         <CodeField value={code} change={setCode} error={form.errors.code} hint={w.codeHint} />
         <div ref={safe} className="flex flex-wrap gap-2">
-          <Button label={w.cancel} kind="quiet" onClick={() => !form.busy && close()} />
+          <Button
+            label={w.cancel}
+            kind="quiet"
+            data-sound="back"
+            onClick={() => !form.busy && close()}
+          />
           <Button type="submit" label={button} kind={danger ? 'danger' : 'main'} busy={form.busy} />
         </div>
       </form>

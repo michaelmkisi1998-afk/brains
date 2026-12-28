@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Refusal } from '@/lib/api';
+import { Sounds } from './sounds';
 
 export function Store({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -19,5 +20,10 @@ export function Store({ children }: { children: ReactNode }) {
         },
       }),
   );
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <Sounds />
+      {children}
+    </QueryClientProvider>
+  );
 }

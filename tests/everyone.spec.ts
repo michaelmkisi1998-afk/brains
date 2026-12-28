@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { screenIsSound } from './help';
+import { problem, screenIsSound } from './help';
 
 const TIP =
   /Already have a proposal|Save a version|Start anywhere|Choose your university|Check your exported/;
@@ -72,4 +72,39 @@ test('signing in never waits for tips, and loading shows those that are kept', a
   await page.screenshot({ path: info.outputPath('loading.png') });
   go();
   await page.unrouteAll({ behavior: 'wait' });
+});
+
+test('clicks sound, and one switch turns every sound off and is remembered', async ({ page }) => {
+  await page.addInitScript(() => {
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...when) {
+      document.documentElement.dataset.sounds = String(sounds() + 1);
+      return start.apply(this, when);
+    };
+    const sounds = () => Number(document.documentElement.dataset.sounds ?? 0);
+  });
+  const sounds = () => page.evaluate(() => Number(document.documentElement.dataset.sounds ?? 0));
+  const speaker = page.getByRole('switch', { name: 'Sound' });
+  await page.goto('/sign-in');
+  await expect(speaker).toBeChecked();
+  expect(await sounds()).toBe(0);
+  await page.getByLabel('Call sign').fill('amina@example.com');
+  await page.keyboard.type('x');
+  expect(await sounds(), 'typing is silent').toBe(0);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(problem(page)).toBeFocused();
+  const heard = await sounds();
+  expect(heard).toBeGreaterThan(0);
+
+  await speaker.click();
+  await expect(speaker).not.toBeChecked();
+  await page.reload();
+  await expect(speaker).not.toBeChecked();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(problem(page)).toBeFocused();
+  expect(await sounds()).toBe(0);
+  await speaker.click();
+  await expect(speaker).toBeChecked();
+  expect(await sounds()).toBeGreaterThan(0);
+  await screenIsSound(page);
 });
