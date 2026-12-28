@@ -4,7 +4,7 @@ from io import BytesIO
 import pytest
 from pypdf import PdfReader
 
-from modules.exports.service import _number, export  # pyright: ignore[reportPrivateUsage]
+from modules.exports.render import _number, export  # pyright: ignore[reportPrivateUsage]
 from modules.exports.test_builder import content
 from modules.exports.test_builder import rules as rules
 from modules.rule_pack.schemas import FormatRules

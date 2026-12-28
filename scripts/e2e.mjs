@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, openSync } from 'node:fs';
 import { join } from 'node:path';
-import { root, run } from './run.mjs';
+import { python, root, run } from './run.mjs';
 
 const node = process.execPath;
 const api = join(root, 'api');
@@ -23,6 +23,11 @@ const env = {
   BRAINS_MAIL_URL: 'smtp://127.0.0.1:51025',
   BRAINS_MAIL_FROM: 'BRAINS <no-reply@brains.example>',
   BRAINS_TRUSTED_PROXIES: '0',
+  BRAINS_FILES_URL: 'http://127.0.0.1:57070',
+  BRAINS_FILES_PUBLIC_URL: '',
+  BRAINS_FILES_BUCKET: 'brains-browser-test',
+  BRAINS_FILES_KEY: 'local',
+  BRAINS_FILES_SECRET: 'localsecret',
   BRAINS_API_URL: 'http://127.0.0.1:8011',
 };
 
@@ -58,14 +63,11 @@ await Promise.all([
       'flushdb',
     ]);
     await must('migrations', 'uv', ['run', 'alembic', 'upgrade', 'head'], api);
+    await must('university rules', 'uv', ['run', 'python', '-m', 'modules.rule_pack.loader'], api);
+    await must('test bucket', 'uv', ['run', 'python', '-m', 'core.store'], api);
   })(),
 ]);
 
-const python = join(
-  api,
-  '.venv',
-  ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']),
-);
 mkdirSync(join(root, 'tmp'), { recursive: true });
 const log = openSync(join(root, 'tmp', 'browser-test-servers.log'), 'w');
 const start = (command, args, cwd) =>
@@ -73,6 +75,7 @@ const start = (command, args, cwd) =>
     cwd,
     env: { ...process.env, ...env },
     stdio: ['ignore', log, log],
+    windowsHide: true,
   });
 const programs = [
   start(
@@ -80,10 +83,15 @@ const programs = [
     ['-m', 'uvicorn', 'main:app', '--port', '8011', '--no-access-log', '--log-level', 'warning'],
     api,
   ),
-  start(
-    python,
-    ['-m', 'celery', '-A', 'worker', 'worker', '-P', 'solo', '-Q', 'quick,slow', '-l', 'ERROR'],
-    api,
+  ...['quick', 'slow'].map((queue) =>
+    start(
+      python,
+      [
+        ...['-m', 'celery', '-A', 'worker', 'worker', '-P', 'solo', '-l', 'ERROR'],
+        ...['-Q', queue, '-n', `test-${queue}@%h`],
+      ],
+      api,
+    ),
   ),
   start(node, [next, 'start', '--hostname', 'localhost', '--port', '3001'], web),
 ];

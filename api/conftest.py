@@ -26,13 +26,19 @@ os.environ |= {
     "BRAINS_MAIL_URL": "smtp://127.0.0.1:51025",
     "BRAINS_MAIL_FROM": "BRAINS <no-reply@example.com>",
     "BRAINS_TRUSTED_PROXIES": "0",
+    "BRAINS_FILES_URL": "http://127.0.0.1:57070",
+    "BRAINS_FILES_PUBLIC_URL": "",
+    "BRAINS_FILES_BUCKET": NAME.replace("_", "-"),
+    "BRAINS_FILES_KEY": "local",
+    "BRAINS_FILES_SECRET": "localsecret",
 }
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine, create_engine, text  # noqa: E402
 
-from core import accounts, jobs, login_records, mail  # noqa: E402
+from core import accounts, jobs, login_records, mail, store  # noqa: E402
 from core.database import engine  # noqa: E402
+from modules.rule_pack import loader  # noqa: E402
 
 PASSWORD = "maji-safi-kijijini"  # noqa: S105
 
@@ -47,6 +53,7 @@ def owner() -> Generator[Engine]:
     with server.connect() as c:
         c.execute(text(f"CREATE DATABASE {NAME}"))
     command.upgrade(Config("alembic.ini"), "head")
+    loader.load(OWNER_URL)
     made = create_engine(OWNER_URL)
     yield made
     made.dispose()
@@ -54,6 +61,22 @@ def owner() -> Generator[Engine]:
     with server.connect() as c:
         c.execute(text(f"DROP DATABASE {NAME} WITH (FORCE)"))
     server.dispose()
+
+
+@pytest.fixture(scope="session")
+def _bucket() -> Generator[None]:  # pyright: ignore[reportUnusedFunction]
+    store.make_bucket()
+    yield
+    store.empty_test_bucket()
+    store.remove_test_bucket()
+
+
+@pytest.fixture
+def bucket(_bucket: None, owner: Engine) -> None:
+    """An empty bucket and no waiting jobs, whatever ran before and in whatever order."""
+    store.empty_test_bucket()
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM jobs"))
 
 
 @dataclass

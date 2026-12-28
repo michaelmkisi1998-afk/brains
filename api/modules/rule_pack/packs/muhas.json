@@ -1,0 +1,385 @@
+{
+  "school": {
+    "name": "Muhimbili University of Health and Allied Sciences",
+    "short_name": "MUHAS"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "paper_width_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 21.0,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The thesis/dissertation must be printed on good quality A4, acid free white paper."
+    },
+    {
+      "key": "paper_height_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 29.7,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The thesis/dissertation must be printed on good quality A4, acid free white paper."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": "Times New Roman",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 179, PDF page 186, Appendix III, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Except on the title page, fonts in the text should be 12 points (Times New Roman)."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "Times New Roman",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Except on the title page, fonts in the text should be 12 points (Times New Roman)."
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": 12,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 179, PDF page 186, Appendix III, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Except on the title page, fonts in the text should be 12 points (Times New Roman)."
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 12,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Except on the title page, fonts in the text should be 12 points (Times New Roman)."
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": 1.5,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 179, PDF page 186, Appendix III, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Typing must be one and half line-spaced and on both sides of the paper."
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 1.5,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Typing must be one and half-spaced and on both sides of the paper."
+    },
+    {
+      "key": "justify",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": true,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 179, PDF page 186, Appendix III, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Alignment of the text in the body of the proposal shall be full justification."
+    },
+    {
+      "key": "justify",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": true,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, Typing",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Alignment of the text in the body of the thesis/dissertation shall be full justification."
+    },
+    {
+      "key": "margin_left_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 3.0,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, section 1.1.9 Margins",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The left-hand margin must be 3.0 cm from the left edge of the paper."
+    },
+    {
+      "key": "margin_right_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 2.5,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, section 1.1.9 Margins",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The right-hand margin 2.5 cm from the right edge."
+    },
+    {
+      "key": "margin_top_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 4.0,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, section 1.1.9 Margins",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The top margin 4.0 cm from the top of the page."
+    },
+    {
+      "key": "margin_bottom_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 2.5,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, section 1.1.9 Margins",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The bottom margin 2.5 cm from the bottom edge of the paper."
+    },
+    {
+      "key": "front_page_numbers",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": "roman",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 179, PDF page 186, Appendix III, Pagination",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Paginate the preliminaries (portions preceding the introduction) in lower case Roman numerals (\"i\", \"ii\", \"iii\", etc.) beginning after the title page."
+    },
+    {
+      "key": "front_page_numbers",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "roman",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, Pagination",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Paginate the preliminaries (portions preceding the introduction) in lower case Roman numerals (\"i\", \"ii\", \"iii\", etc.) beginning after the title page."
+    },
+    {
+      "key": "body_page_numbers",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": "arabic",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 179, PDF page 186, Appendix III, Pagination",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Page numbers of the body of the proposal should be in Arabic numerals (\"1\", \"2\", \"3\" etc.) beginning after the preliminary pages."
+    },
+    {
+      "key": "body_page_numbers",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "arabic",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 184, PDF page 191, Appendix IV, Pagination",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Number the pages of the body of the thesis/dissertation in Arabic numerals (\"1\", \"2\", \"3\" etc) consecutively throughout."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "proposal",
+      "value": 25,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 23, PDF page 30, section 3.3, MSc by research and publications",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 25 pages in length, typed in 12-point, Times New Roman font and have a line spacing of 1.5."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "masters",
+      "value": 100,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 14, PDF page 21, section 2.5.2 ii",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Master dissertations shall not exceed 100 pages, with a tolerance of 10% above this limit, i.e., up to 10 extra pages, appendices and footnotes included."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "phd",
+      "value": 200,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 187, PDF page 194, Appendix IV, Literature cited",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "PhD theses: 200 pages, with a tolerance of 10% above this limit i.e., up to 20 extra pages, appendices and footnotes included."
+    },
+    {
+      "key": "citation_style",
+      "category": "structure",
+      "applies_to": "proposal",
+      "value": "vancouver",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 179, PDF page 186, Appendix III, Reference Style",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Vancouver or Harvard reference styles are to be used in proposal writing."
+    },
+    {
+      "key": "citation_style",
+      "category": "structure",
+      "applies_to": "dissertation",
+      "value": "vancouver",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 187, PDF page 194, Appendix IV, Literature cited",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "All the literature should be cited in the text using Vancouver citation style or any other internationally recognized citation style as recommended by the Department."
+    },
+    {
+      "key": "mark_sheet",
+      "category": "mark_sheet",
+      "applies_to": "masters",
+      "value": [
+        {
+          "part": "Abstract",
+          "marks": 5
+        },
+        {
+          "part": "Background",
+          "marks": 5
+        },
+        {
+          "part": "Problem statement",
+          "marks": 5
+        },
+        {
+          "part": "Rationale",
+          "marks": 2
+        },
+        {
+          "part": "Research questions and objectives",
+          "marks": 5
+        },
+        {
+          "part": "Literature review",
+          "marks": 15
+        },
+        {
+          "part": "Materials and methods",
+          "marks": 10
+        },
+        {
+          "part": "Results",
+          "marks": 15
+        },
+        {
+          "part": "Discussions",
+          "marks": 15
+        },
+        {
+          "part": "Conclusions",
+          "marks": 5
+        },
+        {
+          "part": "Recommendations",
+          "marks": 3
+        },
+        {
+          "part": "Originality of contribution",
+          "marks": 5
+        },
+        {
+          "part": "Literature citation",
+          "marks": 5
+        },
+        {
+          "part": "Overall presentation",
+          "marks": 5
+        }
+      ],
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed pages 104 to 106, PDF pages 111 to 113, form MUHAS/PG.F6 (one maximum score beside each heading)",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "4.0 Results (Maximum score: 15) Evaluate for the adequacy of data analysis in providing answers to each objective; suitability of the way results is presented; accuracy, transparency and contributions from the study."
+    },
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 30,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 183, PDF page 190, Appendix III, item 9",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Plagiarism check threshold should not exceed 30%."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "masters",
+      "value": true,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 17, PDF page 24, section 2.6.3 i",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "In addition to submission of dissertations, candidates shall appear for viva voce examination."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "phd",
+      "value": true,
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 47, PDF page 54, section 5.4, viva voce ii",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The viva voce shall take place only after the SHDC has been satisfied that the thesis submitted by the candidate is considered by the examiners to be of acceptable standard."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "masters",
+      "value": "required",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 15, PDF page 22, section 2.5.3 iv",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Concurrent with the written dissertation, the candidate shall also submit draft manuscript(s) from the dissertation."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "phd",
+      "value": "required",
+      "source_url": "https://muhas.ac.tz/wp-content/uploads/2025/08/MUHAS-Postgraduate-Guidelines-2022.pdf",
+      "source_page": "printed page 43, PDF page 50, section 5.4.2 xi, PhD by monograph",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "At least one manuscript published/accepted for publication and another one in manuscript form in preparation for submission."
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Everything BRAINS needs on this PC, reachable from this PC only.
 # These passwords protect nothing but local test data.
+# The worker is not here. It starts sandboxes, and a container could do that only if it were given
+# control of Docker, and so of this PC. "npm run dev" starts it.
 name: brains
 services:
   postgres:
@@ -37,28 +39,6 @@ services:
     ports: ["127.0.0.1:57070:7070"]
     volumes:
       - files:/files
-  worker:
-    # Celery does not support Windows, so the worker runs here.
-    build: ./api
-    command: celery -A worker worker -Q quick,slow -c 2 -l WARNING
-    env_file:
-      - path: .env
-        required: false # GitHub starts only the other services, and has no .env.
-    environment:
-      BRAINS_DATABASE_URL: postgresql+psycopg://brains_app:local@postgres:5432/brains
-      BRAINS_REDIS_URL: redis://redis:6379/0
-      BRAINS_MAIL_URL: smtp://mail:1025
-      BRAINS_MIGRATION_URL: ""
-      BRAINS_OWNER_EMAIL: ""
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
-    healthcheck:
-      test: ["CMD-SHELL", "celery -A worker inspect ping -d celery@$$HOSTNAME"]
-      interval: 30s
-      timeout: 20s
-      start_period: 60s
-      start_interval: 3s
 volumes:
   postgres:
   files:

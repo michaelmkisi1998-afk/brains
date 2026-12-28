@@ -21,6 +21,8 @@ def celery() -> Celery:
         broker_connection_retry_on_startup=True,
         broker_transport_options={"socket_connect_timeout": 3, "socket_timeout": 10},
         worker_prefetch_multiplier=1,
+        # Ends a job that hangs. The live worker obeys it, but the one on Windows cannot.
+        task_time_limit=1800,
         worker_hijack_root_logger=False,
     )
     return app
@@ -35,10 +37,10 @@ def _redis() -> Redis:
     return Redis.from_url(settings().redis_url.get_secret_value(), socket_timeout=2)  # pyright: ignore[reportUnknownMemberType]
 
 
-def count(name: str, seconds: int) -> int:
-    """How many times this has happened in the current period, this time included."""
+def count(name: str, seconds: int, amount: int = 1) -> int:
+    """How much of this there was in the current period, this time included."""
     pipe: Any = _redis().pipeline()  # pyright: ignore[reportUnknownMemberType]
     with pipe:
-        pipe.incr(f"count:{name}")
+        pipe.incr(f"count:{name}", amount)
         pipe.expire(f"count:{name}", seconds, nx=True)
         return int(pipe.execute()[0])

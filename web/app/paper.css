@@ -1,0 +1,170 @@
+/* Paper: chapters, previews and the editor. Plain academic English lives here, with no theme. */
+.paper {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  color-scheme: light;
+  font-family: "Times New Roman", "Liberation Serif", Tinos, Times, serif;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  padding: clamp(1rem, 6%, 4.5rem);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+}
+.paper :focus-visible {
+  outline-color: var(--color-brass-dark);
+}
+.paper a {
+  color: var(--color-intel-dark);
+}
+.paper .note {
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  font-style: normal;
+  font-weight: 400;
+  color: var(--color-ink-soft);
+}
+.paper h2,
+.paper h3 {
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-transform: none;
+}
+.paper p {
+  margin-block: 0.6em;
+  white-space: pre-wrap;
+  min-height: 1.6em;
+}
+.paper p.note {
+  min-height: 0;
+}
+.paper p[data-layout="centre"] {
+  text-align: center;
+}
+.paper p[data-layout="hanging"] {
+  padding-inline-start: 2.5em;
+  text-indent: -2em;
+}
+.paper p[data-marker]::before {
+  content: attr(data-marker) "\00a0";
+  display: inline-block;
+  min-width: 2em;
+  text-indent: 0;
+}
+.paper sup,
+.paper sub {
+  font-size: 0.75em;
+  line-height: 0;
+}
+.paper .page-mark {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1.25rem;
+}
+.paper .page-mark::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed var(--color-line);
+}
+
+/* Words read from a picture. Dots and a question mark, so colour is not the only sign. */
+.paper [data-unsure] {
+  background: #fdf1cf;
+  color: inherit;
+  text-decoration: underline dotted 2px var(--color-brass-dark);
+  text-underline-offset: 4px;
+}
+.paper mark[data-unsure]::after,
+.paper :is(td, th)[data-unsure]::after {
+  content: "?";
+  font: 700 0.7em var(--font-sans);
+  vertical-align: super;
+  color: var(--color-brass-dark);
+}
+
+.paper .wide,
+.paper [data-table] {
+  overflow-x: auto;
+  margin-block: 1rem;
+}
+.paper table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.paper caption,
+.paper [data-caption] {
+  text-align: start;
+  font-weight: 700;
+  white-space: pre-wrap;
+  padding-block: 0.25rem;
+}
+.paper :is(td, th) {
+  border: 1px solid var(--color-line);
+  padding: 0.25rem 0.5rem;
+  min-width: 4rem;
+  vertical-align: top;
+  text-align: start;
+  white-space: pre-wrap;
+  position: relative;
+}
+.paper th {
+  background: #eef0ee;
+}
+.paper :is(td, th) p {
+  margin: 0;
+  min-height: 1.4em;
+}
+.paper figure {
+  margin-block: 1.25rem;
+  text-align: center;
+}
+.paper figure img {
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+.paper figcaption {
+  font-weight: 700;
+  white-space: pre-wrap;
+}
+.paper [data-kept] {
+  margin-block: 1rem;
+  border: 1px dashed var(--color-line);
+  padding: 0.75rem 1rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  color: var(--color-ink-soft);
+}
+.paper .differs {
+  border-inline-start: 4px solid var(--color-brass-dark);
+  padding-inline-start: 0.75rem;
+}
+
+/* The editor */
+.paper .ProseMirror {
+  min-height: 16rem;
+  outline-offset: 0.75rem;
+}
+.paper .ProseMirror-selectednode {
+  outline: 3px solid var(--color-brass-dark);
+  outline-offset: 2px;
+}
+.paper .selectedCell {
+  background: #dfeaf0;
+}
+.paper :is(p, [data-caption], figure figcaption)[data-placeholder].is-empty::before,
+.paper figure[data-placeholder].is-empty figcaption::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  height: 0;
+  color: var(--color-ink-soft);
+  font-weight: 400;
+  pointer-events: none;
+}
+.paper figure[data-placeholder].is-empty::before {
+  content: none;
+}

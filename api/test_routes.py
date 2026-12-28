@@ -11,7 +11,7 @@ from conftest import Browser, Researcher
 from core.access import from_schedule, in_hq, right_password, signed_in
 from core.bodies import Body
 from main import app
-from modules.projects.routes import in_project
+from modules.projects.service import in_project
 
 PUBLIC = {
     "/api/live",

@@ -6,6 +6,7 @@ requires-python = "==3.12.*"
 dependencies = [
     "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",
+    "boto3>=1.45.8",
     "celery>=5.7.0",
     "cryptography>=51.0.1",
     "email-validator>=2.4.0",
@@ -30,6 +31,8 @@ dev = [
     "pillow>=13.0.0",
     "httpx2>=2.18.2",
     "pytest-xdist>=3.9.0",
+    "boto3-stubs[s3]>=1.45.8",
+    "pdfplumber>=0.11.11",
 ]
 
 [tool.uv]
@@ -47,17 +50,18 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF", "C4", "PT"]
 "conftest.py" = ["S101"]
 
 [tool.pyright]
-include = ["core", "modules", "main.py", "worker.py", "openapi.py", "conftest.py", "test_routes.py"]
+include = ["core", "modules", "sandbox", "main.py", "worker.py", "openapi.py", "conftest.py", "test_routes.py"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
-testpaths = ["core", "modules", "test_routes.py"]
-pythonpath = ["."]
-addopts = "-q --strict-markers"
+testpaths = ["core", "modules", "sandbox", "test_routes.py"]
+pythonpath = [".", "sandbox"]
+# Without importlib, pytest puts core/ first, and then "sandbox" means core/sandbox.py.
+addopts = "-q --strict-markers --import-mode=importlib"
 markers = [
-    "sandbox: needs Docker and the brains-sandbox image",
+    "sandbox: needs Docker, the brains-sandbox image and its virus list. Some need the database too",
     "database: needs the test Postgres",
 ]

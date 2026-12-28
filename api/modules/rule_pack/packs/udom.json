@@ -1,0 +1,251 @@
+{
+  "school": {
+    "name": "University of Dodoma",
+    "short_name": "UDOM"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "paper_width_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 21.0,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.1",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The proposal/thesis/dissertation shall be typed in Times New Roman, 12-font size, 1.5 spacing and printed on both sides of good quality A4 papers."
+    },
+    {
+      "key": "paper_height_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 29.7,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.1",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The proposal/thesis/dissertation shall be typed in Times New Roman, 12-font size, 1.5 spacing and printed on both sides of good quality A4 papers."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "all",
+      "value": "Times New Roman",
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.1",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The proposal/thesis/dissertation shall be typed in Times New Roman, 12-font size, 1.5 spacing and printed on both sides of good quality A4 papers."
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "all",
+      "value": 12,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.1",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The proposal/thesis/dissertation shall be typed in Times New Roman, 12-font size, 1.5 spacing and printed on both sides of good quality A4 papers."
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "all",
+      "value": 1.5,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.1",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The proposal/thesis/dissertation shall be typed in Times New Roman, 12-font size, 1.5 spacing and printed on both sides of good quality A4 papers."
+    },
+    {
+      "key": "justify",
+      "category": "format",
+      "applies_to": "all",
+      "value": true,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.5",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "Further, the text shall be “justified” as regard to its alignment with all text headings and sub-headings left aligned."
+    },
+    {
+      "key": "margin_left_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 4.0,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.4",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The left-hand margin shall be 4.0 cm from the left edge of the paper, the right-hand margin 2.5 cm from the right edge of the paper, the top and bottom margins shall each be 2.5 cm from the top and bottom edges of the paper, respectively."
+    },
+    {
+      "key": "margin_right_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.4",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The left-hand margin shall be 4.0 cm from the left edge of the paper, the right-hand margin 2.5 cm from the right edge of the paper, the top and bottom margins shall each be 2.5 cm from the top and bottom edges of the paper, respectively."
+    },
+    {
+      "key": "margin_top_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.4",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The left-hand margin shall be 4.0 cm from the left edge of the paper, the right-hand margin 2.5 cm from the right edge of the paper, the top and bottom margins shall each be 2.5 cm from the top and bottom edges of the paper, respectively."
+    },
+    {
+      "key": "margin_bottom_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.4",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "The left-hand margin shall be 4.0 cm from the left edge of the paper, the right-hand margin 2.5 cm from the right edge of the paper, the top and bottom margins shall each be 2.5 cm from the top and bottom edges of the paper, respectively."
+    },
+    {
+      "key": "front_page_numbers",
+      "category": "format",
+      "applies_to": "all",
+      "value": "roman",
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.3",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "Pagination of the preliminaries (portions preceding the introduction) should be in lower case Roman numerals (“i, ii, iii”, etc.) beginning with the title page."
+    },
+    {
+      "key": "body_page_numbers",
+      "category": "format",
+      "applies_to": "all",
+      "value": "arabic",
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 74, PDF page 83, section 13.2.1.3",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "Numbering the pages of the body of the thesis should be in Arabic numerals (“1, 2,3”, etc.) consecutively throughout."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "proposal",
+      "value": 15,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 16, PDF page 25, section 3.3.1.14",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "Unless otherwise stated in the respective curriculum, the proposal document shall not exceed fifteen pages including the cover page and references."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "masters",
+      "value": 200,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 76, PDF page 85, section 13.2.3.3",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "Unless otherwise stated in the respective curriculum, the PhD thesis/dissertation shall not exceed 400 pages including cover page and references, and the Master’s thesis/dissertation shall not exceed 200 pages including cover page and references."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "phd",
+      "value": 400,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 76, PDF page 85, section 13.2.3.3",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "Unless otherwise stated in the respective curriculum, the PhD thesis/dissertation shall not exceed 400 pages including cover page and references, and the Master’s thesis/dissertation shall not exceed 200 pages including cover page and references."
+    },
+    {
+      "key": "abstract_words",
+      "category": "length",
+      "applies_to": "dissertation",
+      "value": 300,
+      "source_url": "https://www.udom.ac.tz/media/PROCEDURES_FOR_PREPARING_DISSERTATIONS_AND_THESES_IN_A_BOOK_FORMAT_a1aa43b87a.pdf",
+      "source_page": "printed page 16, PDF page 16, section 4.7",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "The number of words should not exceed 300, single-spaced and should be one paragraph."
+    },
+    {
+      "key": "chapter_layout",
+      "category": "structure",
+      "applies_to": "dissertation",
+      "value": "six",
+      "source_url": "https://www.udom.ac.tz/media/PROCEDURES_FOR_PREPARING_DISSERTATIONS_AND_THESES_IN_A_BOOK_FORMAT_a1aa43b87a.pdf",
+      "source_page": "PDF page 28 (no printed number), section 5.2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "The student shall print the final document as a book structured into at least five chapters: Introduction, Literature Review, Methodology, Findings/Results, Discussion, and Conclusion with Recommendations."
+    },
+    {
+      "key": "citation_style",
+      "category": "structure",
+      "applies_to": "all",
+      "value": "apa",
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 75, PDF page 84, section 13.2.1.10 iii",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "With exceptional to the field of Law, the citation and referencing should follow the American Psychological Association (APA) citation style, the edition manual of 2010."
+    },
+    {
+      "key": "language",
+      "category": "structure",
+      "applies_to": "dissertation",
+      "value": "en-GB",
+      "source_url": "https://www.udom.ac.tz/media/PROCEDURES_FOR_PREPARING_DISSERTATIONS_AND_THESES_IN_A_BOOK_FORMAT_a1aa43b87a.pdf",
+      "source_page": "PDF page 4 (no printed number), section 1.0",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "The language for writing dissertations and theses should be English (United Kingdom)."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "all",
+      "value": true,
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 15, PDF page 24, section 3.1.1",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "There shall be five (5) types of examinations namely: i. Coursework examination; ii. Proposal examination; iii. Progress examination; iv. Pre-viva voce examination; and v. Viva voce examination."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "masters",
+      "value": "required",
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 8, PDF page 17, section 2.3.4.1",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "A student pursuing a Master’s by Coursework and Dissertation shall be required to have submitted at least one manuscript for publication in a peer reviewed journal recognised by the University of Dodoma, before graduation."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "phd",
+      "value": "required",
+      "source_url": "https://www.udom.ac.tz/media/Regulations_and_Guidelines_for_Postgraduate_Studies_2024_81641561e6.pdf",
+      "source_page": "printed page 12, PDF page 21, section 2.7.2.5",
+      "document_year": 2024,
+      "checked_on": "2026-12-28",
+      "words": "A Candidate pursuing a PhD by Thesis and chooses to write a monograph thesis, shall, before graduation, publish at least two journal articles and one manuscript shall be accepted for publication in a peer-reviewed journal recognised by the University of Dodoma."
+    }
+  ]
+}

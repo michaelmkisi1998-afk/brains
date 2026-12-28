@@ -55,3 +55,38 @@ export async function screenIsSound(page: Page) {
   await style.evaluate((e) => e.parentNode?.removeChild(e));
   await expect(page.locator('h1')).toHaveCount(1);
 }
+
+const ORIGIN = { origin: 'http://localhost:3001' };
+
+/** Asks the API as the person who is signed in on this page. */
+export async function api(
+  page: Page,
+  method: 'GET' | 'POST' | 'PUT',
+  path: string,
+  data?: unknown,
+  version?: number,
+) {
+  const headers = version ? { ...ORIGIN, 'if-match': String(version) } : ORIGIN;
+  const got = await page.request.fetch(`/api/v1/projects${path}`, { method, headers, data });
+  expect(got.ok(), `${method} ${path}: ${got.status()} ${await got.text()}`).toBe(true);
+  return got.json();
+}
+
+export async function newProject(page: Page, title = 'Water access in Dodoma'): Promise<string> {
+  const body = { title, starting_point: 'chapter_1', language: 'en' };
+  return (await api(page, 'POST', '', body)).id;
+}
+
+/** A document with these sections, made without an upload. Gives its place in the API. */
+export async function newDocument(page: Page, project: string, ...headings: string[]) {
+  const body = { kind: 'proposal', title: 'My proposal' };
+  const { id } = await api(page, 'POST', `/${project}/documents`, body);
+  const place = `/${project}/documents/${id}`;
+  let after: string | null = null;
+  const sections: string[] = [];
+  for (const heading of headings) {
+    after = (await api(page, 'POST', `${place}/sections`, { heading, level: 1, after })).id;
+    sections.push(after as string);
+  }
+  return { place, sections, editor: `/projects/${project}/chapters/${id}` };
+}

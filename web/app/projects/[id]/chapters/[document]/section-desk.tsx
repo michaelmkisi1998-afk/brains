@@ -1,0 +1,177 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Button } from '@/components/button';
+import { Fault, Loading } from '@/components/states';
+import type { DocumentApi } from '@/lib/documents';
+import type { Saver } from '@/lib/saver';
+import { showTime, words } from '@/lib/words';
+import { LEVELS } from './check/found';
+import { Clash } from './clash';
+import { PutBack } from './lonely';
+import { SaveState } from './save-state';
+import type { Savers } from './use-savers';
+
+const w = words.editor;
+
+/** The editor is large, so only this page loads it, and only when a section is open. */
+const TextEditor = dynamic(() => import('./text-editor').then((m) => m.TextEditor), {
+  ssr: false,
+  loading: () => <p className="note p-4">{w.wait}</p>,
+});
+
+type Shared = {
+  id: string;
+  project: string;
+  savers: Savers;
+  calls: DocumentApi;
+  after: string | null;
+  refresh: () => Promise<void>;
+  choose: (id: string) => void;
+  say: (text: string) => void;
+};
+
+export function SectionDesk(shared: Shared) {
+  const { id, savers } = shared;
+  const { open } = savers;
+  const [opened, setOpened] = useState<{ saver: Saver; returned?: string }>();
+  const [error, setError] = useState<unknown>();
+  const [turn, setTurn] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new turn asks again.
+  useEffect(() => {
+    let here = true;
+    setError(undefined);
+    open(id).then(
+      (got) => here && setOpened(got),
+      (problem) => here && setError(problem),
+    );
+    return () => {
+      here = false;
+    };
+  }, [id, open, turn]);
+  if (error) return <Fault error={error} again={() => setTurn(turn + 1)} />;
+  if (!opened) return <Loading />;
+  return <Section {...shared} {...opened} />;
+}
+
+function Section({
+  saver,
+  returned,
+  project,
+  savers,
+  calls,
+  after,
+  refresh,
+  choose,
+  say,
+  id,
+}: Shared & { saver: Saver; returned?: string }) {
+  const look = useSyncExternalStore(saver.watch, saver.now, saver.now);
+  const [text, setText] = useState(saver.text);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another text took its place.
+  useEffect(() => setText(saver.text), [look.turn, saver]);
+  const change = (more: Partial<typeof text>) => {
+    const next = { ...saver.text, ...more };
+    setText(next);
+    saver.change(next);
+  };
+
+  if (look.gone) {
+    return (
+      <div role="alert" className="border-l-[3px] border-alert bg-panel p-6">
+        <h2>{w.gone.title}</h2>
+        <p className="mb-4">{w.gone.body}</p>
+        <PutBack
+          text={saver.text}
+          after={after}
+          calls={calls}
+          forget={() => savers.forget(id)}
+          done={async (made) => {
+            await refresh();
+            choose(made ?? '');
+          }}
+        />
+      </div>
+    );
+  }
+  if (look.clash) {
+    return (
+      <Clash
+        project={project}
+        mine={saver.text}
+        theirs={look.clash}
+        keep={async () => {
+          await calls.saveVersion(w.clash.label);
+          await saver.keepMine();
+          await refresh();
+        }}
+        take={() => saver.takeTheirs()}
+      />
+    );
+  }
+
+  const signedOut = look.problem?.status === 401;
+  return (
+    <>
+      {returned && <p className="mb-3 bg-panel p-3">{w.returned(showTime(returned))}</p>}
+      {(look.state === 'failed' || !look.kept) && saver.dirty && (
+        <div role="alert" className="mb-3 border-l-[3px] border-alert bg-panel p-3">
+          <p>
+            {signedOut ? w.signedOut : `${look.problem?.title ?? ''} ${look.problem?.detail ?? ''}`}
+          </p>
+          {!signedOut && <p>{look.kept ? w.kept : w.notKept}</p>}
+          {signedOut ? (
+            <Link href="/sign-in">{w.signIn}</Link>
+          ) : (
+            <Button label={w.again} kind="quiet" onClick={() => saver.flush()} className="mt-2" />
+          )}
+        </div>
+      )}
+      <TextEditor
+        key={look.turn}
+        project={project}
+        blocks={saver.text.blocks}
+        label={w.text(text.heading)}
+        change={(blocks) => change({ blocks })}
+        secure={async () => {
+          if (!(await savers.saveAll())) return say(words.versions.unsent);
+          const { number } = await calls.saveVersion(null);
+          await refresh();
+          say(words.versions.saved(number));
+        }}
+        state={<SaveState look={look} />}
+      >
+        <div className="mb-4 flex flex-wrap items-start gap-x-4 border-b border-line pb-3">
+          <textarea
+            aria-label={w.heading}
+            rows={1}
+            maxLength={500}
+            value={text.heading}
+            placeholder={words.paper.noHeading}
+            onChange={(e) => change({ heading: e.target.value.replaceAll('\n', ' ') })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
+            className="field-sizing-content min-w-0 flex-1 basis-60 resize-none bg-transparent py-2 text-[1.375rem] leading-snug font-bold placeholder:font-normal placeholder:text-ink-soft"
+          />
+          {text.heading && (
+            <label className="note flex min-h-12 items-center gap-2">
+              {w.level}
+              <select
+                value={text.level}
+                onChange={(e) => change({ level: Number(e.target.value) })}
+                className="min-h-12 border border-line bg-paper px-2 text-ink"
+              >
+                {Object.keys(LEVELS).map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      </TextEditor>
+    </>
+  );
+}

@@ -1,8 +1,11 @@
+from typing import Annotated
 from uuid import UUID
 
+from fastapi import Depends
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
+from core.access import Database, SignedIn
 from core.activity import write_down
 from core.database import new_id, work_as
 from core.models import User
@@ -61,6 +64,14 @@ def enter(db: Session, user: User, id: UUID) -> Project:
     return project
 
 
+def in_project(project_id: UUID, person: SignedIn, db: Database) -> Project:
+    """Every route with a project in its address uses this check, in every module."""
+    return enter(db, person.user, project_id)
+
+
+InProject = Annotated[Project, Depends(in_project)]
+
+
 def my_projects(
     db: Session, user: User, cursor: UUID | None, limit: int
 ) -> tuple[list[Project], UUID | None]:
@@ -78,3 +89,8 @@ def my_projects(
         query = query.where(place < (last.created_at, last.id))
     rows = list(db.scalars(query.limit(limit + 1)))
     return rows[:limit], rows[limit - 1].id if len(rows) > limit else None
+
+
+def settings_of(db: Session, project_id: UUID, *, lock: bool = False) -> ProjectSettings:
+    query = select(ProjectSettings).where(ProjectSettings.project_id == project_id)
+    return db.scalars(query.with_for_update() if lock else query).one()

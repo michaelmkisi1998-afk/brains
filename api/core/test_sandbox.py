@@ -7,7 +7,13 @@ from uuid import UUID, uuid4
 import pytest
 
 from core import sandbox
-from core.sandbox import SandboxError, _run, docx_to_pdf  # pyright: ignore[reportPrivateUsage]
+from core.sandbox import (
+    SandboxError,
+    _command,  # pyright: ignore[reportPrivateUsage]
+    _run,  # pyright: ignore[reportPrivateUsage]
+    check_file,
+    docx_to_pdf,
+)
 
 HANGS, FLOODS = uuid4(), uuid4()
 
@@ -51,8 +57,42 @@ def containers(name: UUID) -> bytes:
     return subprocess.run(command, capture_output=True, check=True).stdout  # noqa: S603
 
 
-def test_the_sandbox_gets_no_folder_and_no_settings() -> None:
+def test_the_sandbox_gets_no_settings_and_shares_only_the_virus_list() -> None:
+    for scan in (False, True):
+        command = _command("name", "script", 1, (), "2g", scan)
+        shared = [command[n + 1] for n, word in enumerate(command) if word == "--mount"]
+        assert shared == ([sandbox.VIRUS_LIST] if scan else [])
+        assert not {"--volume", "-v", "--env", "-e", "--env-file"} & set(command)
+        assert command[command.index("--network") + 1] == "none"
+    options = sandbox.VIRUS_LIST.split(",")
+    assert {"type=volume", "source=brains_clamav", "readonly"} <= set(options)
     source = Path(__file__).with_name("sandbox.py").read_text(encoding="utf-8")
-    assert not any(
-        word in source for word in ('"--mount"', '"--volume"', '"-v"', '"--env"', '"-e"')
-    )
+    assert source.count("--mount") == 1
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b"clean",
+        b"{}",
+        b'{"result": "refused"}',
+        b'{"result": "clean", "reason": "virus"}',
+        b'{"result": "refused", "reason": "other"}',
+        b'{"result": "clean", "note": "x"}',
+        b'{"result": "clean"} {"result": "clean"}',
+        b'{"result": 1}',
+    ],
+)
+def test_an_unknown_answer_is_never_clean(monkeypatch: pytest.MonkeyPatch, raw: bytes) -> None:
+    def run(*_: object, **__: object) -> bytes:
+        return raw
+
+    monkeypatch.setattr(sandbox, "_run", run)
+    with pytest.raises(SandboxError, match="unknown answer"):
+        check_file(b"", "pdf")
+
+
+def test_each_kind_of_work_has_its_own_memory() -> None:
+    command = _command("name", "script", 1, (), "3g", True)
+    assert command[command.index("--memory") + 1] == "3g"

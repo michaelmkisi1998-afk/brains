@@ -6,6 +6,7 @@
       "scripts/**",
       "tests/**",
       "*.json",
+      "!!**/.claude",
       "!**/.next",
       "!**/api-types.ts",
       "!**/next-env.d.ts",

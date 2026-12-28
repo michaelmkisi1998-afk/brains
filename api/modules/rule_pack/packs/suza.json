@@ -1,0 +1,42 @@
+{
+  "school": {
+    "name": "State University of Zanzibar",
+    "short_name": "SUZA"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 20,
+      "source_url": "https://suza.ac.tz/wp-content/uploads/2025/09/New-Graduate-Studies-Guidelines-FINAL-SUZA-2022-1-1.pdf",
+      "source_page": "printed page 39, PDF page 47, section 7.2 iv",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "The tolerable similarity index for plagiarism should be preferably 20% for both Ph.D. and Master theses."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "all",
+      "value": true,
+      "source_url": "https://suza.ac.tz/wp-content/uploads/2025/09/New-Graduate-Studies-Guidelines-FINAL-SUZA-2022-1-1.pdf",
+      "source_page": "printed page 31, PDF page 39, section 6.4 i",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "Both Master's and Ph.D. students shall be required to appear for a viva voce examination."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "all",
+      "value": "required",
+      "source_url": "https://suza.ac.tz/wp-content/uploads/2025/09/New-Graduate-Studies-Guidelines-FINAL-SUZA-2022-1-1.pdf",
+      "source_page": "printed page 23, PDF page 31, section 5.2 ii",
+      "document_year": 2022,
+      "checked_on": "2026-12-28",
+      "words": "As part of fulfilling the requirement of graduation, all candidates at all levels must submit their draft paper manuscripts based on their research results to peer-reviewed journals."
+    }
+  ]
+}

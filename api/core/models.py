@@ -4,7 +4,16 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, FetchedValue, ForeignKey, Index, SmallInteger, func, text
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    FetchedValue,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -99,6 +108,38 @@ class LoginEvent(Row):
     address: Mapped[str | None]
     user_agent: Mapped[str | None]
     request_id: Mapped[UUID | None]
+
+
+class File(ChangingRow):
+    """Describes a stored file. The bytes are in the file store, never here."""
+
+    __tablename__ = "files"
+    __table_args__ = (
+        Index("uq_files_project_id_id", "project_id", "id", unique=True),
+        Index("uq_files_storage_key", "storage_key", unique=True),
+        Index(
+            "uq_files_p1",
+            "project_id",
+            "kind",
+            "sha256",
+            unique=True,
+            postgresql_where=text("status in ('waiting','scanning','clean')"),
+        ),
+    )
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    kind: Mapped[str]
+    storage_key: Mapped[str]
+    original_name: Mapped[str | None]
+    """Only a label. It is never used as a key, a path or part of a command."""
+    media_type: Mapped[str]
+    size: Mapped[int] = mapped_column("bytes", BigInteger)
+    sha256: Mapped[bytes]
+    """What the browser promised, until the status is clean. From then on, what we measured."""
+    sensitivity: Mapped[str] = mapped_column(server_default="project")
+    status: Mapped[str] = mapped_column(server_default="waiting")
+    reject_reason: Mapped[str | None]
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
 
 
 class Job(ChangingRow):

@@ -1,0 +1,137 @@
+{
+  "school": {
+    "name": "Mzumbe University",
+    "short_name": "Mzumbe"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "most_words",
+      "category": "length",
+      "applies_to": "masters",
+      "value": 30000,
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed page 45, PDF page 55, section 7.1(5)(a)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "A dissertation or thesis developed in a monograph format shall consist of 20,000 to 30,000 words for master’s degree and 60,000 to 100,000 for PhD degree, excluding preliminary pages, appendices, footnotes and references."
+    },
+    {
+      "key": "most_words",
+      "category": "length",
+      "applies_to": "phd",
+      "value": 100000,
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed page 45, PDF page 55, section 7.1(5)(a)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "A dissertation or thesis developed in a monograph format shall consist of 20,000 to 30,000 words for master’s degree and 60,000 to 100,000 for PhD degree, excluding preliminary pages, appendices, footnotes and references."
+    },
+    {
+      "key": "abstract_words",
+      "category": "length",
+      "applies_to": "dissertation",
+      "value": 350,
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed page 30, PDF page 40, chapter 6, item 10",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "must contain a one-page abstract with a maximum of 350 words"
+    },
+    {
+      "key": "chapter_layout",
+      "category": "structure",
+      "applies_to": "dissertation",
+      "value": "six",
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed page 45, PDF page 55, section 7.1(2)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "In this format the whole thesis/dissertation is written as a single text usually in six chapters:"
+    },
+    {
+      "key": "mark_sheet",
+      "category": "mark_sheet",
+      "applies_to": "all",
+      "value": [
+        {
+          "part": "Introduction",
+          "marks": 20
+        },
+        {
+          "part": "Literature review",
+          "marks": 10
+        },
+        {
+          "part": "Methodology",
+          "marks": 20
+        },
+        {
+          "part": "Results and discussion of findings",
+          "marks": 20
+        },
+        {
+          "part": "Conclusion and recommendations",
+          "marks": 10
+        },
+        {
+          "part": "Report writing",
+          "marks": 10
+        },
+        {
+          "part": "Originality and contribution to knowledge",
+          "marks": 10
+        }
+      ],
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed pages 112 to 113, PDF pages 122 to 123, form MU/PG/F.13 (parts A to G)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "D RESULTS AND DISCUSSION OF FINDINGS 20"
+    },
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 30,
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed page 34, PDF page 44, chapter 6, item 4(c)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "For avoidance of doubt, the similarity rate shall not exceed 30 percent for all programmes."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "all",
+      "value": true,
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed page 36, PDF page 46, section 6.4(13)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "Students declared by the examiners to have passed shall be required to appear for oral examination (for masters) or viva voce (for PhD) whose handling procedures are stipulated herein."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "masters",
+      "value": "required",
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed page 46, PDF page 56, section 7.1(5)(c)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "For a candidate to qualify for an award of master’s degree by Coursework and Dissertation he/she shall produce at least one published or accepted paper manuscript for publication based on his/her research results."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "phd",
+      "value": "required",
+      "source_url": "https://mu.ac.tz/media/filer_public/REGULATIONS_AND_GUIDELINES_FOR_POSTGRADUATE_PROGRAMMES.pdf",
+      "source_page": "printed page 46, PDF page 56, section 7.1(5)(d)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "For a candidate to qualify for the PhD award he/she shall have at least one paper published and at least one accepted manuscript (articles/papers) in a peer reviewed journal"
+    }
+  ]
+}

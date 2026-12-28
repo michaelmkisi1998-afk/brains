@@ -26,6 +26,7 @@ next-env.d.ts
 *.log
 /tmp/
 .claude/settings.local.json
+/.claude/worktrees/
 
 # Downloaded skills. skills-lock.json lists them so they can be installed again.
 /.claude/skills/*

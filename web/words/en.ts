@@ -1,5 +1,10 @@
+import { documents } from './en-documents';
+import { rulesAndExports } from './en-rules';
+
 /** Every word on screen. Another language is another file with the same shape. */
 export const en = {
+  ...documents,
+  ...rulesAndExports,
   brand: { name: 'BRAINS', line: 'Your research command centre' },
   skip: 'Skip to content',
   optional: 'optional',
@@ -148,6 +153,7 @@ export const en = {
     began: 'Started from',
     made: 'Created',
     back: 'All operations',
+    areas: 'Parts of this operation',
   },
   account: {
     title: 'Barracks',
@@ -195,8 +201,15 @@ export const en = {
   errors: {
     title: 'We hit a problem.',
     offline: 'No connection. Check your internet, then try again.',
+    silent: 'BRAINS did not answer properly. Wait a moment, then try again.',
+    store: 'The file store did not take the file. Try again in a few minutes.',
     again: ['Go again', 'Try again'],
     code: 'Code',
+    /** What to do about a refusal, where the server does not say it. */
+    todo: {
+      section_too_long: 'Leave them apart, or shorten one of them first.',
+      key_used: 'Load this page again, then try once more.',
+    } as Record<string, string>,
     missingTitle: 'Position not found',
     missing: 'This page does not exist, or you do not have access to it.',
     home: 'Go to Command Centre',

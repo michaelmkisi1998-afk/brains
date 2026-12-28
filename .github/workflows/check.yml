@@ -40,8 +40,8 @@ jobs:
         working-directory: api
       - if: env.FULL == 'true'
         run: |
-          docker build -t brains-sandbox:dev api/sandbox &
-          docker compose up -d --wait postgres redis mail &
+          node scripts/virus-list.mjs &
+          docker compose up -d --wait postgres redis mail files &
           npx playwright install --with-deps chromium &
           wait -n && wait -n && wait -n
       - if: env.FULL == 'true'

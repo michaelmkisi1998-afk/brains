@@ -47,17 +47,46 @@ def start(
     user: UUID | None = None,
     project: UUID | None = None,
     dedupe: str | None = None,
+    after: timedelta | None = None,
 ) -> UUID | None:
-    """Save a job and send it once the transaction commits. None if the same one is waiting."""
+    """Save a job and send it once the transaction commits. None if the same one is waiting.
+
+    With `after`, the hourly sweep sends it once that much time has passed.
+    """
     queue = _handlers[kind][1]
     id = new_id()
-    row = {"id": id, "kind": kind, "queue": queue, "input": data, "dedupe_key": dedupe}
+    row: dict[str, Any] = {
+        "id": id,
+        "kind": kind,
+        "queue": queue,
+        "input": data,
+        "dedupe_key": dedupe,
+    }
     row |= {"user_id": user, "project_id": project}
+    if after:
+        row["not_before"] = datetime.now(UTC) + after
     made = db.scalar(insert(Job).values(row).on_conflict_do_nothing().returning(Job.id))
-    # Sent even if the same one is waiting. Otherwise a quicker answer would show that it is,
-    # and so that an email address has an account. The worker ignores an unknown ID.
-    after_commit(db, lambda: send(id, queue))
+    # An email is sent even if the same one is waiting. Otherwise a quicker answer would show
+    # that it is, and so that an address has an account. The worker ignores an unknown ID.
+    if not after and (made or not project):
+        after_commit(db, lambda: send(id, queue))
     return made
+
+
+def look(db: Session, dedupe: str) -> bool:
+    """Someone is checking progress, so a lost job is sent again now, not at the hourly sweep.
+
+    Once a minute at most, however often they ask. False if no such job is waiting or running.
+    """
+    active = (Job.dedupe_key == dedupe, Job.status.in_(("queued", "running")))
+    id = db.scalar(select(Job.id).where(*active))
+    if id:
+        after_commit(db, lambda: _sweep_one(id))
+    return id is not None
+
+
+def _sweep_one(id: UUID) -> None:
+    sweep(only=id)
 
 
 def run(job_id: UUID) -> None:
@@ -153,11 +182,11 @@ def sweep(only: UUID | None = None) -> int:
         )
         db.execute(update(Job).where(*dead, *mine).values(status="queued", not_before=None))
         waiting = db.execute(
-            select(Job.id, Job.queue)
+            update(Job)
             .where(Job.status == "queued", *mine)
             .where(func.coalesce(Job.not_before, Job.created_at) < now - WAITING)
-            .order_by(Job.created_at)
-            .limit(500)
+            .values(not_before=func.now())
+            .returning(Job.id, Job.queue)
         ).all()
     for job_id, queue in waiting:
         send(job_id, queue)
