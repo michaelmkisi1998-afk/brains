@@ -3,21 +3,24 @@
 import secrets
 from collections.abc import Generator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, Header, Request, Response
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from core import two_step
-from core.database import transaction, work_as
+from core.database import after_commit, transaction, work_as
 from core.login_records import Visitor
 from core.models import SignIn, User
 from core.problems import Problem
 from core.requests import client_address
-from core.security import hash_token
+from core.security import hash_token, new_token
 from core.settings import settings
+
+SEEN_EVERY = timedelta(minutes=2)
 
 
 def _open_database() -> Generator[Session]:
@@ -29,8 +32,17 @@ def _open_database() -> Generator[Session]:
 Database = Annotated[Session, Depends(_open_database, scope="function")]
 
 
-def _visitor(request: Request) -> Visitor:
-    return Visitor(client_address(request), request.headers.get("user-agent"))
+DEVICE_DAYS = 400  # The longest that browsers keep a cookie.
+
+
+def _visitor(request: Request, response: Response) -> Visitor:
+    """Each browser keeps a random number, so that one a banned person used is known again."""
+    name = cookie_name() + "-device"
+    device = request.cookies.get(name, "")
+    if not 20 <= len(device) <= 100:
+        device = new_token()
+        give_cookie(response, device, DEVICE_DAYS, name)
+    return Visitor(client_address(request), request.headers.get("user-agent"), hash_token(device))
 
 
 FromVisitor = Annotated[Visitor, Depends(_visitor)]
@@ -47,9 +59,9 @@ def cookie_name() -> str:
     return "__Host-brains" if settings().secure else "brains"
 
 
-def give_cookie(response: Response, token: str, days: int) -> None:
+def give_cookie(response: Response, token: str, days: int, name: str = "") -> None:
     response.set_cookie(
-        cookie_name(),
+        name or cookie_name(),
         token,
         max_age=days * 86400,
         path="/",
@@ -90,7 +102,15 @@ def signed_in(person: RightPassword, db: Database) -> Person:
     if person.user.totp_on_at and not person.session.two_step_at:
         raise _signed_out()
     work_as(db, user=person.user.id)
+    if person.session.last_seen_at < datetime.now(UTC) - SEEN_EVERY:
+        after_commit(db, lambda: _seen(person.session.id))
     return person
+
+
+def _seen(session: UUID) -> None:
+    """On its own, so that a slow request never makes a ban wait for its session."""
+    with transaction() as db:
+        db.execute(update(SignIn).where(SignIn.id == session).values(last_seen_at=func.now()))
 
 
 SignedIn = Annotated[Person, Depends(signed_in)]
@@ -108,6 +128,15 @@ def in_hq(person: SignedIn) -> Person:
 
 
 InHq = Annotated[Person, Depends(in_hq)]
+
+
+def as_owner(person: InHq) -> Person:
+    if not person.user.is_owner:
+        raise Problem(403, "owner_only", "Only the owner can do this")
+    return person
+
+
+AsOwner = Annotated[Person, Depends(as_owner)]
 
 
 def from_schedule(x_schedule_secret: Annotated[str, Header()] = "") -> None:

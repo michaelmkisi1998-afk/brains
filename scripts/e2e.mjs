@@ -17,6 +17,7 @@ const env = {
   BRAINS_WEB_ADDRESS: 'http://localhost:3001',
   BRAINS_DATABASE_URL: database('brains_app'),
   BRAINS_MIGRATION_URL: database('brains_owner'),
+  BRAINS_PRIVACY_URL: database('brains_privacy'),
   BRAINS_REDIS_URL: 'redis://127.0.0.1:56379/8',
   BRAINS_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   BRAINS_SCHEDULE_SECRET: randomBytes(32).toString('base64'),

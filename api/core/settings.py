@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     """Where people open BRAINS, such as http://localhost:3000. Also the only allowed origin."""
     database_url: SecretStr
     """Must use the brains_app role."""
+    privacy_url: SecretStr
+    """The same database as the brains_privacy role, which deletes what a person left behind."""
     redis_url: SecretStr
     encryption_key: SecretStr
     """32 random bytes in base64."""

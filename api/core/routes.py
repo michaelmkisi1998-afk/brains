@@ -1,15 +1,12 @@
-"""Accounts, sign-in, HQ login records, scheduled work and health."""
-
-from uuid import UUID
+"""Accounts, sign-in, scheduled work and health."""
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select, text, tuple_
+from sqlalchemy import text
 
 from core import accounts, jobs, two_step
 from core.access import (
     Database,
     FromVisitor,
-    InHq,
     Person,
     RightPassword,
     SignedIn,
@@ -20,8 +17,6 @@ from core.access import (
 from core.account_schemas import (
     Code,
     EmailOnly,
-    LoginRecord,
-    LoginRecords,
     Me,
     Message,
     PasswordOnly,
@@ -32,7 +27,7 @@ from core.account_schemas import (
     TokenAndPassword,
     TwoStepStart,
 )
-from core.models import LoginEvent, User
+from core.models import User
 from core.problems import Problem
 from core.queue import count
 
@@ -61,8 +56,8 @@ def _me(user: User, person: Person | None = None) -> Me:
 
 
 @router.post("/v1/auth/sign-up", status_code=202, dependencies=[Depends(_limit)])
-def sign_up(body: SignUp, db: Database) -> Message:
-    accounts.sign_up(db, body)
+def sign_up(body: SignUp, db: Database, visitor: FromVisitor) -> Message:
+    accounts.sign_up(db, body, visitor)
     return Message(message=CHECK_EMAIL)
 
 
@@ -156,18 +151,6 @@ def enter_code(
             response, accounts.finish_sign_in(db, person.user, person.session, visitor), DAYS
         )
     return _me(person.user, person)
-
-
-@router.get("/v1/hq/logins")
-def logins(_: InHq, db: Database, cursor: UUID | None = None, limit: int = 50) -> LoginRecords:
-    limit = min(max(limit, 1), 100)
-    query = select(LoginEvent).order_by(LoginEvent.created_at.desc(), LoginEvent.id.desc())
-    if cursor and (last := db.get(LoginEvent, cursor)):
-        place = tuple_(LoginEvent.created_at, LoginEvent.id)
-        query = query.where(place < (last.created_at, last.id))
-    rows = db.scalars(query.limit(limit + 1)).all()
-    items = [LoginRecord.model_validate(row) for row in rows[:limit]]
-    return LoginRecords(items=items, next=items[-1].id if len(rows) > limit else None)
 
 
 @router.post("/internal/sweep-jobs", dependencies=[Depends(from_schedule)])

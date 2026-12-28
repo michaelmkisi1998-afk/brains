@@ -1,8 +1,7 @@
-from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
 from core.bodies import Body
 from core.security import LONGEST_PASSWORD
@@ -71,20 +70,3 @@ class TwoStepStart(BaseModel):
 
 class RecoveryCodes(BaseModel):
     codes: list[str] = Field(description="Shown once. Each code works once.")
-
-
-class LoginRecord(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    created_at: datetime
-    user_id: UUID | None
-    typed_email: str | None
-    result: str
-    address: str | None
-    user_agent: str | None
-
-
-class LoginRecords(BaseModel):
-    items: list[LoginRecord]
-    next: UUID | None

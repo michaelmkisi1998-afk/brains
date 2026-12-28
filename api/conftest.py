@@ -20,6 +20,7 @@ os.environ |= {
     "BRAINS_WEB_ADDRESS": "http://localhost:3000",
     "BRAINS_DATABASE_URL": f"{APP_SERVER}/{NAME}",
     "BRAINS_MIGRATION_URL": OWNER_URL,
+    "BRAINS_PRIVACY_URL": f"{APP_SERVER.replace('brains_app', 'brains_privacy')}/{NAME}",
     "BRAINS_REDIS_URL": "redis://127.0.0.1:56379/9",
     "BRAINS_ENCRYPTION_KEY": base64.b64encode(bytes(range(32))).decode(),
     "BRAINS_SCHEDULE_SECRET": "a secret for tests only",

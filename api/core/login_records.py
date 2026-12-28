@@ -30,6 +30,8 @@ WRONG = ("wrong_password", "not_verified")
 class Visitor:
     address: str | None
     user_agent: str | None
+    device: bytes | None = None
+    """A hash of the random number that this browser keeps."""
 
     @property
     def place(self) -> str | None:
@@ -61,6 +63,7 @@ def record(
             address=visitor.address,
             user_agent=(visitor.user_agent or "")[:300] or None,
             request_id=request_id.get(),
+            device_hash=visitor.device,
         )
     )
     db.flush()

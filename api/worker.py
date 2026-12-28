@@ -9,6 +9,7 @@ from core.logs import set_up_logs
 from core.queue import celery
 from modules.documents import service as service  # Registers its job.
 from modules.exports.service import make as make  # Registers its job.
+from modules.hq import purge as purge  # Registers its job.
 from modules.projects import models as models  # Files and jobs link to its table.
 from modules.rule_pack.models import School as School  # A project links to its table.
 

@@ -11,6 +11,7 @@ const settings = {
   BRAINS_WEB_ADDRESS: 'http://localhost:3000',
   BRAINS_DATABASE_URL: 'postgresql+psycopg://brains_app:local@127.0.0.1:55432/brains',
   BRAINS_MIGRATION_URL: 'postgresql+psycopg://brains_owner:local@127.0.0.1:55432/brains',
+  BRAINS_PRIVACY_URL: 'postgresql+psycopg://brains_privacy:local@127.0.0.1:55432/brains',
   BRAINS_REDIS_URL: 'redis://127.0.0.1:56379/0',
   BRAINS_ENCRYPTION_KEY: secret(),
   BRAINS_SCHEDULE_SECRET: secret(),
