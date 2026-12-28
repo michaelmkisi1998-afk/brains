@@ -9,9 +9,10 @@ rejected: it was deleted, and the reason is kept
 import logging
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from core import jobs, store
@@ -201,6 +202,47 @@ def download(db: Session, project: UUID, id: UUID) -> Link:
 
 def _why_not(file: File) -> str:
     return file.reject_reason or "It has not been checked yet."
+
+
+def content(db: Session, project: UUID, id: UUID) -> tuple[bytes, FileType]:
+    """The bytes of a clean file, for a job."""
+    file = get(db, project, id)
+    data = store.read(file.storage_key, file.size) if file.status == "clean" else None
+    if data is None or sha256(data).digest() != file.sha256:
+        raise store.StoreError("The file is not there, or is not what was kept")
+    return data, TYPES[file.media_type]
+
+
+def picture_id(project: UUID, data: bytes) -> UUID:
+    """The same picture in one project always has the same ID, so keeping it twice is safe."""
+    return uuid5(project, sha256(data).hexdigest())
+
+
+def keep_picture(project: UUID, data: bytes) -> UUID:
+    """Only for pictures that the sandbox has made again. Store first, then the row."""
+    id = picture_id(project, data)
+    key = f"files/{project}/{id}"
+    store.write_once(key, data)
+    kind = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
+    row = {"id": id, "project_id": project, "kind": "media", "storage_key": key}
+    row |= {"media_type": kind, "size": len(data), "sha256": sha256(data).digest()}
+    with transaction(project=project) as db:
+        db.execute(insert(File).values(**row, status="clean").on_conflict_do_nothing())
+    return id
+
+
+def pictures(db: Session, project: UUID, ids: set[UUID]) -> set[UUID]:
+    """Which of these are pictures in this project."""
+    ours = (File.project_id == project, File.kind == "media", File.status == "clean")
+    return set(db.scalars(select(File.id).where(*ours, File.id.in_(ids))))
+
+
+def picture_link(db: Session, project: UUID, id: UUID) -> Link:
+    if not pictures(db, project, {id}):
+        raise not_found()
+    file = get(db, project, id)
+    ending = ".png" if file.media_type == "image/png" else ".jpg"
+    return store.download_link(file.storage_key, "picture", file.media_type, ending)
 
 
 @jobs.handles("file_check", "slow")

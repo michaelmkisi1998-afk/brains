@@ -73,14 +73,16 @@ def start(
     return made
 
 
-def look(db: Session, dedupe: str) -> None:
+def look(db: Session, dedupe: str) -> bool:
     """Someone is checking progress, so a lost job is sent again now, not at the hourly sweep.
 
-    Once a minute at most, however often they ask.
+    Once a minute at most, however often they ask. False if no such job is waiting or running.
     """
     active = (Job.dedupe_key == dedupe, Job.status.in_(("queued", "running")))
-    if id := db.scalar(select(Job.id).where(*active)):
+    id = db.scalar(select(Job.id).where(*active))
+    if id:
         after_commit(db, lambda: _sweep_one(id))
+    return id is not None
 
 
 def _sweep_one(id: UUID) -> None:

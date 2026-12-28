@@ -25,6 +25,7 @@ MB = 1024 * 1024
 MOST_BYTES = 50 * MB
 MOST_ENTRIES = 5000
 MOST_LIST = 2 * MB
+MOST_OBJECTS = 1_000_000
 MOST_UNPACKED = 500 * MB
 MOST_RATIO = 100
 SMALL = 10 * MB
@@ -435,11 +436,22 @@ def check_pdf(data: bytes) -> None:
         raise Refused("encrypted")
     if done.returncode != 0 or not locked:
         raise Refused("broken")
-    if _is_active(Path(COPY)):
+    # Two readers that share no code, because a file can be made to fool one of them.
+    scripts, files = _tool("pdfinfo", "-js", COPY), _tool("pdfdetach", "-list", COPY)
+    if scripts.returncode or files.returncode:
+        raise Refused("broken")
+    found = scripts.stdout.strip() or not files.stdout.startswith(b"0 embedded files")
+    if found or _is_active(Path(COPY)):
         raise Refused("active")
 
 
 ACTIONS = {"Launch", "JavaScript", "ImportData", "SubmitForm", "Rendition", "GoToE"}
+
+
+def _words(value: bytes) -> str:
+    if value.startswith((b"\xfe\xff", b"\xff\xfe")):
+        return value.decode("utf-16", "replace")
+    return value.decode("latin-1")
 
 
 def _is_active(path: Path) -> bool:
@@ -447,7 +459,7 @@ def _is_active(path: Path) -> bool:
     sys.path.append("/opt/packages")
     from pdfminer.pdfdocument import PDFDocument
     from pdfminer.pdfparser import PDFParser
-    from pdfminer.pdftypes import PDFObjectNotFound, PDFStream
+    from pdfminer.pdftypes import PDFObjectNotFound, PDFStream, resolve1
     from pdfminer.psparser import PSLiteral
 
     def look(thing: Any) -> bool:
@@ -457,11 +469,15 @@ def _is_active(path: Path) -> bool:
             if isinstance(one, PDFStream):
                 one = one.attrs
             if isinstance(one, dict):
-                action: Any = one.get("S")  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
+                action: Any = resolve1(one.get("S"))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
                 if isinstance(action, PSLiteral) and action.name in ACTIONS:
                     return True
                 if one.keys() & {"JS", "EF", "XFA"}:  # pyright: ignore[reportUnknownMemberType]
                     return True
+                for key in ("F", "UF", "URI"):
+                    place: Any = resolve1(one.get(key))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+                    if isinstance(place, bytes) and _on_network(_words(place)):
+                        return True
                 waiting += one.values()  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
             elif isinstance(one, list):
                 waiting += one  # pyright: ignore[reportUnknownArgumentType]
@@ -470,7 +486,11 @@ def _is_active(path: Path) -> bool:
     with path.open("rb") as file:
         try:
             document = PDFDocument(PDFParser(file))
-            for id in {id for xref in document.xrefs for id in xref.get_objids()}:
+            ids = {id for xref in document.xrefs for id in xref.get_objids()}
+            # The list may leave some out, so every number up to the size it gives is tried too.
+            sizes = [resolve1(x.get_trailer().get("Size")) for x in document.xrefs]
+            most = max((s for s in sizes if isinstance(s, int)), default=0)
+            for id in ids | set(range(1, min(most, MOST_OBJECTS))):
                 try:
                     if look(document.getobj(id)):
                         return True

@@ -24,7 +24,8 @@ from modules.documents.schemas import (
 from sandbox import draft
 from sandbox.draft import CannotRead
 
-PRACTICE = Path(__file__).parents[3] / "docs" / "test-documents"
+PRACTICE = Path(__file__).parents[2] / "practice"
+"""Invented studies, saved by Word itself. Nothing in them is real."""
 NAMES = " ".join(
     f'xmlns:{short}="{name}"'
     for short, name in {

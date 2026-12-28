@@ -1,6 +1,7 @@
 """The parts of a document that BRAINS understands, whatever file it came from."""
 
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -26,6 +27,8 @@ class Run(Part):
 class Placed(Part):
     page: int | None = Field(default=None, ge=1)
     """Where it starts in the original file, counted from 1."""
+    sideways: bool = False
+    """On a page that lies on its side, as wide tables often do."""
 
 
 class Heading(Placed):
@@ -88,6 +91,18 @@ class Contents(Placed):
     kind: Literal["contents"] = "contents"
     of: Literal["headings", "tables", "figures"]
 
+
+class SavedFigure(Placed):
+    """A figure whose picture is in the file store."""
+
+    kind: Literal["figure"] = "figure"
+    caption: str | None = None
+    picture: UUID
+    width_cm: float = Field(gt=0, le=100)
+
+
+SavedBlock = Annotated[Paragraph | Table | SavedFigure | Contents, Field(discriminator="kind")]
+"""What a section holds. A heading is never inside one, because it starts a new section."""
 
 Block = Annotated[Heading | Paragraph | Table | Figure | Contents, Field(discriminator="kind")]
 

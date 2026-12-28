@@ -6,9 +6,10 @@ from sqlalchemy import create_engine, text
 from core import models as core_models
 from core.database import Base
 from core.settings import OwnerSettings
+from modules.documents import models as document_models
 from modules.projects import models as project_models
 
-TABLES = (core_models, project_models)
+TABLES = (core_models, project_models, document_models)
 
 url = OwnerSettings().migration_url.get_secret_value()  # pyright: ignore[reportCallIssue]
 with create_engine(url).connect() as connection:
