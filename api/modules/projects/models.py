@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, Index, text
+from sqlalchemy import ForeignKey, Index, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.models import ChangingRow, Moment
@@ -43,9 +43,12 @@ class ProjectSettings(ChangingRow):
     __table_args__ = (
         Index("uq_project_settings_project_id_id", "project_id", "id", unique=True),
         Index("uq_project_settings_1", "project_id", unique=True),
+        Index("ix_project_settings_institution_id", "institution_id"),
     )
 
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    institution_id: Mapped[UUID | None] = mapped_column(ForeignKey("institutions.id"))
+    rules_as_of: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
     qualification_level: Mapped[str | None]
     language: Mapped[str] = mapped_column(server_default="en")
     citation_style: Mapped[str] = mapped_column(server_default="apa")

@@ -1,0 +1,285 @@
+{
+  "school": null,
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "paper_width_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 21.0,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 7 of the 11 schools read that state a paper size ask for A4."
+    },
+    {
+      "key": "paper_height_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 29.7,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 7 of the 11 schools read that state a paper size ask for A4."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "all",
+      "value": "Times New Roman",
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 7 of the 11 schools read that name a font ask for Times New Roman, 12 point; UDOM changes to 11 point for its final book format."
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "all",
+      "value": 12,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 7 of the 11 schools read that name a font ask for Times New Roman, 12 point; UDOM changes to 11 point for its final book format."
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "all",
+      "value": 1.5,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "4 of the 11 schools read ask for 1.5 spacing in a dissertation (UDSM, UDOM, MUHAS, ARU), and 3 ask for double spacing (SAUT, TUMA, CUHAS)."
+    },
+    {
+      "key": "justify",
+      "category": "format",
+      "applies_to": "all",
+      "value": true,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "4 of the 11 schools read ask for full justification (UDSM, UDOM, MUHAS, TUMA), and the others do not state an alignment."
+    },
+    {
+      "key": "margin_left_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 4.0,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "3 of the 11 schools read ask for 4.0 cm (UDSM, UDOM, TUMA); 4 others ask for between 2.5 cm and 3.81 cm."
+    },
+    {
+      "key": "margin_right_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 7 of the 11 schools read that state a right margin ask for 2.5 cm or one inch."
+    },
+    {
+      "key": "margin_top_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "5 of the 11 schools read ask for 2.5 cm or one inch at the top (UDOM, ARU, SAUT, TUMA, CUHAS); UDSM and MUHAS ask for 4.0 cm."
+    },
+    {
+      "key": "margin_bottom_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 7 of the 11 schools read that state a bottom margin ask for 2.5 cm or one inch."
+    },
+    {
+      "key": "front_page_numbers",
+      "category": "format",
+      "applies_to": "all",
+      "value": "roman",
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 6 of the 11 schools read that state page numbering ask for Roman numerals on the front pages."
+    },
+    {
+      "key": "body_page_numbers",
+      "category": "format",
+      "applies_to": "all",
+      "value": "arabic",
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 6 of the 11 schools read that state page numbering ask for Arabic numerals in the body."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "proposal",
+      "value": 20,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 3",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "3 of the 11 schools read set a limit of 20 pages (UDSM, ARU, CUHAS); UDOM sets 15, MUHAS 25, and SAUT asks for at least 30."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "masters",
+      "value": 100,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 3",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "3 of the 11 schools read set a limit of 100 pages plus 10% (UDSM, MUHAS, ARU); SAUT sets 80 to 110 and UDOM 200."
+    },
+    {
+      "key": "abstract_words",
+      "category": "length",
+      "applies_to": "all",
+      "value": 300,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 3",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "3 of the 11 schools read set a limit of 300 words (UDOM, SAUT, TUMA); Mzumbe sets 350 and SUA 1,000."
+    },
+    {
+      "key": "chapter_layout",
+      "category": "structure",
+      "applies_to": "all",
+      "value": "five",
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 4",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "Five chapters is the approved BRAINS default: SAUT uses it, and TUMA uses it for undergraduates; UDOM, CUHAS, Mzumbe and TUMA for postgraduates use six."
+    },
+    {
+      "key": "citation_style",
+      "category": "structure",
+      "applies_to": "all",
+      "value": "apa",
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "4 of the 11 schools read use APA (UDOM, ARU, SAUT, TUMA); MUHAS and CUHAS, the two health schools, use Vancouver."
+    },
+    {
+      "key": "language",
+      "category": "structure",
+      "applies_to": "all",
+      "value": "en-GB",
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 2",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "4 of the 11 schools read ask for British English (UDSM, UDOM, SAUT, TUMA), and no school asks for another form."
+    },
+    {
+      "key": "mark_sheet",
+      "category": "mark_sheet",
+      "applies_to": "all",
+      "value": [
+        {
+          "part": "Title, abstract, front pages",
+          "marks": 5
+        },
+        {
+          "part": "Introduction",
+          "marks": 11
+        },
+        {
+          "part": "Literature review",
+          "marks": 10
+        },
+        {
+          "part": "Methodology",
+          "marks": 19
+        },
+        {
+          "part": "Results and discussion",
+          "marks": 30
+        },
+        {
+          "part": "Conclusions and recommendations",
+          "marks": 11
+        },
+        {
+          "part": "References and appendices",
+          "marks": 6
+        },
+        {
+          "part": "Writing style",
+          "marks": 3
+        },
+        {
+          "part": "Originality",
+          "marks": 5
+        }
+      ],
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 5",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "This is the rounded average of 4 school mark sheets: UDSM, SAUT, TUMA and CUHAS."
+    },
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 20,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 6",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "8 of the 11 schools read state a limit, and the strictest is 20% (SUZA and NM-AIST), so BRAINS aims for below 20%."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "all",
+      "value": true,
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 6",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "All 11 schools read hold a viva or oral defence for at least some master's researchers; at UDSM and TUMA it is for master's by thesis only."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "all",
+      "value": "encouraged",
+      "source_url": null,
+      "source_page": "RULE-PACK.md section 6",
+      "document_year": 2026,
+      "checked_on": "2026-12-28",
+      "words": "9 of the 11 schools read ask for a manuscript on at least some master's routes; BRAINS offers it but does not force it."
+    }
+  ]
+}

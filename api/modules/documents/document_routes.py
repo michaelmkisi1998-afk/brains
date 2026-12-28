@@ -9,6 +9,7 @@ from core.access import Database, SignedIn
 from modules.documents import service
 from modules.documents.models import Section, SectionVersion
 from modules.documents.section_schemas import (
+    DocumentChanges,
     DocumentList,
     DocumentOpened,
     DocumentShown,
@@ -32,6 +33,7 @@ ONE = "/documents/{document_id}"
 SECTION = ONE + "/sections/{section_id}"
 Version = Annotated[int, Header(alias="If-Match")]
 """The row_version of the section that was changed. An older one is refused with 412."""
+Key = Annotated[str | None, Header(alias="Idempotency-Key")]
 
 
 def _lines(rows: list[Section]) -> list[SectionLine]:
@@ -57,8 +59,10 @@ def every(project: InProject, db: Database) -> DocumentList:
 
 
 @router.post("/documents", status_code=201)
-def make(body: NewDocument, project: InProject, person: SignedIn, db: Database) -> DocumentShown:
-    return DocumentShown.model_validate(service.make(db, project.id, person.user.id, body))
+def make(
+    body: NewDocument, project: InProject, person: SignedIn, db: Database, key: Key = None
+) -> DocumentShown:
+    return DocumentShown.model_validate(service.make(db, project.id, person.user.id, body, key))
 
 
 @router.get(ONE)
@@ -66,6 +70,18 @@ def show(document_id: UUID, project: InProject, db: Database) -> DocumentOpened:
     document = service.show(db, project.id, document_id)
     rows = service.sections(db, project.id, document_id)
     return DocumentOpened(document=DocumentShown.model_validate(document), sections=_lines(rows))
+
+
+@router.patch(ONE)
+def change(
+    document_id: UUID,
+    body: DocumentChanges,
+    project: InProject,
+    person: SignedIn,
+    db: Database,
+) -> DocumentShown:
+    done = service.change(db, project.id, person.user.id, document_id, body)
+    return DocumentShown.model_validate(done)
 
 
 @router.post(ONE + "/confirm")
@@ -76,9 +92,14 @@ def confirm(document_id: UUID, project: InProject, person: SignedIn, db: Databas
 
 @router.post(ONE + "/sections", status_code=201)
 def add_section(
-    document_id: UUID, body: NewSection, project: InProject, person: SignedIn, db: Database
+    document_id: UUID,
+    body: NewSection,
+    project: InProject,
+    person: SignedIn,
+    db: Database,
+    key: Key = None,
 ) -> SectionShown:
-    return _shown(service.add(db, project.id, person.user.id, document_id, body))
+    return _shown(service.add(db, project.id, person.user.id, document_id, body, key))
 
 
 @router.get(SECTION)

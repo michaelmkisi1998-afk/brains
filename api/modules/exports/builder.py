@@ -30,6 +30,8 @@ from modules.rule_pack.schemas import FormatRules
 # Fixed line heights make Word and LibreOffice break pages in the same places.
 LINE = 1.15
 INDENT = Cm(1.0)
+MOST_JOINED = 200
+"""Rows in one cell. python-docx goes one level deeper for each, and cannot go very deep."""
 
 
 def _element(tag: str) -> Any:
@@ -226,7 +228,9 @@ class _Writer:
             for cell in row:
                 while (y, x) in taken:
                     x += 1
-                last = cells[(y + cell.down - 1) * b.columns + x + cell.across - 1]
+                last = cells[
+                    (y + min(cell.down, MOST_JOINED) - 1) * b.columns + x + cell.across - 1
+                ]
                 word = cells[y * b.columns + x]
                 if cell.down * cell.across > 1:
                     word = word.merge(last)
@@ -308,6 +312,7 @@ def build_docx(
         before = len(root.body)
         width = int(word.page_width or 0) - int(word.left_margin or 0) - int(word.right_margin or 0)
         height = int(word.page_height or 0) - int(word.top_margin or 0) * 2 - Cm(3)
+        height = max(height, Cm(2))
         for j, b in enumerate(section.blocks):
             if isinstance(b, Heading):
                 w.heading(b, first=j == 0)

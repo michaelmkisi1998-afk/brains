@@ -48,6 +48,10 @@ class LinkShown(BaseModel):
     expires_at: datetime
 
 
+class FileList(BaseModel):
+    items: list[FileShown]
+
+
 class FileAsked(BaseModel):
     file: FileShown
     upload: LinkShown | None

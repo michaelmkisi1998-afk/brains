@@ -21,6 +21,8 @@ def celery() -> Celery:
         broker_connection_retry_on_startup=True,
         broker_transport_options={"socket_connect_timeout": 3, "socket_timeout": 10},
         worker_prefetch_multiplier=1,
+        # Ends a job that hangs. The live worker obeys it, but the one on Windows cannot.
+        task_time_limit=1800,
         worker_hijack_root_logger=False,
     )
     return app

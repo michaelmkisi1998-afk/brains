@@ -39,6 +39,7 @@ def test_only_named_files_can_reach_the_image() -> None:
         "modules/documents/schemas.py",
         "sandbox/check_file.py",
         "sandbox/draft.py",
+        "sandbox/measure_pdf.py",
         "sandbox/numbering.py",
         "sandbox/page_lines.py",
         "sandbox/pictures.py",

@@ -7,12 +7,14 @@ import pytest
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Cm, Pt
+from PIL import Image
 
 from modules.documents.schemas import (
     Block,
     Cell,
     Contents,
     DocumentContent,
+    Figure,
     Heading,
     Paragraph,
     Run,
@@ -100,6 +102,23 @@ def test_joined_cells_stay_joined(rules: FormatRules) -> None:
     assert t.cell(0, 0)._tc is t.cell(1, 0)._tc  # type: ignore[attr-defined]
     assert t.cell(0, 1)._tc is t.cell(0, 2)._tc  # type: ignore[attr-defined]
     assert t.cell(2, 2).text == "2"
+
+
+def test_extreme_shapes_can_still_be_built(rules: FormatRules) -> None:
+    out = BytesIO()
+    Image.new("RGB", (10, 40), "red").save(out, "PNG")
+    tall = Table(columns=1, rows=[[Cell(text="a", down=3000)], *[[] for _ in range(2999)]])
+    small = rules.model_copy(
+        update={"paper_width_cm": 14, "margin_top_cm": 6, "margin_bottom_cm": 6}
+    )
+    figure = Figure(image=out.getvalue(), width_cm=5)
+    parts = [
+        Section(part="body", blocks=[tall]),
+        Section(part="body", sideways=True, blocks=[figure]),
+    ]
+    doc = Document(BytesIO(build_docx(DocumentContent(sections=parts), small).docx))
+    assert doc.tables[0].cell(0, 0).text == "a"
+    assert doc.inline_shapes[0].height > 0
 
 
 def test_a_long_table_is_quick(rules: FormatRules) -> None:

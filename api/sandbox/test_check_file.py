@@ -16,6 +16,7 @@ from pypdf import PdfWriter
 from pypdf.actions import JavaScript
 from pypdf.generic import (
     ArrayObject,
+    ByteStringObject,
     DictionaryObject,
     NameObject,
     NumberObject,
@@ -469,6 +470,18 @@ def _link(action: str, **other: str) -> Callable[[PdfWriter], object]:
     )
 
 
+def _raw_link(place: bytes) -> Callable[[PdfWriter], object]:
+    """The bytes exactly as given, as pypdf would choose how to write the words."""
+    entries = {NameObject("/S"): NameObject("/GoToR"), NameObject("/F"): ByteStringObject(place)}
+    return lambda w: w.root_object.__setitem__(NameObject("/OpenAction"), DictionaryObject(entries))
+
+
+def _site(base: bytes) -> Callable[[PdfWriter], object]:
+    """The address that every short web address in the file is added to."""
+    entries = {NameObject("/Base"): ByteStringObject(base)}
+    return lambda w: w.root_object.__setitem__(NameObject("/URI"), DictionaryObject(entries))
+
+
 def _indirect(writer: PdfWriter) -> None:
     """The name of the action stands somewhere else in the file."""
     name = writer._add_object(NameObject("/Launch"))  # pyright: ignore[reportPrivateUsage]
@@ -483,6 +496,15 @@ PDFS: list[tuple[Callable[[PdfWriter], object], bool]] = [
     (_link("GoToR", F="\\\\evil.example\\a.pdf"), True),
     (_link("URI", URI="file://evil.example/a"), True),
     (_link("GoToR", UF="\\\\evil.example\\\u0151"), True),
+    (_link("GoToR", F="/evil.example/share/a.pdf"), True),
+    (_link("GoToR", UF="\\evil.example\\a.pdf"), True),
+    (_link("GoToR", F="folder/other.pdf"), False),
+    (_link("URI", URI="/page/on/the/same/site"), False),
+    (_link("GoToR", F="\u200b\\\\evil.example\\a.pdf"), True),
+    (_raw_link(b"\xef\xbb\xbf\\\\evil.example\\a.pdf"), True),
+    (_raw_link(b"\xef\xbb\xbfother.pdf"), False),
+    (_site(b"file://evil.example/"), True),
+    (_site(b"https://www.udsm.ac.tz/"), False),
     (_indirect, True),
     (_link("Launch", F="cmd.exe"), True),
     (_link("SubmitForm", F="https://evil.example/"), True),
@@ -500,3 +522,60 @@ def test_a_pdf_that_runs_something_is_found(
     path = tmp_path / "a.pdf"
     path.write_bytes(_pdf(change))
     assert check_file._is_active(path) == active  # pyright: ignore[reportPrivateUsage]
+
+
+LAUNCH = b"<</S/Launch/F(cmd.exe)>>"
+
+
+def _listed(objects: dict[int, bytes], ranges: list[tuple[int, int]], size: bytes) -> bytes:
+    """A PDF whose list of objects is a stream, written by hand so that it can lie."""
+    out, places = b"%PDF-1.5\n", dict[int, int]()
+    for id, body in objects.items():
+        places[id] = len(out)
+        out += b"%d 0 obj\n%s\nendobj\n" % (id, body)
+    rows = b"".join(
+        (b"\x01" + places[id].to_bytes(4, "big") if id in places else b"\0" * 5) + b"\0"
+        for start, count in ranges
+        for id in range(start, start + count)
+    )
+    index = b" ".join(b"%d %d" % r for r in ranges)
+    head = b"<</Type/XRef/Root 1 0 R%s/W[1 4 1]/Index[%s]/Length %d>>" % (size, index, len(rows))
+    start = len(out)
+    out += b"900 0 obj\n%s\nstream\n%s\nendstream\nendobj\n" % (head, rows)
+    return out + b"startxref\n%d\n%%%%EOF\n" % start
+
+
+CATALOG = b"<</Type/Catalog/Pages 2 0 R/OpenAction 500 0 R>>"
+PAGES = b"<</Type/Pages/Kids[]/Count 0>>"
+
+
+@pytest.mark.parametrize(
+    ("root", "action", "ranges", "size", "result"),
+    [
+        (CATALOG, b"<</S/GoTo>>", [(0, 3), (500, 1)], b"/Size 501", False),
+        (CATALOG, LAUNCH, [(0, 3), (500, 1)], b"/Size 501", True),
+        # The size leaves the action out, and nothing points to it, but the list holds it.
+        (b"<</Type/Catalog/Pages 2 0 R>>", LAUNCH, [(0, 3), (500, 1)], b"/Size 3", True),
+        (CATALOG, b"<</S/GoTo>>", [(0, 3), (500, 1)], b"/Size 1000001", "broken"),
+        (CATALOG, b"<</S/GoTo>>", [(0, 3), (500, 9000000)], b"/Size 501", "broken"),
+        (CATALOG, b"<</S/GoTo>>", [(0, 3), (500, 1)], b"/Size (9)", "broken"),
+    ],
+)
+def test_a_list_of_objects_can_not_hide_one(
+    *,
+    root: bytes,
+    action: bytes,
+    ranges: list[tuple[int, int]],
+    size: bytes,
+    result: bool | str,
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "a.pdf"
+    written = [r if r[1] < 1000 else (r[0], 1) for r in ranges]
+    data = _listed({1: root, 2: PAGES, 500: action}, written, size)
+    path.write_bytes(data.replace(b"500 1]", b"500 %d]" % ranges[-1][1]))
+    if isinstance(result, str):
+        with pytest.raises(check_file.Refused, match=result):
+            check_file._is_active(path)  # pyright: ignore[reportPrivateUsage]
+    else:
+        assert check_file._is_active(path) == result  # pyright: ignore[reportPrivateUsage]

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./paper.css";
 
 @theme {
   --color-*: initial;
@@ -14,6 +15,10 @@
   --color-intel: #8dbfd6;
   --color-paper: #ffffff;
   --color-ink: #1a1f1e;
+  --color-ink-soft: #4f5957;
+  --color-brass-dark: #7a5510;
+  --color-intel-dark: #1f5f7c;
+  --color-alert-dark: #a8321f;
 
   --font-stencil: "Saira Stencil One", Impact, sans-serif;
   --font-label: "Saira Condensed", "Arial Narrow", sans-serif;

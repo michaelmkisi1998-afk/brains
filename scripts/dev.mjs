@@ -43,6 +43,7 @@ for (const [name, command, args, options] of [
     ],
   ],
   ['database update', 'uv', ['run', 'alembic', 'upgrade', 'head'], api],
+  ['university rules', 'uv', ['run', 'python', '-m', 'modules.rule_pack.loader'], api],
   ['bucket', 'uv', ['run', 'python', '-m', 'core.store'], api],
 ]) {
   console.log(`Starting: ${name}`);
@@ -80,22 +81,27 @@ const start = (name, command, args, cwd) => {
 // A job that is cut off is safe: the hourly sweep gives it to the next worker.
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop());
 
-// Its own name, so that no other worker can answer for it.
-const worker = `brains@${randomUUID()}`;
-console.log('Starting: worker');
+// One for each queue, so that an email never waits behind a virus scan.
 const celery = ['-m', 'celery', '-A', 'worker'];
-start(
-  'worker',
-  python,
-  // Celery's other pools do not work on Windows. This one does one job at a time.
-  [...celery, 'worker', '-P', 'solo', '-Q', 'quick,slow', '-l', 'WARNING', '-n', worker],
-  api.cwd,
-);
-const end = Date.now() + 60_000;
-while ((await run('ping', python, [...celery, 'inspect', 'ping', '-d', worker], api)).code !== 0) {
-  if (Date.now() > end) {
-    console.error('The worker does not answer, so no job would ever finish. BRAINS was stopped.');
-    stop(1);
+for (const queue of ['quick', 'slow']) {
+  // Its own name, so that no other worker can answer for it.
+  const worker = `brains-${queue}@${randomUUID()}`;
+  console.log(`Starting: ${queue} worker`);
+  start(
+    `${queue} worker`,
+    python,
+    // Celery's other pools do not work on Windows. This one does one job at a time.
+    [...celery, 'worker', '-P', 'solo', '-Q', queue, '-l', 'WARNING', '-n', worker],
+    api.cwd,
+  );
+  const end = Date.now() + 60_000;
+  while (
+    (await run('ping', python, [...celery, 'inspect', 'ping', '-d', worker], api)).code !== 0
+  ) {
+    if (Date.now() > end) {
+      console.error('A worker does not answer, so no job would ever finish. BRAINS was stopped.');
+      stop(1);
+    }
   }
 }
 start(

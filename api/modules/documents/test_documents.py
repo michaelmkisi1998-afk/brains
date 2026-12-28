@@ -1,7 +1,9 @@
 """Documents on a real database. The sandbox is replaced here, and is tested in
 test_read_in_sandbox.py."""
 
+from collections.abc import Callable
 from io import BytesIO
+from threading import Thread
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -509,3 +511,149 @@ def test_a_saved_version_cannot_change(opened: tuple[TestClient, str], owner: En
         c.execute(
             text("UPDATE section_versions SET heading = 'x' WHERE project_id = :p"), {"p": place}
         )
+
+
+def write(
+    client: TestClient, at: str, section: dict[str, Any], blocks: list[Any]
+) -> httpx.Response:
+    text = {"heading": section["heading"], "level": 1, "blocks": blocks}
+    return client.put(f"{at}/sections/{section['id']}", json=text, headers=match(section))
+
+
+def started(client: TestClient) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    """An empty document with two sections."""
+    at = project(client).replace("/files", "/documents")
+    at = f"{at}/{client.post(at, json=body()).json()['id']}"
+    first = client.post(f"{at}/sections", json={"heading": "A"}).json()
+    second = client.post(f"{at}/sections", json={"heading": "B", "after": first["id"]}).json()
+    return at, client.get(f"{at}/sections/{first['id']}").json(), second
+
+
+def plain(words: str) -> list[dict[str, Any]]:
+    return [{"kind": "paragraph", "runs": [{"text": words}]}]
+
+
+@pytest.mark.parametrize("what", ["join", "split", "bring-back"])
+def test_text_that_arrives_during_another_change_is_never_lost(
+    what: str, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The autosave comes when the other request has read the old text but not yet moved it."""
+    client = researcher(f"race-{what}@example.com")
+    at, first, second = started(client)
+    assert write(client, at, first, plain("Old one") + plain("Old two")).status_code == 200
+    version = client.post(f"{at}/versions", json={}).json()
+    first = client.get(f"{at}/sections/{first['id']}").json()
+    answers: list[int] = []
+    typing = Thread(
+        target=lambda: answers.append(write(client, at, first, plain("NEW")).status_code)
+    )
+
+    def then_type(real: Callable[..., Any]) -> Callable[..., Any]:
+        def wrapped(*args: Any, **more: Any) -> Any:
+            result = real(*args, **more)
+            if not typing.ident:
+                typing.start()
+                typing.join(1.5)  # Long enough to be saved, if nothing makes it wait.
+            return result
+
+        return wrapped
+
+    if what == "bring-back":
+        monkeypatch.setattr(service, "_save", then_type(service._save))  # pyright: ignore[reportPrivateUsage]
+        done = client.post(f"{at}/versions/{version['id']}/bring-back")
+    else:
+        monkeypatch.setattr(service, "section", then_type(service.section))
+        if what == "join":
+            done = client.post(f"{at}/sections/{second['id']}/join", headers=match(second))
+        else:
+            cut = {"at": 1, "level": 2}
+            done = client.post(f"{at}/sections/{first['id']}/split", json=cut, headers=match(first))
+    typing.join()
+    assert done.status_code in (200, 201), done.text
+    now = " ".join(w for part in said(client, at) for w in part)
+    # Either it is there, or the browser was told that it was not saved and still has it.
+    assert ("NEW" in now) == (answers == [200])
+
+
+def test_saving_a_version_does_not_disturb_someone_who_is_typing(researcher: Researcher) -> None:
+    client = researcher("doc-calm@example.com")
+    at, first, _ = started(client)
+    saved = write(client, at, first, plain("One")).json()
+    assert client.post(f"{at}/versions", json={"label": "Now"}).status_code == 201
+    assert write(client, at, saved, plain("One two")).status_code == 200
+    assert write(client, at, saved, plain("Late")).status_code == 412
+
+
+def test_the_same_request_twice_makes_one(researcher: Researcher) -> None:
+    client = researcher("doc-key@example.com")
+    at = project(client).replace("/files", "/documents")
+    key = {"Idempotency-Key": "one"}
+    made = [client.post(at, json=body(), headers=key).json()["id"] for _ in range(2)]
+    assert made[0] == made[1]
+    assert len(client.get(at).json()["items"]) == 1
+    new = [
+        client.post(f"{at}/{made[0]}/sections", json={"heading": "A"}, headers=key).json()["id"]
+        for _ in range(2)
+    ]
+    assert new[0] == new[1]
+    assert names(client, f"{at}/{made[0]}") == ["A"]
+
+
+def test_a_document_can_get_another_name_and_kind(researcher: Researcher) -> None:
+    client, other = researcher("doc-name@example.com"), researcher("doc-name-b@example.com")
+    at, _, _ = started(client)
+    changed = client.patch(at, json={"title": "Maji"}).json()
+    assert (changed["title"], changed["kind"]) == ("Maji", "proposal")
+    changed = client.patch(at, json={"kind": "dissertation"}).json()
+    assert (changed["title"], changed["kind"]) == ("Maji", "dissertation")
+    assert client.patch(at, json={"title": " "}).status_code == 422
+    assert other.patch(at, json={"title": "Mine"}).status_code == 404
+
+
+def test_a_project_lists_its_uploads(researcher: Researcher, post: Post) -> None:
+    client, other = researcher("doc-files@example.com"), researcher("doc-files-b@example.com")
+    at, file = sent(client, post)
+    files_at = at.replace("/documents", "/files")
+    assert [f["id"] for f in client.get(files_at).json()["items"]] == [file]
+    assert other.get(files_at).status_code == 404
+
+
+def test_nothing_grows_without_an_end(
+    researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = researcher("doc-large@example.com")
+    at, first, second = started(client)
+    assert write(client, at, first, plain("x" * 500_000)).status_code == 200
+    assert write(client, at, second, plain("y" * 500_000)).status_code == 200
+    second = client.get(f"{at}/sections/{second['id']}").json()
+    joined = client.post(f"{at}/sections/{second['id']}/join", headers=match(second))
+    assert (joined.status_code, joined.json()["type"]) == (409, "section_too_long")
+    assert names(client, at) == ["A", "B"]
+
+    monkeypatch.setattr(service, "MOST_DOCUMENT", 600_000)
+    refused = write(client, at, second, plain("z" * 200_000))
+    assert (refused.status_code, refused.json()["type"]) == (409, "document_too_long")
+    assert write(client, at, second, plain("z" * 50_000)).status_code == 200
+
+    saved = [client.post(f"{at}/versions", json={}).json()["number"] for _ in range(3)]
+    assert len(set(saved)) == 1, "Nothing changed, so there is nothing to save again"
+    named = client.post(f"{at}/versions", json={"label": "For my supervisor"}).json()
+    assert named["number"] == saved[0] + 1
+
+    monkeypatch.setattr(service, "count", lambda *_: 10_000)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    assert client.post(f"{at}/versions", json={"label": "Again"}).status_code == 429
+    assert client.post(at.rsplit("/", 1)[0], json=body()).status_code == 429
+
+
+def test_strange_letters_never_break_anything(researcher: Researcher) -> None:
+    client = researcher("doc-letters@example.com")
+    at, first, _ = started(client)
+    raw = '{"heading": "A", "level": 1, "blocks": [%s]}'
+    raw %= '{"kind": "paragraph", "runs": [{"text": "%s"}]%s}'
+    where = f"{at}/sections/{first['id']}"
+    headers = match(first) | {"content-type": "application/json"}
+    for words, more in (("\\ud800", ""), ("\\u0000", ""), ("a", f', "page": {2**40}')):
+        assert client.put(where, content=raw % (words, more), headers=headers).status_code == 422
+    # Word's line break becomes a line break, and what nobody can see is left out.
+    assert client.put(where, content=raw % ("a\\u000bb\\u0001c", ""), headers=headers).is_success
+    assert said(client, at)[0] == ["a\nbc"]

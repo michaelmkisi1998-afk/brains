@@ -1,0 +1,291 @@
+{
+  "school": {
+    "name": "University of Dar es Salaam",
+    "short_name": "UDSM"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "paper_width_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 21.0,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.5",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The dissertation and thesis must be printed on A4 (210 × 297 mm), acid free white quality paper."
+    },
+    {
+      "key": "paper_height_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 29.7,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.5",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The dissertation and thesis must be printed on A4 (210 × 297 mm), acid free white quality paper."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": "Times New Roman",
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 12, PDF page 13, section 1.5.12(b), master's by thesis",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 20 pages in length, typed in 12-point font (Times New Roman, CG Times or Times) and have double- spaced lines."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "Times New Roman",
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.7(b)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "In a font of 12 points (Times New Roman or CG Times)"
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": 12,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 12, PDF page 13, section 1.5.12(b), master's by thesis",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 20 pages in length, typed in 12-point font (Times New Roman, CG Times or Times) and have double- spaced lines."
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 12,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.7(b)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "In a font of 12 points (Times New Roman or CG Times)"
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": 2.0,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 12, PDF page 13, section 1.5.12(b), master's by thesis",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 20 pages in length, typed in 12-point font (Times New Roman, CG Times or Times) and have double- spaced lines."
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 1.5,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.7(c)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "One point five(1.5) spaced and evenly distributed with full justification"
+    },
+    {
+      "key": "justify",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": true,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.7(c)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "One point five(1.5) spaced and evenly distributed with full justification"
+    },
+    {
+      "key": "margin_left_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 4.0,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.7(e)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The left-hand margin must be 4.0 cm from the left edge of the paper"
+    },
+    {
+      "key": "margin_right_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 2.5,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.7(f)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The right-hand margin must be 2.5 cm from the right edge"
+    },
+    {
+      "key": "margin_top_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 4.0,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.7(g)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The top margin should be 4.0 cm from the top of the page"
+    },
+    {
+      "key": "margin_bottom_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 2.5,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.7(h)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The bottom margin must be 2.5 cm from the bottom of the paper"
+    },
+    {
+      "key": "front_page_numbers",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "roman",
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.6",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "Candidates should paginate the preliminaries (portions preceding the introduction) in lower case Roman numerals (i.e., i, ii, iii, etc.) beginning with the title page."
+    },
+    {
+      "key": "body_page_numbers",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "arabic",
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 58, PDF page 59, section 14.2.6",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The body of the thesis/dissertations pages should be numbered in Arabic numerals (i.e., 1,2,3,4, etc.) consecutively throughout."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "proposal",
+      "value": 20,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 12, PDF page 13, section 1.5.12(b), master's by thesis",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 20 pages in length, typed in 12-point font (Times New Roman, CG Times or Times) and have double- spaced lines."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "masters",
+      "value": 100,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 57, PDF page 58, section 14.2.1(b)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "Masters dissertations/ research project paper/ and graduate essays: a maximum of 100 pages with a tolerance of up to 10 extra pages (10%) including appendices and footnotes."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "phd",
+      "value": 300,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 57, PDF page 58, section 14.2.1(d)",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "PhD dissertations: a maximum of 300 pages, with a tolerance limit of up to 30 extra pages (10%) including appendices and footnotes."
+    },
+    {
+      "key": "language",
+      "category": "structure",
+      "applies_to": "dissertation",
+      "value": "en-GB",
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 57, PDF page 58, section 14.2.3",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "With the exception of the postgraduate degree programmes in Kiswahili, all dissertations and theses shall be written in English Language and shall use British English."
+    },
+    {
+      "key": "mark_sheet",
+      "category": "mark_sheet",
+      "applies_to": "all",
+      "value": [
+        {
+          "part": "Presentation",
+          "marks": 5
+        },
+        {
+          "part": "Introduction",
+          "marks": 5
+        },
+        {
+          "part": "Literature Review",
+          "marks": 10
+        },
+        {
+          "part": "Methodology",
+          "marks": 20
+        },
+        {
+          "part": "Results and Discussion of Findings",
+          "marks": 35
+        },
+        {
+          "part": "Conclusions and Recommendations",
+          "marks": 10
+        },
+        {
+          "part": "Originality and Contribution to Knowledge",
+          "marks": 15
+        }
+      ],
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 75, PDF page 76, form UDSM/PG.F7",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "1 Presentation 05 2 Introduction 05 3 Literature Review 10 4 Methodology 20 5 Results and Discussion of Findings 35 6 Conclusions and Recommendations 10 7 Originality and Contribution to Knowledge 15 8 Total 100"
+    },
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 30,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 28, PDF page 29, section 3.4.2",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "The cut-off point for the purpose of these regulations shall be 30% excluding genuine cases referred in the text such as own publications, references, bibliography and preliminary pages."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "phd",
+      "value": true,
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 40, PDF page 41, section 7.8.1",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "In addition to writing a thesis/dissertation, the PhD candidate shall appear for a viva voce examination."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "phd",
+      "value": "required",
+      "source_url": "https://www.udsm.ac.tz/sites/default/files/2025-01/DPGS%20Regulations.pdf",
+      "source_page": "printed page 26, PDF page 27, section 3.1.9",
+      "document_year": 2018,
+      "checked_on": "2026-12-28",
+      "words": "Every PhD candidates shall be required to produce at least one paper, published or accepted for publication in a journal recognised by UDSM, during the course of their study programme"
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "school": {
+    "name": "Ardhi University",
+    "short_name": "ARU"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "paper_width_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 21.0,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.1(a)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "The final thesis/dissertation must be printed on good quality A4 paper."
+    },
+    {
+      "key": "paper_height_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 29.7,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.1(a)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "The final thesis/dissertation must be printed on good quality A4 paper."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": "Times New Roman",
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 9, PDF page 14, section 4.5(b), master's by thesis",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 20 pages in length, typed in 12-point font (Times New Roman) and have 1.5 spaced lines and printed on both sides."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "Times New Roman",
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.1(b)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "Except on the title page fonts should be 12 points (Times New Roman)."
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": 12,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 9, PDF page 14, section 4.5(b), master's by thesis",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 20 pages in length, typed in 12-point font (Times New Roman) and have 1.5 spaced lines and printed on both sides."
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 12,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.1(b)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "Except on the title page fonts should be 12 points (Times New Roman)."
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "proposal",
+      "value": 1.5,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 9, PDF page 14, section 4.5(b), master's by thesis",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 20 pages in length, typed in 12-point font (Times New Roman) and have 1.5 spaced lines and printed on both sides."
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 1.5,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.1(a)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "Typing must be 1.5 spaced and on both sides of the paper."
+    },
+    {
+      "key": "margin_left_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 2.5,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.3(a)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "The left-hand margin must be 2.5 cm from the left edge of the paper,"
+    },
+    {
+      "key": "margin_right_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 2.5,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.3(b)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "the right-hand margin 2.5 cm from the right edge,"
+    },
+    {
+      "key": "margin_top_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 2.5,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.3(c)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "the top margin 2.5 cm from the top of the page,"
+    },
+    {
+      "key": "margin_bottom_cm",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": 2.5,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.3(d)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "the bottom margin 2.5 cm from the bottom edge of the paper."
+    },
+    {
+      "key": "front_page_numbers",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "roman",
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.2(a)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "Paginate the preliminaries (portions preceding the introduction) in lower case Roman numerals (\"i\", \"ii\", \"iii\", etc.) beginning with the title page."
+    },
+    {
+      "key": "body_page_numbers",
+      "category": "format",
+      "applies_to": "dissertation",
+      "value": "arabic",
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 39, PDF page 44, section 15.1.2(b)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "Number the pages of the body of the thesis in Arabic numerals (\"1\", \"2\", \"3\", etc) consecutively throughout."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "proposal",
+      "value": 20,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 9, PDF page 14, section 4.5(b), master's by thesis",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "The proposal should not exceed 20 pages in length, typed in 12-point font (Times New Roman) and have 1.5 spaced lines and printed on both sides."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "masters",
+      "value": 100,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 41, PDF page 46, section 15.9.12(d) i",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "Master’s dissertations: 100 pages with a tolerance of 10% above this limit i.e. up 10 extra pages, appendices and footnotes included."
+    },
+    {
+      "key": "most_pages",
+      "category": "length",
+      "applies_to": "phd",
+      "value": 300,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 42, PDF page 47, section 15.9.12(d) iii",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "PhD dissertations: 300 pages, with a tolerance of 10% above this limit, i.e. up to 30 extra pages, appendices and footnotes included."
+    },
+    {
+      "key": "citation_style",
+      "category": "structure",
+      "applies_to": "dissertation",
+      "value": "apa",
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 41, PDF page 46, section 15.9.12(c)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "The referencing style shall be American Psychological Association 7th Edition (APA)."
+    },
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 25,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 13, PDF page 18, section 5.2.2.2(d)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "If more than 25% overlap is established, the work shall be rejected and the student will be discontinued from studies"
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "masters",
+      "value": true,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 16, PDF page 21, section 6.1.5(f)",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "A student who passes subject to substantial corrections or minor corrections shall be invited for viva voce examination"
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "phd",
+      "value": true,
+      "source_url": "https://www.aru.ac.tz/uploads/text-editor/files/POST_Guidelines_1610827797.pdf",
+      "source_page": "printed page 23, PDF page 28, section 8.8.1",
+      "document_year": 2020,
+      "checked_on": "2026-12-28",
+      "words": "In addition to writing a thesis, the PhD candidate shall appear for a viva voce examination."
+    }
+  ]
+}

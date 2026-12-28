@@ -1,0 +1,369 @@
+{
+  "school": {
+    "name": "Tumaini University Makumira",
+    "short_name": "TUMA"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "paper_width_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 21.0,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "should be typed on A4 size (8.26” x 11.69”/21 cm x 30 cm) with 1.5” (4 cm) left margin to leave enough space for binding and 1.0” (2.5 cm) on all other sides."
+    },
+    {
+      "key": "paper_height_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 29.7,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "should be typed on A4 size (8.26” x 11.69”/21 cm x 30 cm) with 1.5” (4 cm) left margin to leave enough space for binding and 1.0” (2.5 cm) on all other sides."
+    },
+    {
+      "key": "font",
+      "category": "format",
+      "applies_to": "all",
+      "value": "Times New Roman",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "The paper should use 12-point Times New Roman font throughout, except footnotes and block quotations should use 10-point font."
+    },
+    {
+      "key": "font_size_pt",
+      "category": "format",
+      "applies_to": "all",
+      "value": 12,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "The paper should use 12-point Times New Roman font throughout, except footnotes and block quotations should use 10-point font."
+    },
+    {
+      "key": "line_spacing",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.0,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "The main text, and block quotations should be double spaced."
+    },
+    {
+      "key": "justify",
+      "category": "format",
+      "applies_to": "all",
+      "value": true,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "All paragraphs should use justified alignment (this entire manual uses justified paragraph alignment as an example)."
+    },
+    {
+      "key": "margin_left_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 4.0,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "should be typed on A4 size (8.26” x 11.69”/21 cm x 30 cm) with 1.5” (4 cm) left margin to leave enough space for binding and 1.0” (2.5 cm) on all other sides."
+    },
+    {
+      "key": "margin_right_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "should be typed on A4 size (8.26” x 11.69”/21 cm x 30 cm) with 1.5” (4 cm) left margin to leave enough space for binding and 1.0” (2.5 cm) on all other sides."
+    },
+    {
+      "key": "margin_top_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "should be typed on A4 size (8.26” x 11.69”/21 cm x 30 cm) with 1.5” (4 cm) left margin to leave enough space for binding and 1.0” (2.5 cm) on all other sides."
+    },
+    {
+      "key": "margin_bottom_cm",
+      "category": "format",
+      "applies_to": "all",
+      "value": 2.5,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "should be typed on A4 size (8.26” x 11.69”/21 cm x 30 cm) with 1.5” (4 cm) left margin to leave enough space for binding and 1.0” (2.5 cm) on all other sides."
+    },
+    {
+      "key": "front_page_numbers",
+      "category": "format",
+      "applies_to": "all",
+      "value": "roman",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.2",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "Abbreviations and Acronyms, and abstract are numbered using lower case Roman numerals (e.g.: i, ii, iii, iv, etc), numbers for the cover and title pages are suppressed."
+    },
+    {
+      "key": "body_page_numbers",
+      "category": "format",
+      "applies_to": "all",
+      "value": "arabic",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.2",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "Page numbering from CHAPTER ONE (INTRODUCTION) through the end of the Appendices shall be done in Arabic numerals (1, 2, 3, etc.) starting with page 1, again in the upper right-hand corner of each page."
+    },
+    {
+      "key": "abstract_words",
+      "category": "length",
+      "applies_to": "undergraduate",
+      "value": 120,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 2, PDF page 10, section 1.1 x",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "It should not exceed 120 words for undergraduate research papers and 300 words for postgraduate dissertations or theses."
+    },
+    {
+      "key": "abstract_words",
+      "category": "length",
+      "applies_to": "masters",
+      "value": 300,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 2, PDF page 10, section 1.1 x",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "It should not exceed 120 words for undergraduate research papers and 300 words for postgraduate dissertations or theses."
+    },
+    {
+      "key": "abstract_words",
+      "category": "length",
+      "applies_to": "phd",
+      "value": 300,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 2, PDF page 10, section 1.1 x",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "It should not exceed 120 words for undergraduate research papers and 300 words for postgraduate dissertations or theses."
+    },
+    {
+      "key": "chapter_layout",
+      "category": "structure",
+      "applies_to": "undergraduate",
+      "value": "five",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 2, PDF page 10, section 1.2",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "The main body of the research paper shall consist of five chapters namely: Introduction, Review of Literature, Research Methodology, Research Findings and Discussion, and the fifth chapter on Summary, Implications and Recommendations, as elaborated below."
+    },
+    {
+      "key": "chapter_layout",
+      "category": "structure",
+      "applies_to": "masters",
+      "value": "six",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 6, PDF page 14, section 1.3",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "The main body of the post-graduate dissertation/thesis shall consist of a minimum of six chapters namely: Introduction, Review of Literature, Research Methodology, Research findings, Discussion, and a final chapter on Summary, Implications and Recommendations."
+    },
+    {
+      "key": "chapter_layout",
+      "category": "structure",
+      "applies_to": "phd",
+      "value": "six",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 6, PDF page 14, section 1.3",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "The main body of the post-graduate dissertation/thesis shall consist of a minimum of six chapters namely: Introduction, Review of Literature, Research Methodology, Research findings, Discussion, and a final chapter on Summary, Implications and Recommendations."
+    },
+    {
+      "key": "citation_style",
+      "category": "structure",
+      "applies_to": "all",
+      "value": "apa",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "All formatting indicated in this manual is based on the Publication Manual of the American Psychological Association, 7th edition (2019) and the updated APA available on-line at www.apastyle.org, with the following exceptions:"
+    },
+    {
+      "key": "language",
+      "category": "structure",
+      "applies_to": "all",
+      "value": "en-GB",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "British English will be the spelling system used, not American English"
+    },
+    {
+      "key": "mark_sheet",
+      "category": "mark_sheet",
+      "applies_to": "masters",
+      "value": [
+        {
+          "part": "Title, abstract, and other preliminaries",
+          "marks": 7
+        },
+        {
+          "part": "Introduction",
+          "marks": 14
+        },
+        {
+          "part": "Literature review",
+          "marks": 10
+        },
+        {
+          "part": "Methodology",
+          "marks": 14
+        },
+        {
+          "part": "Findings",
+          "marks": 20
+        },
+        {
+          "part": "Discussion",
+          "marks": 10
+        },
+        {
+          "part": "Summary, implications, recommendations",
+          "marks": 8
+        },
+        {
+          "part": "Writing style, language quality, citation, and coherence",
+          "marks": 10
+        },
+        {
+          "part": "Reference list, appendices",
+          "marks": 7
+        }
+      ],
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 66, PDF page 74, overall evaluation report form",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "1 Title, abstract, and other preliminaries 7 2 Introduction 14 3 Literature review 10 4 Methodology 14 5 Findings 20 6 Discussion 10 7 Summary, implications, recommendations 8 8 Writing style, language quality, citation, and coherence 10 9 Reference list, appendices 7 TOTAL 100"
+    },
+    {
+      "key": "mark_sheet",
+      "category": "mark_sheet",
+      "applies_to": "phd",
+      "value": [
+        {
+          "part": "Title, abstract, and other preliminaries",
+          "marks": 7
+        },
+        {
+          "part": "Introduction",
+          "marks": 14
+        },
+        {
+          "part": "Literature review",
+          "marks": 10
+        },
+        {
+          "part": "Methodology",
+          "marks": 14
+        },
+        {
+          "part": "Findings",
+          "marks": 20
+        },
+        {
+          "part": "Discussion",
+          "marks": 10
+        },
+        {
+          "part": "Summary, implications, recommendations",
+          "marks": 8
+        },
+        {
+          "part": "Writing style, language quality, citation, and coherence",
+          "marks": 10
+        },
+        {
+          "part": "Reference list, appendices",
+          "marks": 7
+        }
+      ],
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 66, PDF page 74, overall evaluation report form",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "1 Title, abstract, and other preliminaries 7 2 Introduction 14 3 Literature review 10 4 Methodology 14 5 Findings 20 6 Discussion 10 7 Summary, implications, recommendations 8 8 Writing style, language quality, citation, and coherence 10 9 Reference list, appendices 7 TOTAL 100"
+    },
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 30,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 29, PDF page 37, section 3.4.2",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "The cut-off point for the purpose of these regulations shall be 30% excluding genuine cases referred in the text such as own publications, references, bibliography and preliminary pages."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "phd",
+      "value": true,
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 38, PDF page 46, section 7.8.1",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "In addition to writing a thesis/dissertation, the PhD candidate shall appear for a viva voce examination."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "masters",
+      "value": "required",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 28, PDF page 36, section 3.1.8",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "shall have produced at least one draft paper manuscript based on his/her research results intended for submission in a peer-reviewed journal, the journal being acceptable or recognizable by TUMA."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "phd",
+      "value": "required",
+      "source_url": "https://makumira.ac.tz/docs/TUMA%20Research%20Manual%20%26%20Tools.pdf",
+      "source_page": "printed page 28, PDF page 36, section 3.1.10",
+      "document_year": 2023,
+      "checked_on": "2026-12-28",
+      "words": "shall produce at least one article manuscript accepted for publication in a journal recognised and accepted by TUMA."
+    }
+  ]
+}

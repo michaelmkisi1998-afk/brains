@@ -185,6 +185,12 @@ def complete(db: Session, project: UUID, user: UUID, id: UUID) -> File:
     return file
 
 
+def every(db: Session, project: UUID) -> list[File]:
+    """The newest uploads, so that one can be found again on another computer."""
+    query = select(File).where(File.project_id == project, File.kind == "original")
+    return list(db.scalars(query.order_by(File.created_at.desc(), File.id.desc()).limit(100)))
+
+
 def show(db: Session, project: UUID, id: UUID) -> File:
     file = get(db, project, id)
     if file.status == "scanning":
@@ -192,25 +198,26 @@ def show(db: Session, project: UUID, id: UUID) -> File:
     return file
 
 
-def download(db: Session, project: UUID, id: UUID) -> Link:
+def download(db: Session, project: UUID, id: UUID, name: str = "") -> Link:
     file = get(db, project, id)
     if file.status != "clean":
         raise Problem(409, "file_not_ready", "This file cannot be downloaded", _why_not(file))
     ending = f".{TYPES[file.media_type]}"
-    return store.download_link(file.storage_key, file.original_name or "", file.media_type, ending)
+    return store.download_link(
+        file.storage_key, name or file.original_name or "", file.media_type, ending
+    )
 
 
 def _why_not(file: File) -> str:
     return file.reject_reason or "It has not been checked yet."
 
 
-def content(db: Session, project: UUID, id: UUID) -> tuple[bytes, FileType]:
-    """The bytes of a clean file, for a job."""
-    file = get(db, project, id)
+def read_kept(file: File) -> bytes:
+    """The bytes of a clean file, for a job. Call it after the transaction, as it may be slow."""
     data = store.read(file.storage_key, file.size) if file.status == "clean" else None
     if data is None or sha256(data).digest() != file.sha256:
         raise store.StoreError("The file is not there, or is not what was kept")
-    return data, TYPES[file.media_type]
+    return data
 
 
 def picture_id(project: UUID, data: bytes) -> UUID:
@@ -219,13 +226,23 @@ def picture_id(project: UUID, data: bytes) -> UUID:
 
 
 def keep_picture(project: UUID, data: bytes) -> UUID:
-    """Only for pictures that the sandbox has made again. Store first, then the row."""
-    id = picture_id(project, data)
+    """Only for pictures that the sandbox has made again."""
+    media = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
+    return _keep(project, picture_id(project, data), data, "media", media)
+
+
+def keep_export(project: UUID, data: bytes, type: FileType) -> UUID:
+    """Only for files that BRAINS made itself."""
+    id = uuid5(project, f"export {sha256(data).hexdigest()}")
+    return _keep(project, id, data, "export", MEDIA[type])
+
+
+def _keep(project: UUID, id: UUID, data: bytes, kind: str, media: str) -> UUID:
+    """Store first, then the row, so that a row never points to nothing."""
     key = f"files/{project}/{id}"
     store.write_once(key, data)
-    kind = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
-    row = {"id": id, "project_id": project, "kind": "media", "storage_key": key}
-    row |= {"media_type": kind, "size": len(data), "sha256": sha256(data).digest()}
+    row = {"id": id, "project_id": project, "kind": kind, "storage_key": key}
+    row |= {"media_type": media, "size": len(data), "sha256": sha256(data).digest()}
     with transaction(project=project) as db:
         db.execute(insert(File).values(**row, status="clean").on_conflict_do_nothing())
     return id
@@ -235,6 +252,13 @@ def pictures(db: Session, project: UUID, ids: set[UUID]) -> set[UUID]:
     """Which of these are pictures in this project."""
     ours = (File.project_id == project, File.kind == "media", File.status == "clean")
     return set(db.scalars(select(File.id).where(*ours, File.id.in_(ids))))
+
+
+def picture_files(db: Session, project: UUID, ids: set[UUID]) -> list[File]:
+    rows = [get(db, project, id) for id in pictures(db, project, ids)]
+    if len(rows) != len(ids):
+        raise store.StoreError("A picture is missing")
+    return rows
 
 
 def picture_link(db: Session, project: UUID, id: UUID) -> Link:

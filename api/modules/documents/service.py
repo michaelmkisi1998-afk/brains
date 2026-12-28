@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import func, select, update
+from sqlalchemy import Text, cast, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,8 @@ from core.activity import write_down
 from core.database import new_id, transaction
 from core.models import Job
 from core.problems import Problem, not_found
+from core.queue import count
+from core.repeats import once
 from core.sandbox import SandboxError
 from modules.documents.importer import CannotRead, read
 from modules.documents.models import (
@@ -42,6 +44,7 @@ from modules.documents.schemas import (
     Table,
 )
 from modules.documents.section_schemas import (
+    DocumentChanges,
     Move,
     NewDocument,
     NewSection,
@@ -52,6 +55,13 @@ from modules.documents.section_schemas import (
 log = logging.getLogger(__name__)
 
 MOST_SECTIONS = 2000
+MOST_SECTION = 900_000
+"""Letters of saved text and layout. A request may hold 1 MB, so more could not be edited."""
+MOST_DOCUMENT = 20_000_000
+NEW_A_DAY = 100
+READS_A_DAY = 200
+VERSIONS_A_DAY = 500
+"""For each person, because anyone can make many projects."""
 NOT_READ = "BRAINS could not read this file just now. Try again."
 
 _blocks = TypeAdapter[list[SavedBlock]](list[SavedBlock])
@@ -105,10 +115,29 @@ def _reading(id: UUID) -> str:
     return f"document_read:{id}"
 
 
-def make(db: Session, project: UUID, user: UUID, body: NewDocument) -> Document:
-    """Safe to repeat for an upload: one file always leads to one document."""
+def _limit(name: str, user: UUID, most: int) -> None:
+    if count(f"{name}:{user}", 86400) > most:
+        raise Problem(
+            429,
+            "too_many_today",
+            "That is too many for one day",
+            "This limit keeps BRAINS quick for everyone.",
+            "Try again tomorrow.",
+            wait=86400,
+        )
+
+
+def make(
+    db: Session, project: UUID, user: UUID, body: NewDocument, key: str | None = None
+) -> Document:
+    """Safe to repeat: with the same key, or for an upload, as one file leads to one document."""
     if not body.file_id:
+        id = new_id()
+        if first := once(db, user, f"documents.make:{project}", key, body, id):
+            return _find(db, project, first)
+        _limit("documents", user, NEW_A_DAY)
         document = _new(project, user, body, origin="created")
+        document.id = id
         db.add(document)
         db.flush()
         _save(db, document, user, "Started", "researcher")
@@ -127,6 +156,7 @@ def make(db: Session, project: UUID, user: UUID, body: NewDocument) -> Document:
             if document.parse_status != "failed":
                 return document
             document.parse_status, document.parse_error = "queued", None
+        _limit("reads", user, READS_A_DAY)
         data = {"document": str(document.id)}
         name = _reading(document.id)
         jobs.start(db, "document_read", data, user=user, project=project, dedupe=name)
@@ -134,6 +164,17 @@ def make(db: Session, project: UUID, user: UUID, body: NewDocument) -> Document:
     db.flush()
     db.refresh(document)
     return document
+
+
+def change(
+    db: Session, project: UUID, user: UUID, document: UUID, body: DocumentChanges
+) -> Document:
+    found = _find(db, project, document, lock=True)
+    found.title, found.kind = body.title or found.title, body.kind or found.kind
+    write_down(db, "document.changed", actor=user, project=project, target=("document", document))
+    db.flush()
+    db.refresh(found)
+    return found
 
 
 def _new(project: UUID, user: UUID, body: NewDocument, origin: str) -> Document:
@@ -157,9 +198,10 @@ def _read(job: Job) -> None:
         document = _find(db, project, id)
         if document.parse_status != "queued" or not document.source_file_id:
             return
-        data, type = files.content(db, project, document.source_file_id)
+        file = files.get(db, project, document.source_file_id)
+    data = files.read_kept(file)
     try:
-        content = read(data, type)
+        content = read(data, files.TYPES[file.media_type])
     except CannotRead as error:
         log.warning("Document %s cannot be read: %s at %s", id, error.reason, error.where)
         return _fail(project, id, str(error))
@@ -304,6 +346,8 @@ def write(
     db: Session, project: UUID, document: UUID, id: UUID, body: SectionText, version: int
 ) -> Section:
     """Saves the draft, unless someone saved another one since `version` was read."""
+    # Waits for a join, a split or an old version coming back, which read text and then move it.
+    _open(db, project, document)
     found = section(db, project, document, id)
     wanted = {b.picture for b in body.blocks if isinstance(b, SavedFigure)}
     if wanted - files.pictures(db, project, wanted):
@@ -312,6 +356,17 @@ def write(
         raise Problem(422, "not_valid", "A section needs a heading")
     row = Section()
     _write(row, body.blocks)
+    others = select(func.sum(func.length(cast(Section.draft_content, Text))))
+    others = others.where(Section.project_id == project, Section.document_id == document)
+    total = db.scalar(others.where(Section.id != id, Section.removed_at.is_(None))) or 0
+    if total + len(json.dumps(row.draft_content, ensure_ascii=False)) > MOST_DOCUMENT:
+        raise Problem(
+            409,
+            "document_too_long",
+            "This document has become too long",
+            "Your last words were not saved.",
+            "Move some of it to a new document.",
+        )
     done = db.execute(
         update(Section)
         .where(Section.project_id == project, Section.id == id, Section.removed_at.is_(None))
@@ -364,13 +419,23 @@ def _room(rows: list[Section]) -> None:
         raise Problem(409, "too_many_sections", "This document has too many sections")
 
 
-def add(db: Session, project: UUID, user: UUID, document: UUID, body: NewSection) -> Section:
+def add(
+    db: Session,
+    project: UUID,
+    user: UUID,
+    document: UUID,
+    body: NewSection,
+    key: str | None = None,
+) -> Section:
     _open(db, project, document)
+    id = new_id()
+    if first := once(db, user, f"sections.add:{document}", key, body, id):
+        return section(db, project, document, first)
     rows = sections(db, project, document)
     _room(rows)
     at = _index(rows, body.after)
     near = rows[at - 1] if at else rows[0] if rows else None
-    row = Section(id=new_id(), project_id=project, document_id=document, created_by=user)
+    row = Section(id=id, project_id=project, document_id=document, created_by=user)
     row.heading, row.level = body.heading, body.level
     row.part, row.position = near.part if near else "body", at
     db.add(row)
@@ -437,6 +502,10 @@ def join(db: Session, project: UUID, document: UUID, id: UUID, version: int) -> 
     before = rows[at - 1]
     line = [Paragraph(runs=[Run(text=row.heading)], page=row.source_page)] if row.heading else []
     _write(before, [*blocks_of(before.draft_content), *line, *blocks_of(row.draft_content)])
+    if len(json.dumps(before.draft_content, ensure_ascii=False)) > MOST_SECTION:
+        raise Problem(
+            409, "section_too_long", "Together, these two sections would be too long to edit"
+        )
     row.removed_at = datetime.now(UTC)
     rows.remove(row)
     _place(db, rows)
@@ -483,6 +552,8 @@ def _save(
     db: Session, document: Document, user: UUID | None, label: str | None, author: str
 ) -> DocumentVersion:
     """Copies the sections that changed since they were last saved. The rest are shared."""
+    if user and author == "researcher":
+        _limit("versions", user, VERSIONS_A_DAY)
     project = document.project_id
     rows = sections(db, project, document.id)
     last = select(func.max(DocumentVersion.number)).where(
@@ -542,13 +613,39 @@ def _save(
     return version
 
 
+def _unchanged(db: Session, project: UUID, document: UUID) -> DocumentVersion | None:
+    """The newest version, if the text is still exactly that."""
+    for newest in versions(db, project, document)[:1]:
+        inside = version(db, project, document, newest.id)[1]
+        rows = sections(db, project, document)
+        if [v.section_id for v in inside] == [r.id for r in rows] and all(
+            v.content_sha256 == _digest(r, r.draft_content)
+            for v, r in zip(inside, rows, strict=True)
+        ):
+            return newest
+    return None
+
+
 def save(
     db: Session, project: UUID, user: UUID, document: UUID, label: str | None
 ) -> DocumentVersion:
-    version = _save(db, _open(db, project, document), user, label, "researcher")
+    found, newest = _open(db, project, document), _unchanged(db, project, document)
+    if newest and label in (None, newest.label):
+        return newest
+    version = _save(db, found, user, label, "researcher")
     target = ("document_version", version.id)
     write_down(db, "document.saved", actor=user, project=project, target=target)
     return version
+
+
+def snapshot(
+    db: Session, project: UUID, user: UUID, document: UUID, label: str
+) -> tuple[DocumentVersion, Document]:
+    """A saved version of the text as it is now. The newest one, if nothing changed since."""
+    found = _open(db, project, document)
+    if newest := _unchanged(db, project, document):
+        return newest, found
+    return save(db, project, user, document, label), found
 
 
 def versions(db: Session, project: UUID, document: UUID) -> list[DocumentVersion]:

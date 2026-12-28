@@ -141,7 +141,7 @@ def test_a_hostile_file_ends_cleanly(data: Callable[[], bytes], reason: str) -> 
     assert time.monotonic() - began < 90
 
 
-def test_a_frozen_reader_is_stopped_and_a_failed_sandbox_is_not_the_files_fault() -> None:
+def test_a_frozen_reader_is_stopped() -> None:
     # Many thousand curves make one page take minutes, and it gets 5 seconds here.
     page = Page()
     page.drawn = [f"0 0 m {n % 500} 9 9 9 {n % 700} {n % 800} c S" for n in range(400_000)]
@@ -149,7 +149,16 @@ def test_a_frozen_reader_is_stopped_and_a_failed_sandbox_is_not_the_files_fault(
 
     raw = sandbox.read_file(pdf(page), "pdf", seconds=20)
     assert raw == b'{"cannot": "too_slow"}'
-    with pytest.raises(SandboxError):
+
+
+@pytest.mark.parametrize("script", ["exit 3", 'exec timeout "$1" sleep 60'])
+def test_a_failed_sandbox_is_not_the_files_fault(
+    script: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core import sandbox
+
+    monkeypatch.setattr(sandbox, "READ", script)
+    with pytest.raises(SandboxError, match="failed with code"):
         sandbox.read_file(b"", "pdf", seconds=1)
 
 

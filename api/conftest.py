@@ -38,6 +38,7 @@ from sqlalchemy import Engine, create_engine, text  # noqa: E402
 
 from core import accounts, jobs, login_records, mail, store  # noqa: E402
 from core.database import engine  # noqa: E402
+from modules.rule_pack import loader  # noqa: E402
 
 PASSWORD = "maji-safi-kijijini"  # noqa: S105
 
@@ -52,6 +53,7 @@ def owner() -> Generator[Engine]:
     with server.connect() as c:
         c.execute(text(f"CREATE DATABASE {NAME}"))
     command.upgrade(Config("alembic.ini"), "head")
+    loader.load(OWNER_URL)
     made = create_engine(OWNER_URL)
     yield made
     made.dispose()

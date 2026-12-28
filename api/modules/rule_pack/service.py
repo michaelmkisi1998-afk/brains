@@ -1,0 +1,110 @@
+"""A project's rules: the common ones, its school's over them, and its own over both."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from core.activity import write_down
+from core.problems import not_found
+from modules.projects.service import settings_of
+from modules.rule_pack import rules
+from modules.rule_pack.models import OwnRule, Rule, RulePack, School
+from modules.rule_pack.schemas import FormatRules, Kind, NewOwnRule, RulesShown, SchoolShown
+
+
+def schools(db: Session) -> list[School]:
+    return list(db.scalars(select(School).order_by(School.name)))
+
+
+def _pack(db: Session, school: UUID | None, at: datetime | None = None) -> RulePack | None:
+    """The version in force at that moment, or the newest."""
+    query = select(RulePack).where(
+        RulePack.institution_id.is_not_distinct_from(school), RulePack.status != "draft"
+    )
+    if at:
+        query = query.where(RulePack.created_at <= at)
+    return db.scalar(query.order_by(RulePack.created_at.desc()).limit(1))
+
+
+def _rules(db: Session, pack: RulePack | None) -> list[Rule]:
+    if not pack:
+        return []
+    return list(db.scalars(select(Rule).where(Rule.rule_pack_id == pack.id)))
+
+
+def show(db: Session, project_id: UUID, kind: Kind) -> RulesShown:
+    chosen = settings_of(db, project_id)
+    school = db.get(School, chosen.institution_id) if chosen.institution_id else None
+    common = _pack(db, None, chosen.rules_as_of)
+    theirs = _pack(db, school.id, chosen.rules_as_of) if school else None
+    newest = {_pack(db, None), _pack(db, school.id) if school else None}
+    own = list(db.scalars(select(OwnRule).where(OwnRule.project_id == project_id)))
+    level = chosen.qualification_level
+    return RulesShown(
+        kind=kind,
+        level=level,
+        school=SchoolShown.model_validate(school) if school else None,
+        rules=rules.in_force(_rules(db, common), _rules(db, theirs), own, kind, level),
+        newer_rules=newest != {common, theirs},
+    )
+
+
+def format_for(db: Session, project_id: UUID, kind: Kind) -> FormatRules:
+    return rules.format_of(show(db, project_id, kind).rules)
+
+
+def choose_school(db: Session, project_id: UUID, user: UUID, school_id: UUID | None) -> None:
+    """Also moves the project to the newest rules, as a school's first ones may be new."""
+    if school_id and not db.get(School, school_id):
+        raise not_found()
+    chosen = settings_of(db, project_id, lock=True)
+    if chosen.institution_id == school_id:
+        return
+    chosen.institution_id = school_id
+    chosen.rules_as_of = func.now()
+    target = ("school", school_id) if school_id else None
+    write_down(db, "rules.school_chosen", actor=user, project=project_id, target=target)
+    db.flush()
+
+
+def accept_newer(db: Session, project_id: UUID, user: UUID) -> None:
+    settings_of(db, project_id, lock=True).rules_as_of = func.now()
+    write_down(db, "rules.newer_accepted", actor=user, project=project_id)
+    db.flush()
+
+
+def _own(db: Session, project_id: UUID, key: str, applies_to: str) -> OwnRule | None:
+    return db.scalar(
+        select(OwnRule).where(
+            OwnRule.project_id == project_id,
+            OwnRule.rule_key == key,
+            OwnRule.applies_to == applies_to,
+        )
+    )
+
+
+def set_own(db: Session, project_id: UUID, user: UUID, key: str, body: NewOwnRule) -> None:
+    rules.check_value(key, body.value)
+    settings_of(db, project_id, lock=True)  # So two requests at once do not both add it.
+    mine = _own(db, project_id, key, body.applies_to)
+    if not mine:
+        mine = OwnRule(
+            project_id=project_id, rule_key=key, applies_to=body.applies_to, created_by=user
+        )
+        db.add(mine)
+    mine.value, mine.reason = body.value, body.reason or None
+    db.flush()
+    write_down(db, "rules.own_set", actor=user, project=project_id, target=("own_rule", mine.id))
+
+
+def remove_own(db: Session, project_id: UUID, user: UUID, key: str, applies_to: str) -> None:
+    mine = _own(db, project_id, key, applies_to)
+    if not mine:
+        raise not_found()
+    write_down(
+        db, "rules.own_removed", actor=user, project=project_id, target=("own_rule", mine.id)
+    )
+    db.delete(mine)
+    db.flush()

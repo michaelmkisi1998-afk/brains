@@ -1,12 +1,22 @@
 """The parts of a document that BRAINS understands, whatever file it came from."""
 
+import re
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 MOST_COLUMNS = 63  # The most that Word allows.
 MOST_CELLS = 50_000
+NEVER_SEEN = re.compile("[\x01-\x08\x0c\x0e-\x1f\ufffe\uffff]")
+"""Control characters that some PDFs hold. Nobody sees them, and a Word file may not have them."""
+
+
+def _can_be_printed(text: str) -> str:
+    return NEVER_SEEN.sub("", text.replace("\x0b", "\n"))  # Word's own line break.
+
+
+Words = Annotated[str, AfterValidator(_can_be_printed)]
 
 
 class Part(BaseModel):
@@ -14,7 +24,7 @@ class Part(BaseModel):
 
 
 class Run(Part):
-    text: str
+    text: Words
     bold: bool = False
     italic: bool = False
     underline: bool = False
@@ -25,7 +35,7 @@ class Run(Part):
 
 
 class Placed(Part):
-    page: int | None = Field(default=None, ge=1)
+    page: int | None = Field(default=None, ge=1, le=100_000)
     """Where it starts in the original file, counted from 1."""
     sideways: bool = False
     """On a page that lies on its side, as wide tables often do."""
@@ -34,7 +44,7 @@ class Placed(Part):
 class Heading(Placed):
     kind: Literal["heading"] = "heading"
     level: int = Field(ge=1, le=6)
-    text: str
+    text: Words
     unsure: bool = False
     """It only looks like a heading, so the researcher checks it first."""
 
@@ -43,11 +53,11 @@ class Paragraph(Placed):
     kind: Literal["paragraph"] = "paragraph"
     runs: list[Run]
     layout: Literal["normal", "centre", "left", "hanging"] = "normal"
-    marker: str | None = None
+    marker: Words | None = None
 
 
 class Cell(Part):
-    text: str
+    text: Words
     across: int = Field(default=1, ge=1, le=MOST_COLUMNS)
     down: int = Field(default=1, ge=1)
     unsure: bool = False
@@ -55,7 +65,7 @@ class Cell(Part):
 
 class Table(Placed):
     kind: Literal["table"] = "table"
-    caption: str | None = None
+    caption: Words | None = None
     rows: list[list[Cell]]
     columns: int = Field(ge=1, le=MOST_COLUMNS)
     header_rows: int = Field(default=1, ge=0)
@@ -80,7 +90,7 @@ class Table(Placed):
 
 class Figure(Placed):
     kind: Literal["figure"] = "figure"
-    caption: str | None = None
+    caption: Words | None = None
     image: bytes
     width_cm: float = Field(gt=0)
 
@@ -96,7 +106,7 @@ class SavedFigure(Placed):
     """A figure whose picture is in the file store."""
 
     kind: Literal["figure"] = "figure"
-    caption: str | None = None
+    caption: Words | None = None
     picture: UUID
     width_cm: float = Field(gt=0, le=100)
 

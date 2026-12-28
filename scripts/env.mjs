@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseEnv } from 'node:util';
 import { root } from './run.mjs';
 
 const secret = () => randomBytes(32).toString('base64');
@@ -30,6 +31,15 @@ const notes = {
 const line = ([name, value]) => `${notes[name] ? `# ${notes[name]}\n` : ''}${name}=${value}\n`;
 
 export function makeEnv(file = join(root, '.env')) {
+  fill(file);
+  // The web app never reads .env. It needs only to know where browsers reach the file store.
+  const now = parseEnv(readFileSync(file, 'utf8'));
+  for (const name of ['BRAINS_FILES_URL', 'BRAINS_FILES_PUBLIC_URL']) {
+    process.env[name] ??= now[name] ?? '';
+  }
+}
+
+function fill(file) {
   const all = Object.entries(settings);
   if (!existsSync(file)) {
     const text = `# Settings for this PC only. Never commit this file.\n${all.map(line).join('')}`;

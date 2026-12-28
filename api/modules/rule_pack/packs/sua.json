@@ -1,0 +1,86 @@
+{
+  "school": {
+    "name": "Sokoine University of Agriculture",
+    "short_name": "SUA"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "abstract_words",
+      "category": "length",
+      "applies_to": "masters",
+      "value": 1000,
+      "source_url": "https://www.dprtc.sua.ac.tz/wp-content/uploads/Postgraduate-Regulations-and-Guidelines-for-Higher-Degrees-6th-Edition-April-2021-Revised-SUA.pdf",
+      "source_page": "printed page 26, PDF page 35, section B 7.8",
+      "document_year": 2021,
+      "checked_on": "2026-12-28",
+      "words": "The dissertation/thesis must contain an extended abstract of not more 1,000 words."
+    },
+    {
+      "key": "abstract_words",
+      "category": "length",
+      "applies_to": "phd",
+      "value": 1000,
+      "source_url": "https://www.dprtc.sua.ac.tz/wp-content/uploads/Postgraduate-Regulations-and-Guidelines-for-Higher-Degrees-6th-Edition-April-2021-Revised-SUA.pdf",
+      "source_page": "printed page 47, PDF page 56, section C 5.8",
+      "document_year": 2021,
+      "checked_on": "2026-12-28",
+      "words": "The dissertation/thesis must contain an extended abstract not exceeding 1,000 words."
+    },
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 30,
+      "source_url": "https://www.dprtc.sua.ac.tz/wp-content/uploads/Postgraduate-Regulations-and-Guidelines-for-Higher-Degrees-6th-Edition-April-2021-Revised-SUA.pdf",
+      "source_page": "printed page 68, PDF page 77, clause 1.2 on academic misconduct",
+      "document_year": 2021,
+      "checked_on": "2026-12-28",
+      "words": "The maximum acceptable level of plagiarism shall be 30% and will be determined by anti-plagiarism software approved by SUA."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "masters",
+      "value": true,
+      "source_url": "https://www.dprtc.sua.ac.tz/wp-content/uploads/Postgraduate-Regulations-and-Guidelines-for-Higher-Degrees-6th-Edition-April-2021-Revised-SUA.pdf",
+      "source_page": "printed page 29, PDF page 38, section B 8.11",
+      "document_year": 2021,
+      "checked_on": "2026-12-28",
+      "words": "Subject to positive outcome of the dissertation/ thesis/research paper examination, the candidate shall be invited to attend an oral defence of his/her dissertation."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "phd",
+      "value": true,
+      "source_url": "https://www.dprtc.sua.ac.tz/wp-content/uploads/Postgraduate-Regulations-and-Guidelines-for-Higher-Degrees-6th-Edition-April-2021-Revised-SUA.pdf",
+      "source_page": "printed page 49, PDF page 58, section C 6.1.11",
+      "document_year": 2021,
+      "checked_on": "2026-12-28",
+      "words": "Candidates allowed to sit for viva voce shall be examined to ascertain that:"
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "masters",
+      "value": "required",
+      "source_url": "https://www.dprtc.sua.ac.tz/wp-content/uploads/Postgraduate-Regulations-and-Guidelines-for-Higher-Degrees-6th-Edition-April-2021-Revised-SUA.pdf",
+      "source_page": "printed page 22, PDF page 31, section B, item vi",
+      "document_year": 2021,
+      "checked_on": "2026-12-28",
+      "words": "The students registered for a master’s degree by coursework and research shall have submitted at least one manuscript for publication in SUA recognized journals prior to final submission of dissertation."
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "phd",
+      "value": "required",
+      "source_url": "https://www.dprtc.sua.ac.tz/wp-content/uploads/Postgraduate-Regulations-and-Guidelines-for-Higher-Degrees-6th-Edition-April-2021-Revised-SUA.pdf",
+      "source_page": "printed page 36, PDF page 45, section C 1.1.1 iv",
+      "document_year": 2021,
+      "checked_on": "2026-12-28",
+      "words": "For a candidate to qualify for an award of the PhD degree, he/she shall have at least one accepted manuscripts in SUA recognized journals based on his/her research."
+    }
+  ]
+}

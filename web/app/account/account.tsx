@@ -7,7 +7,9 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/button';
 import { type Errors, Field, Problems, useSend } from '@/components/form';
 import { Frame } from '@/components/frame';
+import { useLeaving } from '@/components/leaving';
 import { api, ask, type Me } from '@/lib/api';
+import { belongsTo } from '@/lib/device-store';
 import { words } from '@/lib/words';
 
 const w = words.account;
@@ -173,12 +175,15 @@ export function CodeField(p: {
 }
 
 function Everywhere() {
+  const leaving = useLeaving();
   const router = useRouter();
   const store = useQueryClient();
   const form = useSend(
     () => ({}),
     async () => {
+      if (!(await leaving.mayGo())) return;
       await ask(api.POST('/api/v1/auth/sign-out-everywhere'));
+      await belongsTo(undefined).catch(() => {});
       store.clear();
       router.replace('/sign-in');
     },
@@ -187,6 +192,7 @@ function Everywhere() {
     <>
       <Problems form={form} />
       <Button label={w.everywhereButton} kind="quiet" busy={form.busy} onClick={form.submit} />
+      {leaving.dialog}
     </>
   );
 }

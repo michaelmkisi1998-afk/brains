@@ -1,10 +1,10 @@
 """What the web app sends and gets about documents, their sections and their saved versions."""
 
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from core.bodies import Body
 from modules.documents.schemas import Lost, SavedBlock
@@ -72,19 +72,10 @@ class SectionText(Body):
     level: Level
     blocks: list[SavedBlock] = Field(max_length=5000)
 
-    @model_validator(mode="before")
-    @classmethod
-    def _can_be_saved_too(cls, value: Any) -> Any:
-        waiting = [value]
-        while waiting:
-            one: Any = waiting.pop()
-            if isinstance(one, dict):
-                waiting += one.values()  # pyright: ignore[reportUnknownArgumentType, reportUnknownMemberType]
-            elif isinstance(one, list):
-                waiting += one  # pyright: ignore[reportUnknownArgumentType]
-            elif isinstance(one, str) and "\x00" in one:
-                raise ValueError("Postgres cannot save this character")
-        return value
+
+class DocumentChanges(Body):
+    title: FilledLine | None = None
+    kind: Kind | None = None
 
 
 class NewSection(Body):

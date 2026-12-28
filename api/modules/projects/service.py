@@ -89,3 +89,8 @@ def my_projects(
         query = query.where(place < (last.created_at, last.id))
     rows = list(db.scalars(query.limit(limit + 1)))
     return rows[:limit], rows[limit - 1].id if len(rows) > limit else None
+
+
+def settings_of(db: Session, project_id: UUID, *, lock: bool = False) -> ProjectSettings:
+    query = select(ProjectSettings).where(ProjectSettings.project_id == project_id)
+    return db.scalars(query.with_for_update() if lock else query).one()

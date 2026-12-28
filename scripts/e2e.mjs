@@ -63,6 +63,7 @@ await Promise.all([
       'flushdb',
     ]);
     await must('migrations', 'uv', ['run', 'alembic', 'upgrade', 'head'], api);
+    await must('university rules', 'uv', ['run', 'python', '-m', 'modules.rule_pack.loader'], api);
     await must('test bucket', 'uv', ['run', 'python', '-m', 'core.store'], api);
   })(),
 ]);
@@ -82,10 +83,15 @@ const programs = [
     ['-m', 'uvicorn', 'main:app', '--port', '8011', '--no-access-log', '--log-level', 'warning'],
     api,
   ),
-  start(
-    python,
-    ['-m', 'celery', '-A', 'worker', 'worker', '-P', 'solo', '-Q', 'quick,slow', '-l', 'ERROR'],
-    api,
+  ...['quick', 'slow'].map((queue) =>
+    start(
+      python,
+      [
+        ...['-m', 'celery', '-A', 'worker', 'worker', '-P', 'solo', '-l', 'ERROR'],
+        ...['-Q', queue, '-n', `test-${queue}@%h`],
+      ],
+      api,
+    ),
   ),
   start(node, [next, 'start', '--hostname', 'localhost', '--port', '3001'], web),
 ];

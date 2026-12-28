@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from core import files
 from core.access import Database, SignedIn
 from core.store import Link
-from modules.documents.file_schemas import FileAsked, FileShown, LinkShown, NewFile
+from modules.documents.file_schemas import FileAsked, FileList, FileShown, LinkShown, NewFile
 from modules.projects.service import InProject
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}/files")
@@ -21,6 +21,11 @@ def ask(body: NewFile, project: InProject, person: SignedIn, db: Database) -> Fi
     digest = bytes.fromhex(body.sha256)
     file, link = files.ask(db, project.id, person.user.id, body.name, body.type, body.bytes, digest)
     return FileAsked(file=FileShown.of(file), upload=_link(link) if link else None)
+
+
+@router.get("")
+def every(project: InProject, db: Database) -> FileList:
+    return FileList(items=[FileShown.of(f) for f in files.every(db, project.id)])
 
 
 @router.get("/{file_id}")

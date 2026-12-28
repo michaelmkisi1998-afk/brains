@@ -26,6 +26,7 @@ VIRUS_LIST = "type=volume,source=brains_clamav,target=/var/lib/clamav,readonly,v
 """Refreshed by "npm run virus-list", which never sees an uploaded file."""
 CHECK = 'exec timeout --kill-after=5 "$1" python3 -I /opt/check_file.py "$2"'
 READ = 'exec timeout --kill-after=5 "$1" python3 -I /opt/brains/sandbox/read_file.py "$2" "$1"'
+MEASURE = 'exec timeout --kill-after=5 "$1" python3 -I /opt/brains/sandbox/measure_pdf.py'
 MOST_CONTENT = 64 * 1024 * 1024
 
 FileType = Literal["docx", "pdf"]
@@ -160,3 +161,8 @@ def read_file(data: bytes, type: FileType, seconds: int = 900) -> bytes:
     only one with scanned pages gets all of `seconds`.
     """
     return _run(READ, data, seconds, type, most=MOST_CONTENT)
+
+
+def measure_pdf(data: bytes, seconds: int = 240) -> bytes:
+    """Where every line and picture stands on the page, as JSON that nobody has checked yet."""
+    return _run(MEASURE, data, seconds, most=MOST_CONTENT)

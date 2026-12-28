@@ -6,6 +6,7 @@ import { Frame } from '@/components/frame';
 import { Fault, Loading } from '@/components/states';
 import { api, ask, Refusal } from '@/lib/api';
 import { showDate, words } from '@/lib/words';
+import { Dossier } from './dossier';
 
 export function Briefing({ id }: { id: string }) {
   return <Frame>{() => <Overview id={id} />}</Frame>;
@@ -46,6 +47,7 @@ function Overview({ id }: { id: string }) {
         <dt className="text-dust">{words.project.made}</dt>
         <dd>{showDate(data.created_at)}</dd>
       </dl>
+      <Dossier project={id} />
     </>
   );
 }

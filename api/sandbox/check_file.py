@@ -13,6 +13,7 @@ import struct
 import subprocess
 import sys
 import time
+import unicodedata
 import zipfile
 import zlib
 from collections.abc import Callable
@@ -221,7 +222,9 @@ def _links(xml: bytes) -> set[str]:
 
 
 def _tight(target: str) -> str:
-    return re.sub(r"[\s\x00-\x1f]", "", unquote(target)).lower()
+    """Without spaces and unseen characters, which a reader drops and a check would trip on."""
+    kept = (c for c in unquote(target) if unicodedata.category(c)[0] not in "CZ")
+    return "".join(kept).lower()
 
 
 def _on_website(target: str) -> bool:
@@ -451,7 +454,31 @@ ACTIONS = {"Launch", "JavaScript", "ImportData", "SubmitForm", "Rendition", "GoT
 def _words(value: bytes) -> str:
     if value.startswith((b"\xfe\xff", b"\xff\xfe")):
         return value.decode("utf-16", "replace")
+    if value.startswith(b"\xef\xbb\xbf"):
+        return value.decode("utf-8", "replace")
     return value.decode("latin-1")
+
+
+def _far(key: str, place: bytes) -> bool:
+    """PDF writes the shared folder \\\\server\\share as /server/share, with one stroke."""
+    words = _words(place)
+    return _on_network(words) or (key in ("F", "UF") and _tight(words).startswith(("/", "\\")))
+
+
+def _numbers(document: Any) -> set[int]:
+    """Every object number that the file's own lists speak of. Refuses a list that hides some."""
+    found: set[int] = set()
+    for part in document.xrefs:
+        size = part.get_trailer().get("Size")
+        if not isinstance(size, int) or not 0 < size <= MOST_OBJECTS:
+            raise Refused("broken")
+        ranges = [(1, size - 1), *getattr(part, "ranges", ())]
+        if sum(count for _, count in ranges if count > 0) > 2 * MOST_OBJECTS:
+            raise Refused("broken")
+        for start, count in ranges:
+            found.update(range(start, start + count))
+        found.update(part.get_objids())
+    return found
 
 
 def _is_active(path: Path) -> bool:
@@ -459,8 +486,10 @@ def _is_active(path: Path) -> bool:
     sys.path.append("/opt/packages")
     from pdfminer.pdfdocument import PDFDocument
     from pdfminer.pdfparser import PDFParser
-    from pdfminer.pdftypes import PDFObjectNotFound, PDFStream, resolve1
+    from pdfminer.pdftypes import PDFObjectNotFound, PDFObjRef, PDFStream, resolve1
     from pdfminer.psparser import PSLiteral
+
+    named: set[int] = set()
 
     def look(thing: Any) -> bool:
         waiting = [thing]
@@ -474,28 +503,33 @@ def _is_active(path: Path) -> bool:
                     return True
                 if one.keys() & {"JS", "EF", "XFA"}:  # pyright: ignore[reportUnknownMemberType]
                     return True
-                for key in ("F", "UF", "URI"):
+                for key in ("F", "UF", "URI", "Base"):
                     place: Any = resolve1(one.get(key))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-                    if isinstance(place, bytes) and _on_network(_words(place)):
+                    if isinstance(place, bytes) and _far(key, place):
                         return True
                 waiting += one.values()  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
             elif isinstance(one, list):
                 waiting += one  # pyright: ignore[reportUnknownArgumentType]
+            elif isinstance(one, PDFObjRef):
+                named.add(one.objid)
         return False
 
     with path.open("rb") as file:
         try:
             document = PDFDocument(PDFParser(file))
-            ids = {id for xref in document.xrefs for id in xref.get_objids()}
-            # The list may leave some out, so every number up to the size it gives is tried too.
-            sizes = [resolve1(x.get_trailer().get("Size")) for x in document.xrefs]
-            most = max((s for s in sizes if isinstance(s, int)), default=0)
-            for id in ids | set(range(1, min(most, MOST_OBJECTS))):
-                try:
-                    if look(document.getobj(id)):
-                        return True
-                except PDFObjectNotFound:
-                    continue
+            left, seen = _numbers(document), set[int]()
+            if any(look(part.get_trailer()) for part in document.xrefs):
+                return True
+            while left := (left | named) - seen:
+                seen |= left
+                for id in left:
+                    try:
+                        if look(document.getobj(id)):
+                            return True
+                    except PDFObjectNotFound:
+                        continue
+        except Refused:
+            raise
         except Exception as error:
             raise Refused("broken") from error
     return False

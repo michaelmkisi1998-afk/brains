@@ -1,0 +1,140 @@
+{
+  "school": {
+    "name": "Nelson Mandela African Institution of Science and Technology",
+    "short_name": "NM-AIST"
+  },
+  "version": "2026-12-28",
+  "rules": [
+    {
+      "key": "mark_sheet",
+      "category": "mark_sheet",
+      "applies_to": "masters",
+      "value": [
+        {
+          "part": "Abstract",
+          "marks": 10
+        },
+        {
+          "part": "Introduction, Statement of Problem, Objectives, Hypotheses/Research Question & Significance of Study",
+          "marks": 15
+        },
+        {
+          "part": "Theoretical and Conceptual Framework & Quality of Literature Review",
+          "marks": 15
+        },
+        {
+          "part": "Research Methodology",
+          "marks": 15
+        },
+        {
+          "part": "Analysis, Findings and Discussion",
+          "marks": 20
+        },
+        {
+          "part": "Evidence of Originality, Conclusion and Recommendations",
+          "marks": 20
+        },
+        {
+          "part": "Quality of Organization the Dissertation/project",
+          "marks": 5
+        }
+      ],
+      "source_url": "https://nm-aist.ac.tz/wp-content/uploads/2026/04/2026-REVISED-ACADEMIC-REGULATION.pdf",
+      "source_page": "printed page 103, PDF page 111, form ACAD - 10",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "3. Theoretical and Conceptual Framework & Quality of Literature Review 15 4. Research Methodology 15 5. Analysis, Findings and Discussion 20 6. Evidence of Originality, Conclusion and Recommendations 20 7. Quality of Organization the Dissertation/project. 05 Total 100"
+    },
+    {
+      "key": "mark_sheet",
+      "category": "mark_sheet",
+      "applies_to": "phd",
+      "value": [
+        {
+          "part": "Abstract",
+          "marks": 5
+        },
+        {
+          "part": "Introduction, Statement of Problem, Objectives, Hypotheses/Research Question & Significance of Study",
+          "marks": 10
+        },
+        {
+          "part": "Theoretical and Conceptual Framework & Quality of Literature Review",
+          "marks": 20
+        },
+        {
+          "part": "Research Methodology",
+          "marks": 20
+        },
+        {
+          "part": "Analysis, Findings and Discussion",
+          "marks": 30
+        },
+        {
+          "part": "Evidence of Originality, Conclusion and Recommendations",
+          "marks": 15
+        }
+      ],
+      "source_url": "https://nm-aist.ac.tz/wp-content/uploads/2026/04/2026-REVISED-ACADEMIC-REGULATION.pdf",
+      "source_page": "printed page 107, PDF page 115, form ACAD - 12",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "3. Theoretical and Conceptual Framework & Quality of Literature Review 20 4. Research Methodology 20 5. Analysis, Findings and Discussion 30 6. Evidence of Originality, Conclusion and Recommendations 15 Total Scores 100"
+    },
+    {
+      "key": "similarity_limit_percent",
+      "category": "similarity",
+      "applies_to": "all",
+      "value": 20,
+      "source_url": "https://nm-aist.ac.tz/wp-content/uploads/2026/04/2026-REVISED-ACADEMIC-REGULATION.pdf",
+      "source_page": "printed page 61, PDF page 69, section 8.2.2",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "The maximum accepted level of plagiarism for any scholarly work produced by Students at NM-AIST shall be 20%."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "masters",
+      "value": true,
+      "source_url": "https://nm-aist.ac.tz/wp-content/uploads/2026/04/2026-REVISED-ACADEMIC-REGULATION.pdf",
+      "source_page": "printed page 13, PDF page 21, section 2.10.14",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "Oral presentation of the Master’s student’s dissertation/thesis shall contribute 15% of the final grade of the dissertation/thesis."
+    },
+    {
+      "key": "viva_required",
+      "category": "viva",
+      "applies_to": "phd",
+      "value": true,
+      "source_url": "https://nm-aist.ac.tz/wp-content/uploads/2026/04/2026-REVISED-ACADEMIC-REGULATION.pdf",
+      "source_page": "printed page 23, PDF page 31, section 3.5.12",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "A student shall be required to appear for the viva-voce exam after completing and passing all required course work, and providing evidence of"
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "masters",
+      "value": "required",
+      "source_url": "https://nm-aist.ac.tz/wp-content/uploads/2026/04/2026-REVISED-ACADEMIC-REGULATION.pdf",
+      "source_page": "printed page 8, PDF page 16, section 2.7.4 (evidence of an intellectual property right is accepted instead)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "In addition to the submission of dissertation, the student pursuing a Master’s by Coursework and Dissertation shall be required to produce evidence of at least one research-based paper accepted for publication"
+    },
+    {
+      "key": "manuscript",
+      "category": "manuscript",
+      "applies_to": "phd",
+      "value": "required",
+      "source_url": "https://nm-aist.ac.tz/wp-content/uploads/2026/04/2026-REVISED-ACADEMIC-REGULATION.pdf",
+      "source_page": "printed page 23, PDF page 31, section 3.5.13 (a patent is accepted instead)",
+      "document_year": 2025,
+      "checked_on": "2026-12-28",
+      "words": "A patent/publication of at least TWO research papers peer-reviewed (approved by the Senate through respective School)"
+    }
+  ]
+}

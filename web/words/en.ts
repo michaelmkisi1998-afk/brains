@@ -1,5 +1,8 @@
+import { documents } from './en-documents';
+
 /** Every word on screen. Another language is another file with the same shape. */
 export const en = {
+  ...documents,
   brand: { name: 'BRAINS', line: 'Your research command centre' },
   skip: 'Skip to content',
   optional: 'optional',
@@ -195,6 +198,7 @@ export const en = {
   errors: {
     title: 'We hit a problem.',
     offline: 'No connection. Check your internet, then try again.',
+    store: 'The file store did not take the file. Try again in a few minutes.',
     again: ['Go again', 'Try again'],
     code: 'Code',
     missingTitle: 'Position not found',
