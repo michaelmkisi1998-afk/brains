@@ -74,3 +74,13 @@ test('asks for the file again if it never arrived', async () => {
   const watch = { show: () => {}, signal: new AbortController().signal };
   expect(await finish({ ...thing, sent: false }, watch)).toEqual({ cut: true });
 });
+
+test('what HQ switched off is told at once', async () => {
+  const off = { type: 'switched_off', title: 'Off for a short time' };
+  const get = vi
+    .spyOn(api, 'GET')
+    .mockResolvedValue({ error: off, response: new Response('', { status: 503 }) } as never);
+  const watch = { show: () => {}, signal: new AbortController().signal };
+  await expect(finish(thing, watch)).rejects.toMatchObject(off);
+  expect(get).toHaveBeenCalledTimes(1);
+});

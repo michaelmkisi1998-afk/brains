@@ -1,4 +1,5 @@
 import type { components } from './api-types';
+import { served } from './look';
 
 type S = components['schemas'];
 export type Run = S['Run'];
@@ -66,4 +67,4 @@ export const canBeHeading = (block: Block) => {
 };
 
 export const pictureAt = (project: string, picture: string) =>
-  `/api/v1/projects/${project}/pictures/${picture}`;
+  served(`/api/v1/projects/${project}/pictures/${picture}`);

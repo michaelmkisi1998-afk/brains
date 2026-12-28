@@ -44,7 +44,7 @@ export function TitleBar({
       router.push(exportsPath(project, document.id));
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      say(`${error.title}. ${error.detail}`);
+      say(error.inFull);
     } finally {
       setBusy(false);
     }
@@ -124,7 +124,6 @@ function Rename({
           maxLength={500}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onBlur={form.recheck}
           error={form.errors['document-title']}
         />
         <Choice

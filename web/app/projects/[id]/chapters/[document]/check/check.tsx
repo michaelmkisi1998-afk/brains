@@ -9,6 +9,7 @@ import { Frame } from '@/components/frame';
 import { Refusal } from '@/lib/api';
 import { textOf } from '@/lib/blocks';
 import { documentKey, editorPath, type Line } from '@/lib/documents';
+import { isLook } from '@/lib/look';
 import { words } from '@/lib/words';
 import { OpenDocument, type Opened } from '../open-document';
 import { type Fixes, Found } from './found';
@@ -32,6 +33,7 @@ export function Check({ project, document }: { project: string; document: string
 type Undo = { heading: string; before: string; at: number; level: number };
 
 function Desk({ project, document, sections, calls }: Opened & { project: string }) {
+  const looking = isLook(project);
   const [chosen, setChosen] = useState<string>();
   const [missed, setMissed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,7 +60,7 @@ function Desk({ project, document, sections, calls }: Opened & { project: string
       return true;
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      setProblem(error.status === 412 ? w.changed : `${error.title} ${error.detail}`);
+      setProblem(error.status === 412 ? w.changed : error.inFull);
       return false;
     } finally {
       await store.invalidateQueries({ queryKey: key, exact: true }).catch(() => {});
@@ -119,7 +121,7 @@ function Desk({ project, document, sections, calls }: Opened & { project: string
       </p>
       <h1>{w.title}</h1>
       <p className="text-dust">{w.line}</p>
-      <p className="my-4 max-w-prose">{w.help}</p>
+      {!looking && <p className="my-4 max-w-prose">{w.help}</p>}
       <Lost project={project} document={document} />
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-label={w.found} className="lg:order-2">
@@ -139,27 +141,41 @@ function Desk({ project, document, sections, calls }: Opened & { project: string
                 <Button label={w.undo} kind="quiet" onClick={() => putBack(undo)} />
               </div>
             )}
-            <Found sections={sections} chosen={chosen} choose={choose} fixes={fixes} busy={busy} />
-            <div className="mt-4 border-t border-raised pt-4">
-              <label className="flex min-h-12 cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 accent-brass"
-                  checked={missed}
-                  onChange={(e) => setMissed(e.target.checked)}
-                />
-                {w.missed}
-              </label>
-              <p className="text-small text-dust">{w.missedHint}</p>
-            </div>
-            <div className="mt-4 pb-2">
-              {document.confirmed_at && <p className="mb-2">{w.confirmed}</p>}
-              <Button
-                label={document.confirmed_at ? w.open : w.confirm}
-                busy={busy}
-                onClick={start}
-              />
-            </div>
+            <Found
+              sections={sections}
+              chosen={chosen}
+              choose={choose}
+              fixes={looking ? undefined : fixes}
+              busy={busy}
+            />
+            {looking ? (
+              <p className="mt-4">
+                <Link href={editorPath(project, document.id)}>{words.editor.reading}</Link>
+              </p>
+            ) : (
+              <>
+                <div className="mt-4 border-t border-raised pt-4">
+                  <label className="flex min-h-12 cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0 accent-brass"
+                      checked={missed}
+                      onChange={(e) => setMissed(e.target.checked)}
+                    />
+                    {w.missed}
+                  </label>
+                  <p className="text-small text-dust">{w.missedHint}</p>
+                </div>
+                <div className="mt-4 pb-2">
+                  {document.confirmed_at && <p className="mb-2">{w.confirmed}</p>}
+                  <Button
+                    label={document.confirmed_at ? w.open : w.confirm}
+                    busy={busy}
+                    onClick={start}
+                  />
+                </div>
+              </>
+            )}
           </div>
         </section>
         <Original

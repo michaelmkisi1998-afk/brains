@@ -210,6 +210,13 @@ def test_people_and_logins_can_be_found(
     assert logins() == [("wrong_password", "Amina Mfano"), ("signed_in", "Amina Mfano")]
     assert logins(which="failed") == [("wrong_password", "Amina Mfano")]
     assert logins(which="now") == [("signed_in", "Amina Mfano")]
+    second = browser()
+    assert enter(second, email).status_code == 200
+    second.post("/api/v1/auth/sign-out")
+    assert logins(which="now") == [("signed_in", "Amina Mfano")], "Only the device still in"
+    got = boss.client.get("/api/v1/hq/logins", params={"which": "now"}).json()["items"]
+    assert all(line["last_seen_at"] for line in got)
+    assert boss.id in {line["user_id"] for line in got}, "With two-step sign-in too"
     client.post("/api/v1/auth/sign-out")
     assert logins(which="now") == []
 

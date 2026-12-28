@@ -65,7 +65,6 @@ function Questions({ first }: { first?: Point }) {
         maxLength={500}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        onBlur={form.recheck}
         error={form.errors.title}
       />
       <Choice

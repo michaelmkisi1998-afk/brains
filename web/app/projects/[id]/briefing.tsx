@@ -6,6 +6,7 @@ import { linkLook, TwoLines } from '@/components/button';
 import { Frame } from '@/components/frame';
 import { Fault, isMissing, Loading, Missing } from '@/components/states';
 import { api, ask } from '@/lib/api';
+import { isLook } from '@/lib/look';
 import { showDate, words } from '@/lib/words';
 import { Dossier } from './dossier';
 
@@ -19,13 +20,19 @@ function Overview({ id, user }: { id: string; user: string }) {
     queryFn: () =>
       ask(api.GET('/api/v1/projects/{project_id}', { params: { path: { project_id: id } } })),
   });
-  const back = <Link href="/home">{words.project.back}</Link>;
-  if (isMissing(error)) return <Missing />;
+  const back = !isLook(id) && <Link href="/home">{words.project.back}</Link>;
+  if (isMissing(error)) {
+    return isLook(id) ? (
+      <Missing back="/admin/people" label={words.looking.projects} />
+    ) : (
+      <Missing />
+    );
+  }
   if (error) return <Fault error={error} again={refetch} />;
   if (!data) return <Loading />;
   return (
     <>
-      <p className="mb-2">{back}</p>
+      {back && <p className="mb-2">{back}</p>}
       <p className="font-label text-label font-semibold uppercase text-dust">
         {words.project.briefing[0]}
         <span className="font-sans text-small font-normal normal-case">

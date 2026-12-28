@@ -48,7 +48,7 @@ export function PutBack({
       await done(id);
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      setProblem(`${error.title} ${error.detail}`);
+      setProblem(error.inFull);
     } finally {
       setBusy(false);
     }

@@ -1,10 +1,14 @@
 import { documents } from './en-documents';
+import { everyone } from './en-everyone';
+import { headquarters } from './en-hq';
 import { rulesAndExports } from './en-rules';
 
 /** Every word on screen. Another language is another file with the same shape. */
 export const en = {
   ...documents,
   ...rulesAndExports,
+  ...everyone,
+  ...headquarters,
   brand: { name: 'BRAINS', line: 'Your research command centre' },
   skip: 'Skip to content',
   optional: 'optional',
@@ -173,31 +177,6 @@ export const en = {
     everywhere: ['Sign out everywhere', 'Ends every open session, including this one'],
     everywhereButton: 'Sign out everywhere',
   },
-  hq: {
-    title: 'HQ',
-    line: 'Control the app',
-    code: ['Open HQ', 'Enter a new code from your phone'],
-    open: ['Open HQ', 'Enter'],
-    logins: ['Every login', 'Everyone who signed in or tried to'],
-    when: 'Time',
-    who: 'Email typed',
-    device: 'Device',
-    address: 'Internet address',
-    result: 'Result',
-    unknown: 'Unknown',
-    refresh: 'Refresh',
-    results: {
-      signed_in: 'Signed in',
-      wrong_password: 'Wrong password',
-      slowed_down: 'Too many tries, made to wait',
-      not_verified: 'Email not confirmed yet',
-      banned: 'Banned, refused',
-      right_password: 'Right password, waiting for the code',
-      right_code: 'Right security code',
-      wrong_code: 'Wrong security code',
-      password_reset: 'Set a new password',
-    } as Record<string, string>,
-  },
   errors: {
     title: 'We hit a problem.',
     offline: 'No connection. Check your internet, then try again.',
@@ -208,6 +187,7 @@ export const en = {
     /** What to do about a refusal, where the server does not say it. */
     todo: {
       section_too_long: 'Leave them apart, or shorten one of them first.',
+      joining_closed: 'If you already have an account, you can still sign in.',
       key_used: 'Load this page again, then try once more.',
     } as Record<string, string>,
     missingTitle: 'Position not found',

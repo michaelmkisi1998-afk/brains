@@ -1,4 +1,4 @@
-import { api, ask, Refusal } from './api';
+import { api, ask, MEANT, Refusal } from './api';
 import { drop, keep, mine, type Upload } from './device-store';
 import { type DocumentShown, everyDocument, type Kind, makeDocument } from './documents';
 import { words } from './words';
@@ -66,7 +66,7 @@ async function through<T>(
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       const { status } = error;
-      if (status !== 0 && (status < 500 || tries > 4)) throw error;
+      if (MEANT.has(error.type) || (status !== 0 && (status < 500 || tries > 4))) throw error;
       show({ waiting: status === 0 });
       await pause(Math.min(1000 * 2 ** tries, 15_000), signal);
     }

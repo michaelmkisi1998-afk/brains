@@ -82,7 +82,11 @@ const start = (command, args, cwd) =>
 const programs = [
   start(
     python,
-    ['-m', 'uvicorn', 'main:app', '--port', '8011', '--no-access-log', '--log-level', 'warning'],
+    [
+      ...['-m', 'uvicorn', 'main:app', '--port', '8011', '--no-access-log'],
+      // Longer than the site keeps a connection, or it would ask on one that is just closing.
+      ...['--log-level', 'warning', '--timeout-keep-alive', '75'],
+    ],
     api,
   ),
   ...['quick', 'slow'].map((queue) =>
@@ -113,8 +117,17 @@ try {
     }
   }
   const playwright = join(root, 'node_modules', '@playwright', 'test', 'cli.js');
-  const args = [playwright, 'test', ...process.argv.slice(2).filter((a) => a !== '--built')];
-  ({ code } = await run('browser tests', node, args, { show: true, env }));
+  const asked = process.argv.slice(2).filter((a) => a !== '--built');
+  const tests = (...more) =>
+    run('browser tests', node, [playwright, 'test', ...asked, '--pass-with-no-tests', ...more], {
+      show: true,
+      env,
+    });
+  // Those marked @alone change a switch for the whole app, so nothing may run beside them.
+  const together = await tests('--grep-invert', '@alone');
+  const one = ['--project', 'desktop', '--workers', '1', '--output', 'test-results/alone'];
+  const alone = await tests('--grep', '@alone', ...one);
+  code = together.code || alone.code;
 } catch (error) {
   console.error(error);
 } finally {

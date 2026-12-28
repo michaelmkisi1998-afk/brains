@@ -42,7 +42,8 @@ test('bring a Word file, leave, come back, correct it and confirm', async ({
     mimeType: 'application/msword',
     buffer: Buffer.from('x'),
   });
-  await expect(page.getByText('This is an older Word file')).toBeVisible();
+  // At the top of the form and beside the field.
+  await expect(page.getByText('This is an older Word file')).toHaveCount(2);
   await input.setInputFiles(WORD);
   await expect(page.getByLabel('Title')).toHaveValue('1-short-proposal');
   await page.getByLabel('Title').fill('Wells of Dodoma');

@@ -69,6 +69,12 @@ def any_one(db: Session, id: UUID) -> Project | None:
     return db.scalar(select(Project).where(Project.id == id, Project.status != "deleted"))
 
 
+def owner_of(db: Session, id: UUID) -> UUID | None:
+    query = select(ProjectMember.user_id).where(ProjectMember.project_id == id)
+    query = query.where(ProjectMember.role == "owner", ProjectMember.revoked_at.is_(None))
+    return db.scalar(query.limit(1))
+
+
 def every_one_of(db: Session, user: UUID) -> list[Project]:
     """For HQ only, as above. All projects that this person owns now."""
     query = select(Project).join(ProjectMember, ProjectMember.project_id == Project.id)

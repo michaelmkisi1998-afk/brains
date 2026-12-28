@@ -120,6 +120,9 @@ def test_the_owner_sees_the_same_as_the_researcher_and_it_is_logged_once(
         )
         found = list(logged.scalars())
         assert (found.count(project), found.count(me)) == (1, 1)
+    lines = boss.client.get("/api/v1/hq/logbook").json()["items"]
+    line = next(i for i in lines if i["target_id"] == project)
+    assert (line["person_id"], line["person_name"]) == (me, "Amina Mfano")
 
 
 @pytest.mark.database

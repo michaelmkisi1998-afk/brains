@@ -4,15 +4,24 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
-import { api, ask, type Me, Refusal } from '@/lib/api';
+import { api, ask, type Me, Refusal, refusals } from '@/lib/api';
 import { belongsTo, onOtherPerson } from '@/lib/device-store';
+import { isLook } from '@/lib/look';
 import { words } from '@/lib/words';
+import { Banners, LookBar } from './banners';
 import { TwoLines } from './button';
+import { Door } from './door';
+import { Footer } from './footer';
 import { useLeaving } from './leaving';
-import { Fault, Loading } from './states';
+import { Closed, Fault, isClosed, Loading, Missing } from './states';
 
 export function useMe() {
-  return useQuery({ queryKey: ['me'], queryFn: () => ask(api.GET('/api/v1/me')) });
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: () => ask(api.GET('/api/v1/me')),
+    // A closed BRAINS opens again by itself.
+    refetchInterval: ({ state }) => isClosed(state.error) && 60_000,
+  });
 }
 
 /** The page around everything a signed-in person sees. */
@@ -31,6 +40,8 @@ export function Frame({
   const { mayGo, dialog } = useLeaving();
   const [owner, setOwner] = useState('');
   const id = me?.id;
+  // The owner looks at somebody's project. That is a part of HQ, whatever the address.
+  const looking = isLook(here.split('/')[2]);
   const signedOut = error instanceof Refusal && error.status === 401;
 
   useEffect(() => {
@@ -45,6 +56,17 @@ export function Frame({
         () => setOwner(id),
       );
   }, [id]);
+  useEffect(() => {
+    // HQ closes after half an hour, and BRAINS may close while somebody works.
+    const again = (key: string) => () => store.invalidateQueries({ queryKey: [key] });
+    const [code, closed] = [again('me'), again('notices')];
+    refusals.addEventListener('code_needed', code);
+    refusals.addEventListener('maintenance', closed);
+    return () => {
+      refusals.removeEventListener('code_needed', code);
+      refusals.removeEventListener('maintenance', closed);
+    };
+  }, [store]);
   useEffect(() => onOtherPerson(() => window.location.replace('/home')), []);
 
   async function signOut() {
@@ -60,6 +82,7 @@ export function Frame({
     router.replace('/sign-in');
   }
 
+  const width = wide ? 'max-w-[96rem]' : 'max-w-6xl';
   const links = [
     ['/home', words.frame.home],
     ['/account', words.frame.account],
@@ -75,7 +98,7 @@ export function Frame({
         {words.skip}
       </a>
       <header className="border-b border-raised bg-panel">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
+        <div className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 ${width}`}>
           <p className="font-stencil text-heading max-sm:basis-full">{words.brand.name}</p>
           {me && (
             <nav aria-label={words.frame.menu} className="-mx-3 flex flex-1 flex-wrap sm:gap-1">
@@ -83,7 +106,7 @@ export function Frame({
                 <Link
                   key={to}
                   href={to}
-                  aria-current={here === to ? 'page' : undefined}
+                  aria-current={isIn(to, here, looking) ? 'page' : undefined}
                   className="flex min-h-12 flex-col border-b-[3px] border-transparent px-3 py-1 text-bone no-underline hover:bg-raised aria-[current]:border-brass"
                 >
                   <TwoLines of={label} />
@@ -101,20 +124,37 @@ export function Frame({
           )}
         </div>
       </header>
-      <main
-        id="content"
-        tabIndex={-1}
-        className={`mx-auto px-4 py-8 outline-none ${wide ? 'max-w-[96rem]' : 'max-w-6xl'}`}
-      >
+      {me &&
+        owner === id &&
+        (looking ? (
+          me.is_owner && me.hq_open && <LookBar width={width} />
+        ) : (
+          <Banners me={me} width={width} />
+        ))}
+      <main id="content" tabIndex={-1} className={`mx-auto px-4 py-8 outline-none ${width}`}>
         {me && owner === id ? (
-          children(me)
+          looking && !me.is_owner ? (
+            <Missing />
+          ) : looking && !me.hq_open ? (
+            <Door />
+          ) : (
+            children(me)
+          )
+        ) : isClosed(error) ? (
+          <Closed error={error} again={refetch} />
         ) : error && !signedOut ? (
           <Fault error={error} again={refetch} />
         ) : (
-          <Loading />
+          <Loading tips />
         )}
       </main>
+      <div className={`mx-auto px-4 pb-4 ${width}`}>
+        <Footer help={!!me} />
+      </div>
       {dialog}
     </>
   );
 }
+
+const isIn = (to: string, here: string, looking: boolean) =>
+  here === to || (to === '/admin' && (looking || here.startsWith('/admin/')));

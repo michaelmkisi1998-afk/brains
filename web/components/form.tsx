@@ -10,7 +10,10 @@ export const isEmail = (text: string) => /^\S+@\S+\.\S+$/.test(text.trim());
 
 /** Checks the answers, sends them, and keeps everything typed if something is wrong. */
 export function useSend(check: () => Errors, send: () => Promise<void>) {
-  const [errors, setErrors] = useState<Errors>({});
+  const [wrong, setWrong] = useState(false);
+  // Worked out again with every letter, so that an error goes as soon as the answer is right. If it
+  // went when the person leaves the field, the page would move and their click would miss.
+  const errors = wrong ? check() : {};
   const [refusal, setRefusal] = useState<Refusal>();
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
@@ -19,15 +22,13 @@ export function useSend(check: () => Errors, send: () => Promise<void>) {
     refusal,
     busy,
     tries,
-    /** Call when a field changes. The error goes as soon as the answer is right. */
-    recheck: () => setErrors((old) => (Object.keys(old).length ? check() : old)),
     submit: async (event?: { preventDefault: () => void }) => {
       event?.preventDefault();
       if (busy) return;
-      const found = check();
-      setErrors(found);
+      const failed = Object.keys(check()).length > 0;
+      setWrong(failed);
       setRefusal(undefined);
-      if (Object.keys(found).length) return setTries((n) => n + 1);
+      if (failed) return setTries((n) => n + 1);
       setBusy(true);
       try {
         await send();
@@ -83,6 +84,48 @@ export function Problems({
 
 const BOX = 'mt-1 block w-full min-h-12 border border-line bg-raised px-3 text-bone';
 
+/** For more than one line. */
+export function Area({
+  id,
+  label,
+  hint,
+  error,
+  ...input
+}: { id: string; label: string; hint?: string; error?: string } & ComponentProps<'textarea'>) {
+  const extra = useId();
+  return (
+    <div className="mb-4">
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      {hint && (
+        <p id={`${extra}h`} className="text-small text-dust">
+          {hint}
+        </p>
+      )}
+      <textarea
+        rows={3}
+        {...input}
+        id={id}
+        name={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={
+          `${hint ? `${extra}h` : ''} ${error ? `${extra}e` : ''}`.trim() || undefined
+        }
+        className={`${BOX} field-sizing-content min-h-24 py-2 ${error ? 'border-alert border-2' : ''}`}
+      />
+      {error && <Wrong id={`${extra}e`}>{error}</Wrong>}
+    </div>
+  );
+}
+
+const Wrong = ({ id, children }: { id: string; children: string }) => (
+  <p id={id} className="text-small text-alert">
+    <span aria-hidden="true">▲ </span>
+    {children}
+  </p>
+);
+
 export function Field({
   id,
   label,
@@ -134,12 +177,7 @@ export function Field({
           </button>
         )}
       </div>
-      {error && (
-        <p id={`${extra}e`} className="text-small text-alert">
-          <span aria-hidden="true">▲ </span>
-          {error}
-        </p>
-      )}
+      {error && <Wrong id={`${extra}e`}>{error}</Wrong>}
     </div>
   );
 }

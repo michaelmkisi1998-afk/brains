@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { CodeField } from '@/app/account/account';
 import { Button } from '@/components/button';
+import { CodeField } from '@/components/code-field';
 import { type Errors, Field, isEmail, Problems, useSend } from '@/components/form';
 import { Gate } from '@/components/gate';
 import { api, ask, type Me } from '@/lib/api';
@@ -51,7 +51,6 @@ export function SignIn() {
           autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          onBlur={form.recheck}
           error={form.errors.email}
         />
         <Field
@@ -61,7 +60,6 @@ export function SignIn() {
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          onBlur={form.recheck}
           error={form.errors.password}
         />
         <Button
@@ -104,7 +102,6 @@ function SecurityCheck({ enter, back }: { enter: (me: Me) => void; back: () => v
         <CodeField
           value={code}
           change={setCode}
-          recheck={form.recheck}
           error={form.errors.code}
           hint={words.hints.recovery}
         />

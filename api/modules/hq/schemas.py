@@ -20,6 +20,8 @@ class LoginRecord(BaseModel):
     result: str
     address: str | None
     user_agent: str | None
+    last_seen_at: datetime | None = None
+    """Only in the list of who is signed in now."""
 
 
 class LoginRecords(BaseModel):
@@ -82,6 +84,9 @@ class ActionShown(BaseModel):
     actor_name: str | None
     target_id: UUID | None
     target_name: str | None
+    person_id: UUID | None = None
+    person_name: str | None = None
+    """Whose project it was, when a project was looked at."""
     details: dict[str, Any]
     reason: str | None
 
@@ -197,6 +202,8 @@ class JobShown(BaseModel):
     error_type: str | None
     error_detail: str | None
     created_at: datetime
+    not_before: datetime | None
+    """Planned for later, so it is not stuck before this time."""
     finished_at: datetime | None
 
 

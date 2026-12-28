@@ -34,7 +34,7 @@ export function Clash({
       await keep();
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      setProblem(`${error.title} ${error.detail}`);
+      setProblem(error.inFull);
     }
     setBusy(false);
   }

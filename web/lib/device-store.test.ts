@@ -1,6 +1,15 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, expect, test } from 'vitest';
-import { belongsTo, type Draft, drop, keep, leftBehind, mine, takeOver } from './device-store';
+import { beforeEach, expect, test, vi } from 'vitest';
+import {
+  belongsTo,
+  type Draft,
+  drop,
+  keep,
+  leftBehind,
+  mine,
+  takeOver,
+  whenOthersClose,
+} from './device-store';
 
 const draft = (key: string, user = 'amina', at = '1'): Draft => ({
   ...{ key, user, at, page: 'closed', project: 'p', document: 'd', section: 's' },
@@ -55,6 +64,46 @@ test('text left behind goes to one page only, newest first', async () => {
   ]);
   expect(both.filter(Boolean)).toHaveLength(1);
   expect(await keys()).toEqual(['a', 'x']);
+});
+
+test('a page that is just closing is waited for, and one that stays open is not', async () => {
+  await keep('drafts', { ...draft('a'), page: 'closing' });
+  await keep('drafts', { ...draft('b'), page: 'open' });
+  await keep('drafts', { ...draft('c'), page: 'mine' });
+  const ends = new Promise<void>((done) => setTimeout(done, 200));
+  const request = vi.fn(async (name: string, how: { signal: AbortSignal }, then: () => boolean) => {
+    if (name === 'brains-closing') await ends;
+    else {
+      await new Promise((_, stop) => {
+        how.signal.addEventListener('abort', () => stop(how.signal.reason));
+      });
+    }
+    return then();
+  });
+  vi.stubGlobal('navigator', { ...navigator, locks: { request } });
+  expect((await leftBehind('d', 'mine')).map((d) => d.key)).toEqual(['a']);
+  vi.unstubAllGlobals();
+});
+
+test('once a page is known to have closed, its text is found however busy the browser is', async () => {
+  await keep('drafts', { ...draft('a'), page: 'slow' });
+  await keep('drafts', { ...draft('b'), page: 'me' });
+  let leave = () => {};
+  // Tells that the page closed, and never answers a later question in time.
+  const request = vi.fn((_name: string, _how: object, then: () => void) => {
+    if (request.mock.calls.length > 1) return Promise.reject(new Error('too late'));
+    leave = then;
+    return Promise.resolve();
+  });
+  vi.stubGlobal('navigator', { ...navigator, locks: { request } });
+  const told = vi.fn();
+  await whenOthersClose('d', 'me', told, new AbortController().signal);
+  expect(request.mock.calls.map(([name]) => name)).toEqual(['brains-slow']);
+  expect(await leftBehind('d', 'me')).toEqual([]);
+  leave();
+  expect(told).toHaveBeenCalledOnce();
+  expect((await leftBehind('d', 'me')).map((d) => d.key)).toEqual(['a']);
+  vi.unstubAllGlobals();
 });
 
 test('text that another tab wrote for someone else is never read', async () => {

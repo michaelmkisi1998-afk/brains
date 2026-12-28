@@ -34,10 +34,6 @@ export function Versions({
   quiet: boolean;
 }) {
   const [name, setName] = useState('');
-  const { data, error, refetch } = useQuery({
-    queryKey: [...documentKey(project, document), 'versions'],
-    queryFn: calls.versions,
-  });
   const form = useSend(
     () => ({}),
     async () => {
@@ -74,28 +70,51 @@ export function Versions({
           />
           <Button type="submit" label={w.save} kind={quiet ? 'quiet' : 'main'} busy={form.busy} />
         </form>
-        {error ? <Fault error={error} again={refetch} /> : !data && <Loading />}
-        <ol className="mt-4 max-h-96 overflow-y-auto border-t border-raised">
-          {data?.map((version) => (
-            <li
-              key={version.id}
-              className="flex items-center justify-between gap-3 border-b border-raised py-2"
-            >
-              <span className="min-w-0">
-                <span className="font-semibold">{w.number(version.number)}</span>
-                {version.label && <span className="block">{version.label}</span>}
-                <span className="block text-small text-dust">{showTime(version.created_at)}</span>
-              </span>
-              <Button
-                label={w.look}
-                kind="quiet"
-                aria-label={`${w.look}: ${w.number(version.number)}`}
-                onClick={() => look(version)}
-              />
-            </li>
-          ))}
-        </ol>
+        <VersionList project={project} document={document} calls={calls} look={look} />
       </details>
     </aside>
+  );
+}
+
+/** Newest first. Each can be looked at. */
+export function VersionList({
+  project,
+  document,
+  calls,
+  look,
+}: {
+  project: string;
+  document: string;
+  calls: DocumentApi;
+  look: (version: Version) => void;
+}) {
+  const { data, error, refetch } = useQuery({
+    queryKey: [...documentKey(project, document), 'versions'],
+    queryFn: calls.versions,
+  });
+  return (
+    <>
+      {error ? <Fault error={error} again={refetch} /> : !data && <Loading />}
+      <ol className="mt-4 max-h-96 overflow-y-auto border-t border-raised">
+        {data?.map((version) => (
+          <li
+            key={version.id}
+            className="flex items-center justify-between gap-3 border-b border-raised py-2"
+          >
+            <span className="min-w-0">
+              <span className="font-semibold">{w.number(version.number)}</span>
+              {version.label && <span className="block">{version.label}</span>}
+              <span className="block text-small text-dust">{showTime(version.created_at)}</span>
+            </span>
+            <Button
+              label={w.look}
+              kind="quiet"
+              aria-label={`${w.look}: ${w.number(version.number)}`}
+              onClick={() => look(version)}
+            />
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }

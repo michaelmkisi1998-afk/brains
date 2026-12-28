@@ -12,6 +12,41 @@ import type { Savers } from './use-savers';
 
 const w = words.sections;
 
+const name = (one?: Line) => one?.heading || words.paper.noHeading;
+
+export function SectionLinks({
+  sections,
+  chosen,
+  choose,
+  unsent,
+}: {
+  sections: Line[];
+  chosen?: string;
+  choose: (id: string) => void;
+  unsent?: (id: string) => boolean;
+}) {
+  return (
+    <ol className="max-h-64 overflow-y-auto border-y border-raised lg:max-h-[55dvh]">
+      {sections.map((each) => (
+        <li key={each.id}>
+          <button
+            type="button"
+            aria-current={each.id === chosen ? 'true' : undefined}
+            onClick={() => choose(each.id)}
+            style={{ paddingInlineStart: `${0.75 + (each.level - 1) * 0.75}rem` }}
+            className="block min-h-12 w-full cursor-pointer border-l-[3px] border-transparent py-2 pr-2 text-left hover:bg-panel aria-[current]:border-brass aria-[current]:bg-raised"
+          >
+            {name(each)}
+            {unsent?.(each.id) && (
+              <span className="block text-small text-brass">{words.editor.unsent}</span>
+            )}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Every section, with the tools to add, move and remove the one that is open. */
 export function SectionList({
   sections,
@@ -37,8 +72,6 @@ export function SectionList({
   const [removed, setRemoved] = useState<{ version: string; id: string }>();
   const at = sections.findIndex((line) => line.id === chosen);
   const line = sections[at];
-  const name = (one?: Line) => one?.heading || words.paper.noHeading;
-
   async function run(work: () => Promise<string>) {
     if (busy) return;
     setBusy(true);
@@ -48,7 +81,7 @@ export function SectionList({
       said = await work();
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      said = error.status === 412 ? w.changed : `${error.title} ${error.detail}`;
+      said = error.status === 412 ? w.changed : error.inFull;
     }
     await refresh();
     say(said);
@@ -95,27 +128,12 @@ export function SectionList({
           </span>
           {words.editor.sections}
         </summary>
-        <ol className="max-h-64 overflow-y-auto border-y border-raised lg:max-h-[55dvh]">
-          {sections.map((each) => {
-            const unsent = savers.get(each.id)?.dirty;
-            return (
-              <li key={each.id}>
-                <button
-                  type="button"
-                  aria-current={each.id === chosen ? 'true' : undefined}
-                  onClick={() => choose(each.id)}
-                  style={{ paddingInlineStart: `${0.75 + (each.level - 1) * 0.75}rem` }}
-                  className="block min-h-12 w-full cursor-pointer border-l-[3px] border-transparent py-2 pr-2 text-left hover:bg-panel aria-[current]:border-brass aria-[current]:bg-raised"
-                >
-                  {name(each)}
-                  {unsent && (
-                    <span className="block text-small text-brass">{words.editor.unsent}</span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+        <SectionLinks
+          sections={sections}
+          chosen={chosen}
+          choose={choose}
+          unsent={(id) => !!savers.get(id)?.dirty}
+        />
         {removed && (
           <Button label={w.undo} kind="quiet" onClick={() => undo(removed)} className="mt-2" />
         )}
@@ -190,7 +208,6 @@ export function AddSection({
         autoFocus={!!close}
         value={heading}
         onChange={(e) => setHeading(e.target.value)}
-        onBlur={form.recheck}
         error={form.errors['new-heading']}
       />
       <Choice

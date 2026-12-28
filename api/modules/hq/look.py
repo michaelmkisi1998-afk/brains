@@ -52,27 +52,28 @@ View = Annotated[Session, Depends(view, scope="function")]
 def _owner_looks(project_id: UUID, request: Request) -> Person:
     """Checked on the usual connection, because the other one cannot see any accounts."""
     with transaction() as db:
-        owner = as_owner(in_hq(signed_in(right_password(request, db), db)))
-        note(db, owner.user, "project", project_id)
-        return owner
+        return as_owner(in_hq(signed_in(right_password(request, db), db)))
 
 
-def note(db: Session, owner: User, kind: str, id: UUID) -> None:
+def note(db: Session, owner: User, kind: str, id: UUID, person: UUID | None = None) -> None:
     """Each look is in the Logbook."""
     same = (AuditEvent.actor_user_id == owner.id, AuditEvent.target_id == id)
     recent = (AuditEvent.action == "hq.looked", AuditEvent.created_at > func.now() - AGAIN)
     if db.scalar(select(AuditEvent.id).where(*same, *recent).limit(1)) is None:
-        book.write(db, owner, "looked", None, None, (kind, id))
+        book.write(db, owner, "looked", None, None, (kind, id), person)
 
 
 def looked_at(
-    project_id: UUID, _: Annotated[Person, Depends(_owner_looks)], db: Database
+    project_id: UUID, owner: Annotated[Person, Depends(_owner_looks)], db: Database
 ) -> Project:
     """Here "Database" is the connection that cannot write, the same one that the route gets."""
     work_as(db, project=project_id)
-    if project := projects.any_one(db, project_id):
-        return project
-    raise not_found()
+    project = projects.any_one(db, project_id)
+    if not project:
+        raise not_found()
+    with transaction() as writing:
+        note(writing, owner.user, "project", project_id, projects.owner_of(db, project_id))
+    return project
 
 
 def _never() -> NoReturn:

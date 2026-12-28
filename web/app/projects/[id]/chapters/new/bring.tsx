@@ -86,7 +86,7 @@ function Desk({ project, user }: { project: string; user: string }) {
         if (cancel.signal.aborted) return undefined;
         setGoing(undefined);
         if (error instanceof Refusal) {
-          setRefused({ why: `${error.title} ${error.detail}`, code: error.code });
+          setRefused({ why: error.inFull, code: error.code });
         } else {
           setRefused({ why: w.unreadable });
         }
@@ -229,7 +229,6 @@ function Desk({ project, user }: { project: string; user: string }) {
             maxLength={500}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            onBlur={form.recheck}
             error={form.errors.title}
           />
           <Choice

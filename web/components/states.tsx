@@ -4,15 +4,38 @@ import Link from 'next/link';
 import { Refusal } from '@/lib/api';
 import { words } from '@/lib/words';
 import { Button } from './button';
+import { Tips } from './tips';
 
 /** Grey shapes, shown only if loading takes longer than a moment. */
-export function Loading() {
+export function Loading({ tips = false }: { tips?: boolean }) {
   return (
-    <div role="status" className="late">
-      <span className="sr-only">{words.working}</span>
-      <div className="mb-4 h-11 w-64 max-w-full bg-panel" />
-      <div className="mb-3 h-20 bg-panel" />
-      <div className="h-20 bg-panel" />
+    <>
+      <div role="status" className="late">
+        <span className="sr-only">{words.working}</span>
+        <div className="mb-4 h-11 w-64 max-w-full bg-panel" />
+        <div className="mb-3 h-20 bg-panel" />
+        <div className="h-20 bg-panel" />
+      </div>
+      {tips && (
+        <div className="late mt-6 max-w-2xl">
+          <Tips ask={false} />
+        </div>
+      )}
+    </>
+  );
+}
+
+export const isClosed = (error: unknown): error is Refusal =>
+  error instanceof Refusal && error.type === 'maintenance';
+
+/** Maintenance, in the words that HQ chose. */
+export function Closed({ error, again }: { error: Refusal; again: () => void }) {
+  return (
+    <div role="alert" className="max-w-2xl border-l-[3px] border-brass bg-panel p-6">
+      <h1>{error.title}</h1>
+      <p className="my-4 whitespace-pre-line">{error.detail}</p>
+      <p className="mb-4 text-dust">{words.notices.safe}</p>
+      <Button label={words.errors.again} onClick={again} />
     </div>
   );
 }

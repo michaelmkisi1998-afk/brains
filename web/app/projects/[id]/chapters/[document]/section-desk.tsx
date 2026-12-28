@@ -35,25 +35,19 @@ type Shared = {
 
 export function SectionDesk(shared: Shared) {
   const { id, savers } = shared;
-  const { open } = savers;
+  const { open, closed } = savers;
   const [opened, setOpened] = useState<{ saver: Saver; returned?: string }>();
   const [error, setError] = useState<unknown>();
   const [turn, setTurn] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each new turn asks again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new turn asks again, and so does another page that closed.
   useEffect(() => {
-    let here = true;
     setError(undefined);
-    open(id).then(
-      (got) => here && setOpened(got),
-      (problem) => here && setError(problem),
-    );
-    return () => {
-      here = false;
-    };
-  }, [id, open, turn]);
+    // Answers come in the order of asking. None is left out: only one of them says that text returned.
+    open(id).then((got) => setOpened((old) => (old?.saver === got.saver ? old : got)), setError);
+  }, [id, open, turn, closed]);
   if (error) return <Fault error={error} again={() => setTurn(turn + 1)} />;
   if (!opened) return <Loading />;
-  return <Section {...shared} {...opened} />;
+  return <Section key={opened.returned} {...shared} {...opened} />;
 }
 
 function Section({

@@ -26,7 +26,8 @@ export function Found({
   sections: Line[];
   chosen?: string;
   choose: (id: string) => void;
-  fixes: Fixes;
+  /** Nothing when somebody only looks. */
+  fixes?: Fixes;
   busy: boolean;
 }) {
   const ordered = [...sections.filter((s) => s.unsure), ...sections.filter((s) => !s.unsure)];
@@ -52,7 +53,7 @@ export function Found({
               {line.source_page && `, ${w.pageShort(line.source_page)}`}
             </span>
           </button>
-          {chosen === line.id && (
+          {fixes && chosen === line.id && (
             <Tools
               key={line.row_version}
               line={line}

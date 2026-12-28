@@ -36,7 +36,8 @@ export function OneRule({
   elsewhere?: boolean;
   kind: RuleKind;
   calls: ReturnType<typeof rulesApi>;
-  change: ChangeRules;
+  /** Nothing when somebody only looks. */
+  change?: ChangeRules;
 }) {
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState('');
@@ -50,6 +51,7 @@ export function OneRule({
   const read = own ? replaced : rule;
 
   async function remove() {
+    if (!change) return;
     setProblem('');
     const refusal = await change(
       // The server does not say which documents an own rule is for, so the closest is tried first.
@@ -60,7 +62,7 @@ export function OneRule({
         }),
       () => ({ title: w.own.removed(name) }),
     );
-    if (refusal) setProblem(`${refusal.title} ${refusal.detail}`);
+    if (refusal) setProblem(refusal.inFull);
     else title.current?.focus(); // The button that was pressed is gone.
   }
 
@@ -98,7 +100,7 @@ export function OneRule({
             </p>
           )}
         </div>
-        {!editing && (
+        {change && !editing && (
           <div className="flex flex-wrap gap-2">
             <Button
               kind="quiet"
@@ -117,7 +119,7 @@ export function OneRule({
           </div>
         )}
       </div>
-      {editing && (
+      {change && editing && (
         <OwnRule
           name={key}
           rule={rule}

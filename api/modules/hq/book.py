@@ -29,8 +29,11 @@ def write(
     old: object,
     new: object,
     target: tuple[str, UUID] | None = None,
+    person: UUID | None = None,
 ) -> UUID:
     values = {"old": old, "new": new}
+    if person:
+        values["person"] = str(person)
     return write_down(
         db, f"hq.{action}", actor=admin.id, kind="admin", target=target, details=values
     )

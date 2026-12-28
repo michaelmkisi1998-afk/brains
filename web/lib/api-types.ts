@@ -1310,6 +1310,10 @@ export interface components {
             target_id: string | null;
             /** Target Name */
             target_name: string | null;
+            /** Person Id */
+            person_id?: string | null;
+            /** Person Name */
+            person_name?: string | null;
             /** Details */
             details: {
                 [key: string]: unknown;
@@ -1665,6 +1669,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Not Before */
+            not_before: string | null;
             /** Finished At */
             finished_at: string | null;
         };
@@ -1709,6 +1715,8 @@ export interface components {
             address: string | null;
             /** User Agent */
             user_agent: string | null;
+            /** Last Seen At */
+            last_seen_at?: string | null;
         };
         /** LoginRecords */
         LoginRecords: {

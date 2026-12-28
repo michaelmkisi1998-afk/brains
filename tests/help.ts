@@ -38,9 +38,12 @@ export async function enlist(page: Page, email: string, name = 'Amina Mfano') {
 
 /** Rules for every screen: readable by everyone, and never scrolls sideways, even with big text. */
 export async function screenIsSound(page: Page) {
+  // Colours are measured at rest. A tip that is just fading in has another one for a moment.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const found = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.emulateMedia({ reducedMotion: null });
   expect(found.violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
   const tooWide = () =>
     page.evaluate(

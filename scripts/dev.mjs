@@ -107,7 +107,10 @@ for (const queue of ['quick', 'slow']) {
 start(
   'API',
   'uv',
-  ['run', 'uvicorn', 'main:app', '--port', '8010', '--reload', '--no-access-log'],
+  [
+    ...['run', 'uvicorn', 'main:app', '--port', '8010', '--reload', '--no-access-log'],
+    ...['--timeout-keep-alive', '75'],
+  ],
   api.cwd,
 );
 const next = join(root, 'node_modules', 'next', 'dist', 'bin', 'next');

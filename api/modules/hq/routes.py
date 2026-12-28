@@ -133,7 +133,9 @@ def send_reset(person_id: UUID, me: InHq, db: Database) -> Message:
 @router.get("/v1/hq/logbook")
 def logbook(_: InHq, db: Database, cursor: UUID | None = None, limit: int = 50) -> Logbook:
     rows, more = book.every(db, cursor, limit)
-    ids = {id for event, _reason in rows for id in (event.actor_user_id, event.target_id) if id}
+    about = {e.id: UUID(e.details["person"]) for e, _ in rows if "person" in e.details}
+    ids = {id for e, _ in rows for id in (e.actor_user_id, e.target_id) if id}
+    ids |= set(about.values())
     known = book.names(db, ids)
     items = [
         ActionShown(
@@ -144,6 +146,8 @@ def logbook(_: InHq, db: Database, cursor: UUID | None = None, limit: int = 50) 
             actor_name=known.get(event.actor_user_id) if event.actor_user_id else None,
             target_id=event.target_id,
             target_name=known.get(event.target_id) if event.target_id else None,
+            person_id=about.get(event.id),
+            person_name=known.get(about[event.id]) if event.id in about else None,
             details=event.details,
             reason=reason,
         )

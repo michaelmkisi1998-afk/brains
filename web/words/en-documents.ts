@@ -21,6 +21,7 @@ export const documents = {
   dossier: {
     title: ['Dossier', 'Chapters'],
     none: 'Your chapters will be here. Bring a document, or start with an empty one.',
+    noneThere: 'This project has no documents.',
     bring: ['Recover intel', 'I have a document'],
     empty: ['New dossier', 'Start an empty document'],
     states: {
@@ -162,6 +163,7 @@ export const documents = {
     tableTitle: 'Title of this table',
     pictureTitle: 'Title of this picture',
     tooLarge: 'This table is too large to edit here. It is kept exactly as it was.',
+    emptyThere: 'This document is empty.',
     noSections: 'This document is empty. Give its first section a heading, then write.',
     phone: 'Tables and layout are better on a computer.',
     wait: 'Opening the editor…',
@@ -177,6 +179,7 @@ export const documents = {
     signIn: 'Sign in',
     again: 'Save now',
     unsent: 'Not sent yet',
+    reading: 'The whole document',
     returned: (time: string) =>
       `We found text from ${time} that had not been sent. It is back here.`,
     waiting: 'Text you typed earlier is still on this device, but was not sent:',
@@ -254,6 +257,7 @@ export const documents = {
     look: 'Look',
     looking: (n: number) => `You are looking at version ${n}. Nothing has changed.`,
     leave: 'Back to my text',
+    leaveLook: 'Back to the document',
     back: 'Bring back this version',
     undo: 'Today’s text is saved as a version first, so you can undo this the same way.',
     broughtBack: (n: number) =>

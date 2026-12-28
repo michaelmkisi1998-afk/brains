@@ -6,14 +6,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/button';
 import { Frame } from '@/components/frame';
 import { checkPath, documentKey, type Version } from '@/lib/documents';
+import { isLook } from '@/lib/look';
 import { showTime, words } from '@/lib/words';
 import { Lonely } from './lonely';
 import { OpenDocument, type Opened } from './open-document';
+import { Reading } from './reading';
 import { SectionDesk } from './section-desk';
 import { AddSection, SectionList } from './section-list';
 import { TitleBar } from './title-bar';
 import { useSavers } from './use-savers';
-import { VersionShown } from './version-shown';
+import { BringBack, VersionShown } from './version-shown';
 import { Versions } from './versions';
 
 const w = words.editor;
@@ -23,7 +25,13 @@ export function Writing({ project, document }: { project: string; document: stri
     <Frame wide>
       {(me) => (
         <OpenDocument project={project} document={document}>
-          {(opened) => <Desk user={me.id} project={project} {...opened} />}
+          {(opened) =>
+            isLook(project) ? (
+              <Reading project={project} {...opened} />
+            ) : (
+              <Desk user={me.id} project={project} {...opened} />
+            )
+          }
         </OpenDocument>
       )}
     </Frame>
@@ -152,12 +160,20 @@ function Desk({
             <VersionShown
               version={seen}
               project={project}
-              savers={savers}
               calls={calls}
-              refresh={refresh}
-              say={setSaid}
               close={() => setSeen(undefined)}
-            />
+            >
+              <BringBack
+                version={seen}
+                savers={savers}
+                calls={calls}
+                refresh={refresh}
+                done={(text) => {
+                  setSaid(text);
+                  setSeen(undefined);
+                }}
+              />
+            </VersionShown>
           )}
           {current && !seen && (
             <SectionDesk
