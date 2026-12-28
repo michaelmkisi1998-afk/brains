@@ -108,3 +108,44 @@ test('clicks sound, and one switch turns every sound off and is remembered', asy
   expect(await sounds()).toBeGreaterThan(0);
   await screenIsSound(page);
 });
+
+test('the page works before the scene, and the battle can be paused and hidden', async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: null });
+  await page.route('**/world/**', (route) => route.abort());
+  await page.goto('/sign-in');
+  await page.getByLabel('Call sign').fill('amina@example.com');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(problem(page)).toBeFocused();
+  await page.unroute('**/world/**');
+
+  await page.reload();
+  const world = page.locator('[data-world=gate]');
+  const still = world.locator('img');
+  await expect
+    .poll(() => still.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth))
+    .toBeGreaterThan(300);
+  expect(await still.evaluate((i: HTMLImageElement) => i.currentSrc)).toContain(
+    isMobile ? 'phone' : 'still',
+  );
+  await page.getByRole('button', { name: 'Pause battle' }).click();
+  await expect(world).toHaveAttribute('data-live', 'false');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Go on with battle' })).toBeVisible();
+  await page.getByRole('button', { name: 'Hide battle' }).click();
+  await expect(world).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Show battle' })).toBeVisible();
+  await expect(world).toHaveCount(0);
+  await screenIsSound(page);
+});
+
+test('the artists are named', async ({ page }) => {
+  await page.goto('/sign-in');
+  await page.getByRole('link', { name: 'Art credits' }).click();
+  await expect(page.getByRole('heading', { name: 'Art credits' })).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveCount(7);
+  await screenIsSound(page);
+});

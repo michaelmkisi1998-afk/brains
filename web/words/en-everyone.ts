@@ -24,6 +24,12 @@ export const everyone = {
     projects: 'All accounts in HQ',
     writes: 'You are only looking, so nothing was changed.',
   },
+  world: {
+    pause: 'Pause battle',
+    go: 'Go on with battle',
+    hide: 'Hide battle',
+    show: 'Show battle',
+  },
   footer: {
     label: 'Help and privacy',
     help: 'Get help',

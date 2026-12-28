@@ -13,6 +13,7 @@ import { Volume } from '@/components/sounds';
 import { api, ask, type Me } from '@/lib/api';
 import { belongsTo } from '@/lib/device-store';
 import { words } from '@/lib/words';
+import { Rank } from './rank';
 
 const w = words.account;
 
@@ -28,6 +29,9 @@ export function Account() {
             <br />
             {me.email}
           </p>
+          <Part of={words.missions.rank}>
+            <Rank />
+          </Part>
           <Part of={w.sound}>
             <Volume />
           </Part>

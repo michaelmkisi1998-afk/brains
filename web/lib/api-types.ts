@@ -275,6 +275,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Service */
+        get: operations["my_service_api_v1_me_service_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -757,6 +774,24 @@ export interface paths {
         get: operations["download_api_v1_projects__project_id__exports__export_id___type__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{document_id}/mission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show */
+        get: operations["show_api_v1_projects__project_id__documents__document_id__mission_get"];
+        put?: never;
+        /** Finish */
+        post: operations["finish_api_v1_projects__project_id__documents__document_id__mission_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1767,6 +1802,15 @@ export interface components {
              */
             notes: string[];
         };
+        /** MissionShown */
+        MissionShown: {
+            /** Finished At */
+            finished_at: string | null;
+            /** Missing */
+            missing: ("not_exported" | "being_made" | "not_made" | "checks_failed" | "text_changed") | null;
+            /** Checks */
+            checks: number;
+        };
         /** Move */
         Move: {
             /** After */
@@ -2278,6 +2322,20 @@ export interface components {
             level: number;
             /** Blocks */
             blocks: (components["schemas"]["Paragraph"] | components["schemas"]["Table"] | components["schemas"]["SavedFigure"] | components["schemas"]["Contents"])[];
+        };
+        /**
+         * Service
+         * @description Private to each person. It is never in an exported file.
+         */
+        Service: {
+            /** Finished */
+            finished: number;
+            /** Rank */
+            rank: string;
+            /** Next Rank */
+            next_rank: string | null;
+            /** Next At */
+            next_at: number | null;
         };
         /** SetAdmin */
         SetAdmin: {
@@ -2944,6 +3002,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Message"];
+                };
+            };
+        };
+    };
+    my_service_api_v1_me_service_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Service"];
                 };
             };
         };
@@ -4182,6 +4260,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_api_v1_projects__project_id__documents__document_id__mission_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_api_v1_projects__project_id__documents__document_id__mission_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionShown"];
                 };
             };
             /** @description Validation Error */

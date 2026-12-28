@@ -8,6 +8,7 @@ import { api, ask, type Me, Refusal, refusals } from '@/lib/api';
 import { belongsTo, onOtherPerson } from '@/lib/device-store';
 import { isLook } from '@/lib/look';
 import { words } from '@/lib/words';
+import { placeOf } from '@/lib/world';
 import { Banners, LookBar } from './banners';
 import { TwoLines } from './button';
 import { Door } from './door';
@@ -15,6 +16,7 @@ import { Footer } from './footer';
 import { useLeaving } from './leaving';
 import { Speaker } from './sounds';
 import { Closed, Fault, isClosed, Loading, Missing } from './states';
+import { World } from './world';
 
 export function useMe() {
   return useQuery({
@@ -98,6 +100,7 @@ export function Frame({
       >
         {words.skip}
       </a>
+      <World place={looking ? 'control' : placeOf(here)} />
       <header className="border-b border-raised bg-panel">
         <div className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 ${width}`}>
           <p className="font-stencil text-heading max-sm:basis-full">{words.brand.name}</p>
@@ -133,7 +136,11 @@ export function Frame({
         ) : (
           <Banners me={me} width={width} />
         ))}
-      <main id="content" tabIndex={-1} className={`mx-auto px-4 py-8 outline-none ${width}`}>
+      <main
+        id="content"
+        tabIndex={-1}
+        className={`mx-auto bg-night/95 px-4 py-8 outline-none sm:px-8 ${width} ${here === '/home' ? 'mt-[34dvh]' : 'min-h-[60dvh]'}`}
+      >
         {me && owner === id ? (
           looking && !me.is_owner ? (
             <Missing />
@@ -150,7 +157,7 @@ export function Frame({
           <Loading tips />
         )}
       </main>
-      <div className={`mx-auto px-4 pb-4 ${width}`}>
+      <div className={`mx-auto pb-4 ${width}`}>
         <Footer help={!!me} />
       </div>
       {dialog}

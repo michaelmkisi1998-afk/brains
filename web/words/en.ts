@@ -1,6 +1,8 @@
+import { credits } from './en-credits';
 import { documents } from './en-documents';
 import { everyone } from './en-everyone';
 import { headquarters } from './en-hq';
+import { missions } from './en-missions';
 import { rulesAndExports } from './en-rules';
 
 /** Every word on screen. Another language is another file with the same shape. */
@@ -9,6 +11,8 @@ export const en = {
   ...rulesAndExports,
   ...everyone,
   ...headquarters,
+  missions,
+  credits,
   brand: { name: 'BRAINS', line: 'Your research command centre' },
   skip: 'Skip to content',
   optional: 'optional',

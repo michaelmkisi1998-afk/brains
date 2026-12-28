@@ -14,6 +14,7 @@ import { everyExport, exportsKey, exportsPath, startExport } from '@/lib/exports
 import { isLook } from '@/lib/look';
 import { type RuleKind, rulesApi, rulesKey } from '@/lib/rules';
 import { words } from '@/lib/words';
+import { Mission } from './mission';
 import { OneExport } from './one-export';
 
 const w = words.exports;
@@ -139,6 +140,9 @@ function Desk({ project, document }: { project: string; document: DocumentShown 
         {error ? <Fault error={error} again={refetch} /> : !data && <Loading />}
         {looking && data?.length === 0 && <p>{w.noneThere}</p>}
         {newest && <OneExport key={newest.id} first={newest} newest {...shared} />}
+        {newest && (
+          <Mission key={document.id} project={project} document={document} files={newest} />
+        )}
       </div>
       {earlier.length > 0 && (
         <section className="mt-8">

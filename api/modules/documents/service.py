@@ -649,6 +649,12 @@ def snapshot(
     return save(db, project, user, document, label), found
 
 
+def current(db: Session, project: UUID, document: UUID) -> DocumentVersion | None:
+    """The newest saved version, only while the text is still the same as in it."""
+    _find(db, project, document)
+    return _unchanged(db, project, document)
+
+
 def versions(db: Session, project: UUID, document: UUID) -> list[DocumentVersion]:
     _find(db, project, document)
     query = select(DocumentVersion).where(DocumentVersion.project_id == project)

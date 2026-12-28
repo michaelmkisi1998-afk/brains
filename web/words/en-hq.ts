@@ -198,7 +198,7 @@ export const headquarters = {
       turnOff: 'Switch off',
       world: {
         title: 'The 3D world',
-        note: 'The 3D world is not here yet. This is kept for when it is.',
+        note: 'Light saves internet data. Still pictures stop all movement for everyone.',
         states: { full: 'Full', light: 'Light', still: 'Still pictures' },
         to: { full: 'Full', light: 'Light', still: 'Still pictures' },
         effect: 'This changes how the 3D world will look for everyone.',

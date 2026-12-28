@@ -6,6 +6,7 @@ import { words } from '@/lib/words';
 import { Footer } from './footer';
 import { Speaker } from './sounds';
 import { Tips } from './tips';
+import { World } from './world';
 
 /** The page before the base: sign in, enlist and reset. */
 export function Gate({
@@ -26,8 +27,9 @@ export function Gate({
 }) {
   const { data } = useNotices();
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col px-4 pt-8 pb-2 sm:pt-[12dvh]">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col px-4 pt-[22dvh] pb-2 sm:pt-[12dvh]">
+      <World place="gate" />
+      <header className="mb-3 flex flex-wrap items-start justify-between gap-x-4 bg-panel px-6 py-3">
         <div>
           <p className="font-stencil text-heading">{words.brand.name}</p>
           <p className="text-small text-dust">{words.brand.line}</p>
@@ -47,7 +49,7 @@ export function Gate({
         )}
         {children}
       </main>
-      {below && <div className="mt-4">{below}</div>}
+      {below && <div className="mt-3 bg-panel px-6 py-3">{below}</div>}
       {/* Under everything else, so that a tip that arrives late never moves the form. */}
       <div className="mt-auto pt-8">
         {tips && <Tips />}

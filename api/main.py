@@ -12,6 +12,8 @@ from modules.exports.routes import router as export_routes
 from modules.hq.control_routes import router as control_routes
 from modules.hq.look import look_app
 from modules.hq.routes import router as hq_routes
+from modules.missions.routes import mine as service_routes
+from modules.missions.routes import router as mission_routes
 from modules.projects.routes import router as project_routes
 from modules.rule_pack.routes import router as rule_routes
 
@@ -25,7 +27,7 @@ app = FastAPI(
     redoc_url=None,
 )
 requests.install(app)
-PROJECT = [project_routes, file_routes, document_routes, rule_routes, export_routes]
-for router in (core_routes, *PROJECT, hq_routes, control_routes):
+PROJECT = [project_routes, file_routes, document_routes, rule_routes, export_routes, mission_routes]
+for router in (core_routes, service_routes, *PROJECT, hq_routes, control_routes):
     app.include_router(router)
 app.mount("/api/look", look_app(PROJECT))

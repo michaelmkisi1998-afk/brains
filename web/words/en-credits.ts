@@ -1,0 +1,61 @@
+/** Who made what the game world is built from. Their licences ask us to name them. Part of en.ts. */
+export const credits = {
+  title: 'Art credits',
+  line: 'The artists whose work is in the BRAINS world',
+  link: 'Art credits',
+  changed: 'What we changed',
+  licence: 'Creative Commons Attribution 4.0',
+  licenceNote: 'The works below are used under this licence, unless the line says otherwise.',
+  rest: 'The sky, ground, walls and other scenery are from Poly Haven, and are free of rights. The lettering on the uniforms is Archivo by Omnibus-Type, under the SIL Open Font License. The carbine, head covering, hangar and all sounds are our own.',
+  works: [
+    {
+      what: 'War robot',
+      name: 'Yellow Heavy Robot 8K',
+      by: 'Martark (@adyatttt)',
+      at: 'https://sketchfab.com/3d-models/8fe08c70a9e1479e8d35d47e68b15afc',
+      changed: 'New paint, dirt, soot and dimmer lamps',
+    },
+    {
+      what: 'Soldier',
+      name: 'S.W.A.T. Operator, remaster',
+      by: 'SpatialNeglect',
+      at: 'https://sketchfab.com/3d-models/f6923917c8014578b1c1cb2b4c249268',
+      changed: 'New colours, head covering, carbine and name panels',
+    },
+    {
+      what: 'Gloves',
+      name: '',
+      by: 'bobeer',
+      at: 'https://sketchfab.com/3d-models/3b321da343714e9597e3e86af8a0a7a6',
+      changed: 'New colours',
+    },
+    {
+      what: 'Night goggles',
+      name: '',
+      by: 'VassKacsoHunor',
+      at: 'https://sketchfab.com/3d-models/632dac677c02447abf205f503c50613e',
+      changed: 'New colours',
+    },
+    {
+      what: 'Helmet',
+      name: '',
+      by: 'Simon Coenen',
+      at: 'https://sketchfab.com/3d-models/ad5de2de22af429cbcaf2a96e3520b80',
+      changed: 'New colours',
+    },
+    {
+      what: 'Uniform',
+      name: '',
+      by: 'Bzovius',
+      at: 'https://sketchfab.com/3d-models/66df4b2856194d40a546afe2d1d77cfe',
+      changed: 'Pattern taken off, new colours',
+    },
+    {
+      what: 'Boots',
+      name: '',
+      by: 'Albin',
+      at: 'https://blendswap.com/blend/18191',
+      changed: 'New colours',
+    },
+  ],
+} as const;
