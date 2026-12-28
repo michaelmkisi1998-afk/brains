@@ -11,8 +11,9 @@ from fastapi import APIRouter, Depends, Query
 from core import jobs, two_step
 from core.access import AsOwner, Database, FromVisitor, InHq, Person, from_schedule
 from core.account_schemas import Message
-from modules.hq import logins, people, purge
+from modules.hq import book, logins, people, purge
 from modules.hq.logins import Which
+from modules.hq.look import View
 from modules.hq.schemas import (
     ActionShown,
     Ban,
@@ -23,13 +24,15 @@ from modules.hq.schemas import (
     Remove,
     SetAdmin,
 )
+from modules.projects import service as projects
+from modules.projects.schemas import ProjectList, ProjectShown
 
 router = APIRouter(prefix="/api")
 PERSON = "/v1/hq/people/{person_id}"
 Typed = Annotated[str, Query(max_length=200)]
 
 
-def _confirm(db: Database, person: Person, code: str, visitor: FromVisitor) -> None:
+def confirm(db: Database, person: Person, code: str, visitor: FromVisitor) -> None:
     """Always first. If the code is wrong, only that is saved, and nothing else has happened."""
     two_step.enter(db, person.user, person.session, code, visitor)
 
@@ -65,9 +68,15 @@ def show_person(person_id: UUID, _: InHq, db: Database) -> PersonShown:
     return people.show(db, person_id)
 
 
+@router.get(PERSON + "/projects")
+def projects_of(person_id: UUID, _: AsOwner, view: View) -> ProjectList:
+    rows = projects.every_one_of(view, person_id)
+    return ProjectList(items=[ProjectShown.model_validate(p) for p in rows], next=None)
+
+
 @router.post(PERSON + "/ban")
 def ban(person_id: UUID, body: Ban, me: InHq, db: Database, visitor: FromVisitor) -> PersonShown:
-    _confirm(db, me, body.code, visitor)
+    confirm(db, me, body.code, visitor)
     people.ban(db, me.user, person_id, body.reason, body.show_reason)
     return people.show(db, person_id)
 
@@ -82,7 +91,7 @@ def undo_ban(person_id: UUID, me: InHq, db: Database) -> PersonShown:
 def remove(
     person_id: UUID, body: Remove, me: AsOwner, db: Database, visitor: FromVisitor
 ) -> PersonShown:
-    _confirm(db, me, body.code, visitor)
+    confirm(db, me, body.code, visitor)
     people.remove(db, me.user, person_id, body.full_name, body.reason)
     return people.show(db, person_id)
 
@@ -97,7 +106,7 @@ def undo_remove(person_id: UUID, me: AsOwner, db: Database) -> PersonShown:
 def set_admin(
     person_id: UUID, body: SetAdmin, me: AsOwner, db: Database, visitor: FromVisitor
 ) -> PersonShown:
-    _confirm(db, me, body.code, visitor)
+    confirm(db, me, body.code, visitor)
     people.set_admin(db, me.user, person_id, body.admin)
     return people.show(db, person_id)
 
@@ -116,9 +125,9 @@ def send_reset(person_id: UUID, me: InHq, db: Database) -> Message:
 
 @router.get("/v1/hq/logbook")
 def logbook(_: InHq, db: Database, cursor: UUID | None = None, limit: int = 50) -> Logbook:
-    rows, more = people.logbook(db, cursor, limit)
+    rows, more = book.every(db, cursor, limit)
     ids = {id for event, _reason in rows for id in (event.actor_user_id, event.target_id) if id}
-    known = people.names(db, ids)
+    known = book.names(db, ids)
     items = [
         ActionShown(
             id=event.id,

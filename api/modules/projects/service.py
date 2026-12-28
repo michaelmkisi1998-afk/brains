@@ -64,6 +64,19 @@ def enter(db: Session, user: User, id: UUID) -> Project:
     return project
 
 
+def any_one(db: Session, id: UUID) -> Project | None:
+    """For HQ only, after its own check, on the connection that cannot write."""
+    return db.scalar(select(Project).where(Project.id == id, Project.status != "deleted"))
+
+
+def every_one_of(db: Session, user: UUID) -> list[Project]:
+    """For HQ only, as above. All projects that this person owns now."""
+    query = select(Project).join(ProjectMember, ProjectMember.project_id == Project.id)
+    query = query.where(ProjectMember.user_id == user, ProjectMember.revoked_at.is_(None))
+    query = query.where(ProjectMember.role == "owner", Project.status != "deleted")
+    return list(db.scalars(query.order_by(Project.created_at.desc(), Project.id.desc())))
+
+
 def in_project(project_id: UUID, person: SignedIn, db: Database) -> Project:
     """Every route with a project in its address uses this check, in every module."""
     return enter(db, person.user, project_id)

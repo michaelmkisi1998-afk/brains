@@ -11,7 +11,7 @@ from fastapi import Depends, Header, Request, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from core import two_step
+from core import switches, two_step
 from core.database import after_commit, transaction, work_as
 from core.login_records import Visitor
 from core.models import SignIn, User
@@ -23,13 +23,13 @@ from core.settings import settings
 SEEN_EVERY = timedelta(minutes=2)
 
 
-def _open_database() -> Generator[Session]:
+def open_database() -> Generator[Session]:
     with transaction() as db:
         yield db
 
 
 # "function" saves before the answer is sent, so nobody is told "done" too early.
-Database = Annotated[Session, Depends(_open_database, scope="function")]
+Database = Annotated[Session, Depends(open_database, scope="function")]
 
 
 DEVICE_DAYS = 400  # The longest that browsers keep a cookie.
@@ -101,6 +101,8 @@ def signed_in(person: RightPassword, db: Database) -> Person:
     """A person with two-step sign-in on is not signed in until they enter a code."""
     if person.user.totp_on_at and not person.session.two_step_at:
         raise _signed_out()
+    if (message := switches.now(db).maintenance) and not person.user.is_admin:
+        raise Problem(503, "maintenance", "BRAINS is closed for a short time", message, wait=300)
     work_as(db, user=person.user.id)
     if person.session.last_seen_at < datetime.now(UTC) - SEEN_EVERY:
         after_commit(db, lambda: _seen(person.session.id))

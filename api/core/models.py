@@ -260,6 +260,63 @@ class ErrorEvent(Row):
     fingerprint: Mapped[str]
 
 
+class AppSetting(ChangingRow):
+    """A switch for the whole app, changed in HQ."""
+
+    __tablename__ = "app_settings"
+    __table_args__ = (Index("uq_app_settings_name", "name", unique=True),)
+
+    name: Mapped[str]
+    value: Mapped[Any] = mapped_column(JSONB)
+    changed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class Invitation(Row):
+    __tablename__ = "invitations"
+    __table_args__ = (Index("uq_invitations_email", "email", unique=True),)
+
+    email: Mapped[str]
+    invited_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class Tip(ChangingRow):
+    """One plain sentence that passes at sign-in and on loading screens."""
+
+    __tablename__ = "tips"
+    __table_args__ = (Index("ix_tips_q1", "position", "id"),)
+
+    text_en: Mapped[str]
+    text_sw: Mapped[str | None]
+    position: Mapped[int]
+    is_on: Mapped[bool] = mapped_column(server_default=text("true"))
+
+
+class Announcement(Row):
+    """A message from HQ to everyone, until it is ended."""
+
+    __tablename__ = "announcements"
+    __table_args__ = (
+        Index("ix_announcements_p1", "created_at", postgresql_where=text("ended_at is null")),
+    )
+
+    text: Mapped[str]
+    made_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(Moment)
+
+
+class SupportRequest(ChangingRow):
+    __tablename__ = "support_requests"
+    __table_args__ = (
+        Index("ix_support_requests_q1", "user_id", "created_at"),
+        Index("ix_support_requests_p1", "created_at", postgresql_where=text("status = 'open'")),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    message: Mapped[str]
+    answer: Mapped[str | None]
+    status: Mapped[str] = mapped_column(server_default="open")
+
+
 class RecoveryCode(Row):
     __tablename__ = "recovery_codes"
     __table_args__ = (Index("uq_recovery_codes_1", "user_id", "code_hash", unique=True),)

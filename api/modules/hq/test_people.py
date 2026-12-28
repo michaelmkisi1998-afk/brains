@@ -1,64 +1,23 @@
 """Ban, remove, undo, and who may do what. Codes come from a phone app that each boss has."""
 
-from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import datetime
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from pyotp.totp import TOTP
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import ProgrammingError
 
-from conftest import OWNER_URL, PASSWORD, Browser, Post, Researcher
+from conftest import PASSWORD, Boss, Browser, Post, Researcher
 from core import store
 from core.database import engine, new_id
-from core.owner import mark_owner
-from core.settings import settings
+from core.settings import PrivacySettings, settings
 
 pytestmark = pytest.mark.database
 PEOPLE = "/api/v1/hq/people"
 SIGN_IN = "/api/v1/auth/sign-in"
 WHY = "Copied another thesis"
-
-
-class Boss:
-    """The owner or an admin. Gives a new code each time, as the phone does every 30 seconds."""
-
-    def __init__(self, client: TestClient, owner: Engine) -> None:
-        self.client, self.database = client, owner
-        self.id = client.get("/api/v1/me").json()["id"]
-        secret = client.post("/api/v1/auth/two-step/start", json={"password": PASSWORD}).json()[
-            "secret"
-        ]
-        self.phone = TOTP(secret)
-        code = {"code": self.phone.now()}
-        assert client.post("/api/v1/auth/two-step/turn-on", json=code).status_code == 200
-
-    def code(self) -> str:
-        with self.database.begin() as c:
-            c.execute(text("UPDATE users SET totp_last_step = 0 WHERE id = :i"), {"i": self.id})
-        return self.phone.now()
-
-    def do(self, person: str, action: str, **body: object) -> Response:
-        needs_code = action in ("ban", "remove", "admin")
-        body |= {"code": self.code()} if needs_code else {}
-        kept = {"json": body} if body else {}
-        return self.client.post(f"{PEOPLE}/{person}/{action}", **kept)  # pyright: ignore[reportArgumentType]
-
-
-@pytest.fixture
-def boss(owner: Engine, researcher: Researcher) -> Iterator[Boss]:
-    with owner.begin() as c:
-        c.execute(text("UPDATE users SET is_owner = false, is_admin = false"))
-        c.execute(text("DELETE FROM login_events"))
-    email = f"boss-{datetime.now(UTC).timestamp()}@example.com"
-    made = Boss(researcher(email), owner)
-    mark_owner(OWNER_URL, email)
-    yield made
-    with owner.begin() as c:
-        c.execute(text("UPDATE users SET is_owner = false, is_admin = false"))
 
 
 def id_of(client: TestClient) -> str:
@@ -273,6 +232,12 @@ def test_after_30_days_the_account_and_its_work_are_gone(
                 {"i": files[name], "p": places[name], "k": f"files/{places[name]}/{files[name]}"},
             )
     ids = {"kept": id_of(kept), "gone": id_of(gone)}
+    given = gone.post("/api/v1/projects", json={"title": "given", "starting_point": "topic"})
+    with owner.begin() as c:  # Handed to someone else, so it must stay.
+        c.execute(
+            text("UPDATE project_members SET revoked_at = now() WHERE project_id = :p"),
+            {"p": given.json()["id"]},
+        )
     for id in ids.values():
         boss.do(id, "remove", reason=WHY, full_name="Amina Mfano")
 
@@ -292,8 +257,10 @@ def test_after_30_days_the_account_and_its_work_are_gone(
     assert boss.client.get(f"{PEOPLE}/{ids['gone']}").json()["status"] == "removed"
     clean_up(31)
     with owner.connect() as c:
-        left = c.execute(text("SELECT title FROM projects WHERE title IN ('kept', 'gone')"))
-        assert left.scalars().all() == ["kept"]
+        left = c.execute(
+            text("SELECT title FROM projects WHERE title IN ('kept', 'gone', 'given')")
+        )
+        assert set(left.scalars()) == {"kept", "given"}
         row = c.execute(text("SELECT * FROM users WHERE id = :i"), {"i": ids["gone"]}).one()
         assert (row.status, row.email, row.full_name, row.password_hash) == ("closed",) + (
             None,
@@ -347,7 +314,7 @@ def test_the_database_itself_refuses_what_the_app_should_never_ask(
 def test_the_deletion_role_can_only_blank(boss: Boss, researcher: Researcher) -> None:
     id = id_of(researcher("blank@example.com"))
     blank = "status = 'closed', password_hash = NULL, full_name = NULL, totp_secret_enc = NULL"
-    private = create_engine(settings().privacy_url.get_secret_value())
+    private = create_engine(PrivacySettings().privacy_url.get_secret_value())  # pyright: ignore[reportCallIssue]
     try:
         for change in (f"{blank}, email = NULL", "full_name = 'Someone Else'"):
             with private.connect() as c, pytest.raises(ProgrammingError, match="permission denied"):

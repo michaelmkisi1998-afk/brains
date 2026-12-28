@@ -12,12 +12,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from core import jobs, login_records, mail
+from core import jobs, login_records, mail, switches
 from core.account_schemas import SignUp
 from core.activity import write_down
 from core.database import new_id, transaction
 from core.login_records import Visitor
-from core.models import BlockedDevice, Job, OneTimeToken, SignIn, User
+from core.models import BlockedDevice, Invitation, Job, OneTimeToken, SignIn, User
 from core.problems import Problem
 from core.queue import count
 from core.security import (
@@ -49,6 +49,7 @@ def sign_up(db: Session, body: SignUp, visitor: Visitor) -> None:
             "New accounts cannot be made on this device",
             action="Contact BRAINS support.",
         )
+    _may_join(db, email)
     if reason := weakness(body.password, email):
         raise Problem(422, "weak_password", "Choose a stronger password", reason)
     hashed = hash_password(body.password)  # Always done, so time reveals nothing.
@@ -58,6 +59,21 @@ def sign_up(db: Session, body: SignUp, visitor: Visitor) -> None:
     if made:
         write_down(db, "account.made", actor=made, target=("user", made))
     _email(db, email, "sign_up")
+
+
+def _may_join(db: Session, email: str) -> None:
+    joining = switches.now(db).new_accounts
+    if joining == "closed":
+        raise Problem(403, "joining_closed", "BRAINS is not taking new accounts just now")
+    if joining == "invitation" and not db.scalar(
+        select(Invitation.id).where(Invitation.email == email)
+    ):
+        raise Problem(
+            403,
+            "joining_by_invitation",
+            "New accounts are by invitation just now",
+            action="Use the email address that was invited.",
+        )
 
 
 def _email(db: Session, email: str, why: str) -> None:

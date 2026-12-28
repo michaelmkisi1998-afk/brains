@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from core import files, jobs
+from core import files, jobs, switches
 from core.activity import write_down
 from core.database import new_id, transaction
 from core.models import Job
@@ -62,6 +62,7 @@ def _making(id: UUID) -> str:
 
 def make(db: Session, project: UUID, user: UUID, document: UUID) -> Package:
     """Saves the document as it is now, and makes the files from that saved version."""
+    switches.need(db, "exports")
     version, found = documents.snapshot(db, project, user, document, "Before an export")
     waiting = select(Package).where(
         Package.project_id == project,

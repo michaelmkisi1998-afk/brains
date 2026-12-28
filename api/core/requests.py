@@ -112,7 +112,10 @@ def _refusal(request: Request) -> Problem | None:
 
 def install(app: FastAPI) -> None:
     app.add_middleware(RequestGuard)
+    answer_errors(app)
 
+
+def answer_errors(app: FastAPI) -> None:
     @app.exception_handler(Problem)
     def expected(_: Request, error: Problem) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
         return _answer(error)

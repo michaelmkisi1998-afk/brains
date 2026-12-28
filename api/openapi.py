@@ -8,6 +8,7 @@ NEEDED = {
     "ENVIRONMENT": "local",
     "WEB_ADDRESS": "http://localhost:3000",
     "DATABASE_URL": "postgresql+psycopg://nobody@localhost/none",
+    "VIEW_URL": "postgresql+psycopg://nobody@localhost/none",
     "REDIS_URL": "redis://localhost",
     "ENCRYPTION_KEY": "none",
     "SCHEDULE_SECRET": "none",

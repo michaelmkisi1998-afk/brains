@@ -2,9 +2,10 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from core.account_schemas import Code
+from core.bodies import Body
 
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
 
@@ -88,3 +89,143 @@ class ActionShown(BaseModel):
 class Logbook(BaseModel):
     items: list[ActionShown]
     next: UUID | None
+
+
+# Controls
+
+
+class SetSwitch(Code):
+    value: str | bool
+
+
+class Invited(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    email: str
+    created_at: datetime
+
+
+class InvitedList(BaseModel):
+    items: list[Invited]
+
+
+class TipText(Body):
+    text_en: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    text_sw: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+        | None
+    ) = None
+    position: Annotated[int, Field(ge=0, le=10_000)]
+    is_on: bool = True
+
+
+class TipShown(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    text_en: str
+    text_sw: str | None
+    position: int
+    is_on: bool
+
+
+class TipList(BaseModel):
+    items: list[TipShown]
+
+
+class NewAnnouncement(Code):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+class AnnouncementShown(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    text: str
+    created_at: datetime
+    ended_at: datetime | None
+
+
+class AnnouncementList(BaseModel):
+    items: list[AnnouncementShown]
+
+
+Long = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+
+
+class AskForHelp(Body):
+    message: Long
+
+
+class Answer(Body):
+    answer: Long
+
+
+class RequestShown(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    user_id: UUID
+    full_name: str | None = None
+    message: str
+    answer: str | None
+    status: Literal["open", "closed"]
+    created_at: datetime
+
+
+class RequestList(BaseModel):
+    items: list[RequestShown]
+
+
+class Notices(BaseModel):
+    """What everyone may see, also before signing in."""
+
+    new_accounts: Literal["open", "invitation", "closed"]
+    maintenance: str
+    world: Literal["full", "light", "still"]
+    tips: list[TipShown]
+
+
+class JobShown(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    kind: str
+    status: str
+    attempts: int
+    error_type: str | None
+    error_detail: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class FaultShown(BaseModel):
+    """The same fault, counted. Never what a person typed."""
+
+    source: str
+    message: str
+    times: int
+    last_at: datetime
+
+
+class Engine(BaseModel):
+    waiting: int
+    stuck: int
+    """Waiting for more than 15 minutes."""
+    running: int
+    failed_today: int
+    jobs: list[JobShown]
+    """The newest that failed, wait or run."""
+    faults: list[FaultShown]
+    storage_bytes: int
+    last_backup_at: datetime | None
+    """Nothing until backups are set up, when BRAINS goes live."""
+
+
+class Summary(BaseModel):
+    researchers: int
+    active_this_week: int
+    faults_today: int
+    stuck_jobs: int
+    open_requests: int

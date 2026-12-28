@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     """Where people open BRAINS, such as http://localhost:3000. Also the only allowed origin."""
     database_url: SecretStr
     """Must use the brains_app role."""
-    privacy_url: SecretStr
-    """The same database as the brains_privacy role, which deletes what a person left behind."""
+    view_url: SecretStr
+    """The same database as the brains_viewer role, which can look at a project but not write."""
     redis_url: SecretStr
     encryption_key: SecretStr
     """32 random bytes in base64."""
@@ -51,6 +51,15 @@ class OwnerSettings(BaseSettings):
 
     migration_url: SecretStr
     owner_email: SecretStr = SecretStr("")
+
+
+class PrivacySettings(BaseSettings):
+    """For the worker only. The web-facing API must not even have this password."""
+
+    model_config = SettingsConfigDict(env_prefix="BRAINS_", env_file=ENV_FILE, extra="ignore")
+
+    privacy_url: SecretStr
+    """The same database as the brains_privacy role, which deletes what a person left behind."""
 
 
 @lru_cache

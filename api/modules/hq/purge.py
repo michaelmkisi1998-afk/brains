@@ -14,13 +14,17 @@ from sqlalchemy.orm import Session
 from core import jobs, store
 from core.activity import write_down
 from core.models import Job, User
-from core.settings import settings
+from core.settings import PrivacySettings
 from modules.hq.people import UNDO_FOR
 
 log = logging.getLogger(__name__)
 KIND = "purge_accounts"
 
-THEIRS = "SELECT project_id FROM project_members WHERE user_id = :u AND role = 'owner'"
+THEIRS = (
+    "SELECT project_id FROM project_members "
+    "WHERE user_id = :u AND role = 'owner' AND revoked_at IS NULL"
+)
+"""Not a project that was handed to someone else."""
 ROWS = (
     f"DELETE FROM projects WHERE id IN ({THEIRS})",  # noqa: S608
     "DELETE FROM project_members WHERE user_id = :u",
@@ -41,7 +45,7 @@ ROWS = (
 @lru_cache
 def _engine() -> Engine:
     return create_engine(
-        settings().privacy_url.get_secret_value(),
+        PrivacySettings().privacy_url.get_secret_value(),  # pyright: ignore[reportCallIssue]
         pool_pre_ping=True,
         hide_parameters=True,
         connect_args={"prepare_threshold": None},

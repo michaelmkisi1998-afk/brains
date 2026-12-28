@@ -9,6 +9,8 @@ from core.settings import settings
 from modules.documents.document_routes import router as document_routes
 from modules.documents.routes import router as file_routes
 from modules.exports.routes import router as export_routes
+from modules.hq.control_routes import router as control_routes
+from modules.hq.look import look_app
 from modules.hq.routes import router as hq_routes
 from modules.projects.routes import router as project_routes
 from modules.rule_pack.routes import router as rule_routes
@@ -23,10 +25,7 @@ app = FastAPI(
     redoc_url=None,
 )
 requests.install(app)
-app.include_router(core_routes)
-app.include_router(project_routes)
-app.include_router(file_routes)
-app.include_router(document_routes)
-app.include_router(rule_routes)
-app.include_router(export_routes)
-app.include_router(hq_routes)
+PROJECT = [project_routes, file_routes, document_routes, rule_routes, export_routes]
+for router in (core_routes, *PROJECT, hq_routes, control_routes):
+    app.include_router(router)
+app.mount("/api/look", look_app(PROJECT))

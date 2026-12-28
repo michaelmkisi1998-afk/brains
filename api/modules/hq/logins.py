@@ -7,7 +7,7 @@ from sqlalchemy import exists, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
 from core.models import LoginEvent, SignIn, User
-from modules.hq.people import like, page
+from modules.hq.book import like, page
 from modules.hq.schemas import LoginRecord, LoginRecords
 
 Which = Literal["all", "failed", "now"]
