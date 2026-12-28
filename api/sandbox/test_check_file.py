@@ -6,6 +6,7 @@ import time
 import zipfile
 import zlib
 from pathlib import Path
+from typing import Any
 
 import check_file
 import pytest
@@ -131,7 +132,10 @@ RELS = (
 
 def linked(kind: str, target: str, mode: str = "External") -> bytes:
     return made.small_word(
-        {"word/_rels/settings.xml.rels": RELS.format(kind, target, mode).encode()}
+        {
+            "word/settings.xml": b"<s/>",
+            "word/_rels/settings.xml.rels": RELS.format(kind, target, mode).encode(),
+        }
     )
 
 
@@ -189,9 +193,8 @@ def test_a_file_that_loads_from_elsewhere_is_refused(kind: str, target: str) -> 
 
 
 def text(inside: str) -> bytes:
-    return made.small_word(
-        {"word/footnotes.xml": f'<w:p xmlns:w="w" xmlns:r="r">{inside}</w:p>'.encode()}
-    )
+    spaces = f'xmlns:w="{check_file.WORDS[0]}" xmlns:r="r" xmlns:x="x" xmlns:y="y"'
+    return made.small_word({"word/footnotes.xml": f"<w:p {spaces}>{inside}</w:p>".encode()})
 
 
 def field(*codes: str) -> str:
@@ -211,7 +214,9 @@ def field(*codes: str) -> str:
         field(' INCLUDEPICTURE "https://example.com/a.png" \\* MERGEFORMATINET '),
         field(' HYPERLINK "https://www.udsm.ac.tz/" \\l "top" '),
         field(' LINK Excel.Sheet.12 "C:\\\\Data\\\\a.xlsx" "Sheet1!R1C1:R5C4" \\a \\f 5 '),
-        field(" IF ", field(" PAGE "), " = 1 "),
+        field(" IF </w:instrText></w:r>" + field(" PAGE ") + "<w:r><w:instrText> = 1 "),
+        field(" = </w:instrText></w:r>" + field(" PAGE ") + "<w:r><w:instrText> - 1 "),
+        f"<x:Choice>{field(' PAGE ')}</x:Choice><x:Fallback>{field(' PAGE ')}</x:Fallback>",
         "<w:t>DDEAUTO</w:t>",
     ],
 )
@@ -225,6 +230,20 @@ def test_ordinary_fields_are_accepted(inside: str) -> None:
         field(' DDEAUTO c:\\\\windows\\\\system32\\\\cmd.exe "/k" '),
         field(" DD", "EAU", "TO x y "),
         field("dde x y"),
+        field('DDE"x" y'),
+        field('DD</w:instrText><x:fldChar w:fldCharType="separate"/><w:instrText>E x y'),
+        field("DD</w:instrText><x:instrText>zz</x:instrText><w:instrText>E x y"),
+        field("DD</w:instrText><w:delInstrText>zz</w:delInstrText><w:instrText>E x y"),
+        field("</w:instrText><w:delInstrText>DDE x y</w:delInstrText><w:instrText>"),
+        field("DD<x:Choice><w:instrText>zz</w:instrText></x:Choice>E x y")
+        .replace("DD<x:Choice>", "DD</w:instrText><x:Choice>")
+        .replace("</x:Choice>E", "</x:Choice><w:instrText>E"),
+        '<w:fldSimple x:instr="PAGE" w:instr="DDE x y" y:instr="PAGE"/>',
+        '<w:fldChar w:fldCharType="begin"/>'
+        + field(" QUOTE 68 ")
+        + "<w:instrText> x y</w:instrText>",
+        field(' HYPERLINK "%5C%5Cevil.example%5Ca" '),
+        field(" INCLUDETEXT \\c\\\\evil.example\\a "),
         field("DD</w:instrText><w:t>x</w:t><w:instrText>E x y"),
         '<w:fldSimple w:instr=" DDE x y "/>',
         '<w:fldChar w:fldCharType="begin"/><w:instrText>DDE x y</w:instrText>',
@@ -252,11 +271,23 @@ def test_a_link_to_click_cannot_be_opened_as_a_template() -> None:
         "word/_rels/settings.xml.rels": RELS.format(
             "hyperlink", "https://evil.example/a.dotm", "External"
         ).encode(),
-        "word/settings.xml": b'<w:s xmlns:w="w" xmlns:r="r"><w:attachedTemplate r:id="r1"/></w:s>',
+        "word/settings.xml": b'<w:s xmlns:w="w" xmlns:r="r" xmlns:q="q">'
+        b'<w:attachedTemplate r:id="r1" q:id="r9"/></w:s>',
     }
     with pytest.raises(Refused) as got:
         check_word(made.small_word(parts))
     assert got.value.reason == "remote"
+
+
+def test_a_list_of_links_must_say_whose_it_is() -> None:
+    links = RELS.format("hyperlink", "https://example.com/", "External").encode()
+    for name, reason in (
+        ("word/document.xml.rels", "names"),
+        ("word/_rels/other.dat.rels", "remote"),
+    ):
+        with pytest.raises(Refused) as got:
+            check_word(made.small_word({name: links}))
+        assert got.value.reason == reason
 
 
 def test_a_word_part_must_be_called_xml() -> None:
@@ -308,6 +339,74 @@ def test_the_total_is_limited_even_when_each_part_is_small(monkeypatch: pytest.M
     check_word(made.small_word(parts))
     with pytest.raises(Refused, match="bomb"):
         check_word(made.small_word(parts | {"word/3.bin": b"a" * 1000}))
+
+
+def test_a_small_file_cannot_unpack_to_a_huge_one() -> None:
+    parts = {f"word/{n}.bin": bytes(9 * check_file.MB) for n in range(5)}
+    check_word(made.small_word(parts))
+    with pytest.raises(Refused, match="bomb"):
+        check_word(made.small_word(parts | {"word/6.bin": bytes(9 * check_file.MB)}))
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (b"MZ\x90", "nested"),
+        (b"\x7fELF", "nested"),
+        (made.OLE + "_vba_Project".encode("utf-16-le"), "macros"),
+        (made.OLE + "EncryptedPackage".encode("utf-16-le"), "encrypted"),
+    ],
+)
+def test_programs_and_locked_parts_are_refused(content: bytes, reason: str) -> None:
+    with pytest.raises(Refused, match=reason):
+        check_word(made.small_word({"word/a.bin": content}))
+
+
+def test_nothing_hides_between_the_parts() -> None:
+    good = made.small_word()
+    second = good.find(b"PK\x03\x04", 4)
+    list_at = good.find(b"PK\x01\x02")
+    end = good.rfind(b"PK\x05\x06")
+
+    def push(at: int, *, entry: int | None, start: int = 5) -> bytes:
+        """Adds 5 bytes at one place, and corrects the addresses after it."""
+        data = bytearray(good)
+        if entry is not None:
+            old = int.from_bytes(data[entry + 42 : entry + 46], "little")
+            data[entry + 42 : entry + 46] = (old + 5).to_bytes(4, "little")
+        data[end + 16 : end + 20] = (list_at + start).to_bytes(4, "little")
+        return bytes(data[:at] + b"extra" + data[at:])
+
+    last = good.find(b"PK\x01\x02", list_at + 4)
+    check_word(good)
+    for data in (
+        push(second, entry=last),
+        push(list_at, entry=None),
+        push(end, entry=None, start=0),
+    ):
+        with pytest.raises(Refused, match="broken"):
+            check_word(data)
+
+
+def test_a_stream_that_gives_its_size_afterwards_is_accepted() -> None:
+    class Pipe(io.RawIOBase):
+        """Cannot go back, so the size is written after each part."""
+
+        def __init__(self) -> None:
+            self.data = b""
+
+        def writable(self) -> bool:
+            return True
+
+        def write(self, b: Any) -> int:
+            self.data += bytes(b)
+            return len(b)
+
+    pipe = Pipe()
+    with zipfile.ZipFile(io.BytesIO(made.small_word())) as old, zipfile.ZipFile(pipe, "w") as new:
+        for name in old.namelist():
+            new.writestr(name, old.read(name))
+    check_word(pipe.data)
 
 
 def _list(folder: Path, name: str, made_at: float) -> None:

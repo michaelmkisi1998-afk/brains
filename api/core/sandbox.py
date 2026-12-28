@@ -25,6 +25,8 @@ TO_PDF = (
 VIRUS_LIST = "type=volume,source=brains_clamav,target=/var/lib/clamav,readonly,volume-nocopy"
 """Refreshed by "npm run virus-list", which never sees an uploaded file."""
 CHECK = 'exec timeout --kill-after=5 "$1" python3 -I /opt/check_file.py "$2"'
+READ = 'exec timeout --kill-after=5 "$1" python3 -I /opt/brains/sandbox/read_file.py "$2" "$1"'
+MOST_CONTENT = 64 * 1024 * 1024
 
 FileType = Literal["docx", "pdf"]
 Reason = Literal[
@@ -33,6 +35,7 @@ Reason = Literal[
     "broken",
     "encrypted",
     "macros",
+    "active",
     "remote",
     "bomb",
     "nested",
@@ -148,3 +151,12 @@ def check_file(data: bytes, type: FileType, seconds: int = 240) -> Reason | None
     if answer.result == "no_definitions":
         raise NoVirusList("Run: npm run virus-list")
     return answer.reason
+
+
+def read_file(data: bytes, type: FileType, seconds: int = 900) -> bytes:
+    """The words, tables and pictures of a file, as JSON that nobody has checked yet.
+
+    Use modules.documents.importer, which checks it. A file with typed words gets 5 minutes, and
+    only one with scanned pages gets all of `seconds`.
+    """
+    return _run(READ, data, seconds, type, most=MOST_CONTENT)

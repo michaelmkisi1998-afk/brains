@@ -39,6 +39,7 @@ ARCHIVES = (
     *(b"PK\x03\x04", b"PK\x05\x06", b"Rar!", b"7z\xbc\xaf\x27\x1c", b"\x1f\x8b\x08"),
     *(b"BZh", b"\xfd7zXZ", b"MSCF", b"\x28\xb5\x2f\xfd", b"LZIP"),
 )
+PROGRAMS = (b"MZ", b"\x7fELF")
 OFFICE_INSIDE = (".xlsx", ".docx", ".pptx")
 """Word keeps the numbers behind a chart as a small workbook."""
 SHRUNK_DRAWINGS = (".emz", ".wmz")
@@ -55,12 +56,12 @@ class Refused(Exception):
 class Budget:
     """How much one upload may unpack to, counting the files inside it."""
 
-    def __init__(self) -> None:
-        self.used = 0
+    def __init__(self, packed: int) -> None:
+        self.used, self.packed = 0, packed
 
     def spend(self, new: int, unpacked: int, packed: int) -> None:
         self.used += new
-        if self.used > MOST_UNPACKED:
+        if self.used > MOST_UNPACKED or self.used > max(5 * SMALL, MOST_RATIO * self.packed):
             raise Refused("bomb")
         if unpacked > SMALL and unpacked > MOST_RATIO * max(packed, 1):
             raise Refused("bomb")
@@ -71,7 +72,7 @@ def check_word(data: bytes) -> None:
         raise Refused("encrypted" if _utf16("EncryptedPackage") in data else "old_word")
     if not data.startswith(b"PK\x03\x04"):
         raise Refused("wrong_type")
-    names, types = _check_archive(data, Budget(), inside=False)
+    names, types = _check_archive(data, Budget(len(data)), inside=False)
     main = [part for part, kind in types.items() if kind.endswith(WORD)]
     if not main:
         raise Refused("wrong_type")
@@ -92,12 +93,13 @@ def _check_archive(data: bytes, budget: Budget, *, inside: bool) -> tuple[set[st
                 if part.filename == "[Content_Types].xml":
                     types = _types(content)
                 elif name.endswith(".rels"):
-                    to_click[name.replace("_rels/", "").removesuffix(".rels")] = _links(content)
+                    to_click[_owner(name)] = _links(content)
                 elif name.endswith(".xml"):
                     opened[name] = _opened(content)
                 _check_part(name, content, budget, inside=inside)
-            if any(ids & opened.get(name, set()) for name, ids in to_click.items()):
-                raise Refused("remote")
+            for name, ids in to_click.items():
+                if ids and (name not in opened or ids & opened[name]):
+                    raise Refused("remote")
             return {p.filename for p in parts}, types
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, struct.error) as error:
         raise Refused("broken") from error
@@ -115,7 +117,16 @@ def _open(data: bytes) -> zipfile.ZipFile:
         raise Refused("broken")
     archive = zipfile.ZipFile(io.BytesIO(data))
     parts = archive.infolist()
-    if len(parts) != count or not parts or min(p.header_offset for p in parts) != 0:
+    if len(parts) != count:
+        raise Refused("broken")
+    at, gaps = 0, (0,)
+    for part in sorted(parts, key=lambda p: p.header_offset):
+        if part.header_offset - at not in gaps:
+            raise Refused("broken")
+        name, extra = struct.unpack_from("<HH", data, part.header_offset + 26)
+        at = part.header_offset + 30 + name + extra + part.compress_size
+        gaps = (0, 12, 16, 20, 24) if part.flag_bits & 8 else (0,)  # Its size may follow it.
+    if start - at not in gaps:
         raise Refused("broken")
     return archive
 
@@ -174,6 +185,14 @@ def _types(xml: bytes) -> dict[str, str]:
     return found
 
 
+def _owner(name: str) -> str:
+    """The part whose links these are: word/_rels/document.xml.rels is about word/document.xml."""
+    folder, _, file = name.rpartition("/")
+    if folder.rpartition("/")[2] != "_rels":
+        raise Refused("names")
+    return folder.removesuffix("_rels") + file.removesuffix(".rels")
+
+
 def _links(xml: bytes) -> set[str]:
     """Word opens some linked things by itself, such as a template, and one may hold macros.
 
@@ -188,7 +207,7 @@ def _links(xml: bytes) -> set[str]:
             raise Refused("remote")
         if values.get("TargetMode", "").strip().lower() != "external":
             return
-        target = unquote(values.get("Target", ""))
+        target = values.get("Target", "")
         if kind == "hyperlink" or (kind == "image" and _on_website(target)):
             if _on_network(target):
                 raise Refused("remote")
@@ -201,7 +220,7 @@ def _links(xml: bytes) -> set[str]:
 
 
 def _tight(target: str) -> str:
-    return re.sub(r"[\s\x00-\x1f]", "", target).lower()
+    return re.sub(r"[\s\x00-\x1f]", "", unquote(target)).lower()
 
 
 def _on_website(target: str) -> bool:
@@ -222,40 +241,60 @@ def _elsewhere(target: str) -> bool:
 
 
 OPENS = ("attachedTemplate", "OLEObject", "control", "sourceFileName", "dataSource", "src")
-CODE = ("instrText", "delInstrText")
 FIELDS = ("INCLUDEPICTURE", "INCLUDETEXT", "INCLUDE", "IMPORT", "LINK", "RD", "DATABASE")
+WORDS = (
+    "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+    "http://purl.oclc.org/ooxml/wordprocessingml/main",
+)
 
 
 def _opened(xml: bytes) -> set[str]:
     """Refuses fields that load something from elsewhere. Returns the links that Word opens."""
     ids: set[str] = set()
     fields: list[Field] = []
+    versions: list[int] = [0]
+    """Word reads only one version of some parts, so no field may run from one to another."""
+    count = 0
 
     def element(name: str, values: dict[str, str]) -> None:
-        name = name.rsplit(":", 1)[-1]
-        inside = {key.rsplit(":", 1)[-1]: value for key, value in values.items()}
+        nonlocal count
+        space, _, name = name.rpartition(" ")
         if name in ("altChunk", "subDoc"):
             raise Refused("remote")
         if name in OPENS:
-            ids.add(inside.get("id", ""))
-        elif name == "fldSimple":
-            Field(inside.get("instr", "")).check()
+            ids.update(v for key, v in values.items() if key.rpartition(" ")[2] == "id")
+        if name in ("Choice", "Fallback"):
+            count += 1
+            versions.append(count)
+        if space not in WORDS:
+            return
+        if name == "fldSimple":
+            Field(0, values.get(f"{space} instr", "")).check()
         elif name == "fldChar":
-            step = inside.get("fldCharType", "")
-            if step == "begin":
-                if fields and not fields[-1].done:
-                    fields[-1].nested = True
-                fields.append(Field())
-            elif fields:
+            step = values.get(f"{space} fldCharType", "")
+            if fields and step != "begin":
+                fields[-1].same(versions[-1])
                 fields[-1].check()
                 if step == "end":
                     fields.pop()
+            elif step == "begin":
+                if fields and not fields[-1].done:
+                    fields[-1].add_field()
+                fields.append(Field(versions[-1]))
+
+    def end(name: str) -> None:
+        if name.rpartition(" ")[2] in ("Choice", "Fallback"):
+            versions.pop()
 
     def words(name: str, text: str) -> None:
-        if fields and name.rsplit(":", 1)[-1] in CODE:
+        space, _, name = name.rpartition(" ")
+        if fields and space in WORDS and name in ("instrText", "delInstrText"):
+            fields[-1].same(versions[-1])
             fields[-1].code += text
+            if name == "instrText":
+                fields[-1].kept += text
 
-    _each_element(xml, element, words)
+    _each_element(xml, element, words, end)
     for field in fields:
         field.check()
     return ids
@@ -264,25 +303,40 @@ def _opened(xml: bytes) -> set[str]:
 class Field:
     """A field is a small command in the text, such as a page number or a linked picture."""
 
-    def __init__(self, code: str = "") -> None:
-        self.code, self.nested, self.done = code, False, False
+    def __init__(self, version: int, code: str = "") -> None:
+        self.version, self.nested, self.done = version, False, False
+        self.code = self.kept = code
+        """With the words that were deleted but could be brought back, and without them."""
+
+    def same(self, version: int) -> None:
+        if version != self.version and not self.done:
+            raise Refused("remote")
+
+    def add_field(self) -> None:
+        self.nested = True
+        if re.fullmatch(r'[\s"\u201c\u201d]*\w*', self.kept):
+            raise Refused("remote")  # The other field could write the command itself.
 
     def check(self) -> None:
-        if self.done:
+        if not self.done:
+            self.done = True
+            for code in {self.code, self.kept}:
+                self._check(code)
+
+    def _check(self, code: str) -> None:
+        found = re.match(r'[\s"\u201c\u201d]*([a-z]+)', code, re.IGNORECASE)
+        if not found:
             return
-        self.done = True
-        words = re.findall(r'["\u201c\u201d]([^"\u201c\u201d]*)["\u201c\u201d]|(\S+)', self.code)
-        kind = "".join(words[0]).upper() if words else ""
-        if kind in ("DDE", "DDEAUTO"):
+        kind = found.group(1).upper()
+        if kind.startswith("DDE"):
             raise Refused("remote")  # It starts another program.
         if kind not in (*FIELDS, "HYPERLINK"):
             return
-        if self.nested and kind != "HYPERLINK":
+        if self.nested:
             raise Refused("remote")  # Another field writes the address, so it cannot be read here.
-        for quoted, bare in words[1:]:
-            if re.match(r"\\[^\\]", bare):
-                continue  # A switch, such as \\* MERGEFORMAT.
-            target = quoted or bare
+        rest = code[found.end() :]
+        for target in re.findall(r'[^\s"\u201c\u201d]+', rest):
+            target = re.sub(r"^\\[^\\]", "", target)  # A switch, such as \\* MERGEFORMAT.
             far = _on_network(target) if kind == "HYPERLINK" else _elsewhere(target)
             if far and not (kind == "INCLUDEPICTURE" and _on_website(target)):
                 raise Refused("remote")
@@ -292,6 +346,7 @@ def _each_element(
     xml: bytes,
     look: Callable[[str, dict[str, str]], None],
     words: Callable[[str, str], None] | None = None,
+    leave: Callable[[str], None] | None = None,
 ) -> None:
     """Office files never define their own XML words, so refuse that."""
     inside: list[str] = []
@@ -300,8 +355,10 @@ def _each_element(
         inside.append(name)
         look(name, values)
 
-    def end(_: str) -> None:
+    def end(name: str) -> None:
         inside.pop()
+        if leave:
+            leave(name)
 
     def text(data: str) -> None:
         if words:
@@ -310,7 +367,7 @@ def _each_element(
     def doctype(*_: Any) -> None:
         raise Refused("broken")
 
-    parser = expat.ParserCreate()
+    parser = expat.ParserCreate(namespace_separator=" ")
     parser.StartElementHandler = element
     parser.EndElementHandler = end
     parser.CharacterDataHandler = text
@@ -325,10 +382,12 @@ def _check_part(name: str, content: bytes, budget: Budget, *, inside: bool) -> N
     if name.endswith(("vbaproject.bin", "vbadata.xml")):
         raise Refused("macros")
     if content.startswith(OLE):
-        if _utf16("_VBA_PROJECT") in content:
+        if _utf16("_vba_project") in content.lower():
             raise Refused("macros")
         if _utf16("EncryptedPackage") in content:
             raise Refused("encrypted")
+    if content.startswith(PROGRAMS):
+        raise Refused("nested")
     if not (content.startswith(ARCHIVES) or content[257:262] == b"ustar"):
         return
     if inside:
@@ -365,7 +424,8 @@ def check_pdf(data: bytes) -> None:
     """Needs the file at COPY, for the PDF tool."""
     if not data.startswith(b"%PDF-"):
         raise Refused("wrong_type")
-    if b"%%EOF" not in data[-2048:]:
+    end = data.rfind(b"%%EOF", -2048)
+    if end < 0 or data[end + 5 :].strip(b"\0\t\n\f\r "):
         raise Refused("broken")
     done = _tool("pdfinfo", COPY)
     locked = [x for x in done.stdout.splitlines() if x.startswith(b"Encrypted:")]
@@ -373,6 +433,11 @@ def check_pdf(data: bytes) -> None:
         raise Refused("encrypted")
     if done.returncode != 0 or not locked:
         raise Refused("broken")
+    scripts, files = _tool("pdfinfo", "-js", COPY), _tool("pdfdetach", "-list", COPY)
+    if scripts.returncode or files.returncode:
+        raise Refused("broken")
+    if scripts.stdout.strip() or not files.stdout.startswith(b"0 embedded files"):
+        raise Refused("active")
 
 
 def _tool(*command: str) -> subprocess.CompletedProcess[bytes]:

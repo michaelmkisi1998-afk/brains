@@ -11,6 +11,7 @@ from uuid import UUID
 import httpx2 as httpx
 import pytest
 from pypdf import PdfWriter
+from pypdf.actions import JavaScript
 from sqlalchemy import Engine
 
 from conftest import Post, Researcher
@@ -28,10 +29,13 @@ from core.test_files import later, mine, project, row, upload
 pytestmark = [pytest.mark.sandbox, pytest.mark.xdist_group("virus-scan")]
 
 
-def with_attachment(content: bytes) -> bytes:
+def active_pdf(attached: bytes = b"", script: str = "") -> bytes:
     writer = PdfWriter()
     writer.add_blank_page(200, 200)
-    writer.add_attachment("note.txt", content)
+    if attached:
+        writer.add_attachment("note.txt", attached)
+    if script:
+        writer.add_open_action(JavaScript(script))
     out = BytesIO()
     writer.write(out)
     return out.getvalue()
@@ -45,15 +49,16 @@ def test_a_good_file_is_clean(data: bytes, type: sandbox.FileType) -> None:
 
 
 @pytest.mark.parametrize(
-    ("data", "type"),
+    ("data", "type", "reason"),
     [
-        (made.small_word({"word/media/a.bin": made.EICAR}), "docx"),
-        (with_attachment(made.EICAR), "pdf"),
+        (made.small_word({"word/media/a.bin": made.EICAR}), "docx", "virus"),
+        (active_pdf(made.EICAR), "pdf", "active"),
     ],
     ids=["word", "pdf"],
 )
-def test_the_test_virus_is_refused(data: bytes, type: sandbox.FileType) -> None:
-    assert check_file(data, type) == "virus"
+def test_the_test_virus_is_refused(data: bytes, type: sandbox.FileType, reason: Reason) -> None:
+    """A PDF with any file attached is refused before the scan."""
+    assert check_file(data, type) == reason
 
 
 BAD: dict[str, tuple[bytes, sandbox.FileType, Reason]] = {
@@ -65,6 +70,9 @@ BAD: dict[str, tuple[bytes, sandbox.FileType, Reason]] = {
     "locked word": (made.locked_word(), "docx", "encrypted"),
     "locked pdf": (made.pdf("secret"), "pdf", "encrypted"),
     "pdf locked for its owner": (made.pdf(owner_password="secret"), "pdf", "encrypted"),  # noqa: S106
+    "pdf with a harmless attachment": (active_pdf(b"hello"), "pdf", "active"),
+    "pdf with a program": (active_pdf(script="app.alert(1)"), "pdf", "active"),
+    "pdf with something after its end": (made.pdf() + b"PK extra", "pdf", "broken"),
     "pdf cut short": (made.pdf()[:-30], "pdf", "broken"),
     "pdf of rubbish": (b"%PDF-1.7\n" + b"x" * 500 + b"\n%%EOF", "pdf", "broken"),
     "unsafe names": (made.small_word({"../../x": b"x"}), "docx", "names"),

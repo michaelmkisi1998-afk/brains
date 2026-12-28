@@ -24,7 +24,7 @@ def act(c: Connection, user: UUID | None = None, project: UUID | None = None) ->
 
 def add_file(c: Connection, project: UUID, status: str = "clean", **other: object) -> UUID:
     id = new_id()
-    row = {"key": f"files/{id}", "sha": id.bytes * 2, "size": 1, "why": None} | other
+    row = {"key": f"files/{project}/{id}", "sha": id.bytes * 2, "size": 1, "why": None} | other
     c.execute(
         text(
             "INSERT INTO files (id, project_id, kind, storage_key, media_type, bytes, sha256, "
@@ -204,8 +204,33 @@ def test_a_refused_file_can_never_be_called_clean(two: dict[str, UUID]) -> None:
     with engine().connect() as c:
         act(c, two["amina"], two["water"])
         id = add_file(c, two["water"], "rejected", why="A virus", key="waiting/x")
-        with pytest.raises(IntegrityError, match="ck_files_clean_place"):
+        with pytest.raises(DBAPIError, match="cannot go from rejected to clean"):
             c.execute(text("UPDATE files SET status = 'clean' WHERE id = :i"), {"i": id})
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        *(("rejected", "scanning"), ("clean", "scanning"), ("purged", "scanning")),
+        *(("clean", "rejected"), ("purged", "clean"), ("waiting", "clean"), ("waiting", "purged")),
+    ],
+)
+def test_a_file_never_goes_back(two: dict[str, UUID], before: str, after: str) -> None:
+    """Going back to scanning would unlock the row, and then anything could be called clean."""
+    with engine().connect() as c:
+        act(c, two["amina"], two["water"])
+        id = add_file(c, two["water"], before, why="x")
+        with pytest.raises(DBAPIError, match=f"cannot go from {before} to {after}"):
+            c.execute(text("UPDATE files SET status = :s WHERE id = :i"), {"i": id, "s": after})
+
+
+def test_a_clean_file_points_at_its_own_place(two: dict[str, UUID]) -> None:
+    with engine().connect() as c:
+        act(c, two["amina"], two["water"])
+        id = add_file(c, two["water"], "scanning")
+        change = text("UPDATE files SET status = 'clean', storage_key = :k WHERE id = :i")
+        with pytest.raises(IntegrityError, match="ck_files_clean_place"):
+            c.execute(change, {"i": id, "k": f"files/{two['maize']}/{id}"})
 
 
 def test_an_unfinished_file_can_change_and_a_clean_one_can_be_purged(two: dict[str, UUID]) -> None:

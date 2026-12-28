@@ -186,6 +186,21 @@ def test_our_own_fault_is_tried_again_and_never_blamed_on_the_file(
     assert client.get(address).json()["status"] == "scanning"
     assert client.get(f"{address}/download").status_code == 409
     assert store.read(row(address).storage_key, len(data)) == data
+    checks = text("SELECT count(*) FROM jobs WHERE kind = 'file_check' AND input ->> 'file' = :i")
+    for _ in range(3):
+        client.post(f"{address}/complete")
+        with owner.begin() as c:
+            c.execute(
+                text(
+                    "UPDATE jobs SET status = 'failed', finished_at = now() "
+                    "WHERE kind = 'file_check' AND status = 'queued' AND input ->> 'file' = :i"
+                ),
+                {"i": address.split("/")[-1]},
+            )
+            made = c.scalar(checks, {"i": address.split("/")[-1]})
+        assert made == 2, "Asking again and again starts one new check, not three"
+    post.waiting.clear()
+    later(owner, address, 0.2)
     monkeypatch.setattr(files, "check_file", lambda data, type: None)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     assert client.post(f"{address}/complete").status_code == 202
     post.deliver()
@@ -375,6 +390,65 @@ def test_a_file_given_up_while_it_is_checked_leaves_nothing(
     assert mine(address) == set()
 
 
+def test_a_copy_kept_by_a_killed_worker_goes_if_the_file_is_then_refused(
+    researcher: Researcher, post: Post, owner: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = researcher("files-kept@example.com")
+    address = upload(client, project(client), word())
+    real = files._finish  # pyright: ignore[reportPrivateUsage]
+
+    def dies(*_: Any) -> None:
+        raise Killed
+
+    monkeypatch.setattr(files, "_finish", dies)
+    with pytest.raises(Killed):
+        post.deliver()
+    monkeypatch.setattr(files, "_finish", real)
+    answer(monkeypatch, "virus")
+    later(owner, address, 0.5)
+    jobs.sweep()
+    post.deliver()
+    assert client.get(address).json()["status"] == "rejected"
+    assert mine(address) == set()
+
+
+@pytest.mark.parametrize("step", ["complete", "finish", "tidy"])
+def test_two_steps_on_one_file_wait_for_each_other(
+    researcher: Researcher, post: Post, owner: Engine, step: str
+) -> None:
+    client = researcher(f"files-wait-{step}@example.com")
+    at, data = project(client), word()
+    asked = client.post(at, json=about(data)).json()
+    address = f"{at}/{asked['file']['id']}"
+    place, id = UUID(address.split("/")[4]), UUID(asked["file"]["id"])
+    if step != "complete":
+        httpx.put(asked["upload"]["url"], content=data)
+        client.post(f"{address}/complete")
+        post.waiting.clear()
+    later(owner, address, 25)
+
+    def act() -> object:
+        if step == "complete":
+            return client.post(f"{address}/complete").json()["status"]
+        if step == "finish":
+            return files._finish(place, id, f"files/{place}/{id}", None)  # pyright: ignore[reportPrivateUsage]
+        jobs.sweep()
+        post.deliver()
+        return client.get(address).json()["status"]
+
+    with ThreadPoolExecutor(1) as pool:
+        with owner.begin() as c:
+            c.execute(
+                text("UPDATE files SET status = 'rejected', reject_reason = 'first' WHERE id = :i"),
+                {"i": id},
+            )
+            second = pool.submit(act)
+            with pytest.raises(TimeoutError):
+                second.result(timeout=1.5)
+        assert second.result(timeout=20) == "rejected"
+    assert client.get(address).json()["reason"] == "first"
+
+
 def test_asking_for_progress_sends_a_lost_job_again(
     researcher: Researcher, post: Post, owner: Engine
 ) -> None:
@@ -385,6 +459,8 @@ def test_asking_for_progress_sends_a_lost_job_again(
     assert post.waiting == [], "Too new to be lost"
     later(owner, address, 0.1)
     assert client.get(address).json()["status"] == "scanning"
+    assert client.get(address).json()["status"] == "scanning"
+    assert len(post.waiting) == 1, "Once a minute at most"
     post.deliver()
     assert client.get(address).json()["status"] == "clean"
 
@@ -413,6 +489,25 @@ def test_many_projects_do_not_give_more_files(
     got = [client.post(project(client), json=about(b"x")).status_code for _ in range(4)]
     assert got == [200] * 3 + [429]
     assert other.post(project(other), json=about(b"x")).status_code == 200
+
+
+def test_large_files_are_limited_for_a_person_and_for_everyone(
+    researcher: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mine_only = uuid4().hex  # Other tests count towards the shared limit too.
+    real = files.count
+    monkeypatch.setattr(files, "count", lambda n, *a: real(f"{mine_only}:{n}", *a))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    monkeypatch.setattr(files, "MOST_BYTES_A_DAY", 100)
+    people = [researcher(f"files-large-{n}@example.com") for n in range(21)]
+    at = [project(p) for p in people]
+
+    def ask(n: int, size: int, digest: int) -> int:
+        body = about(b"x", bytes=size, sha256=f"{digest:064x}")
+        return people[n].post(at[n], json=body).status_code
+
+    assert [ask(0, 60, 1), ask(0, 60, 2)] == [200, 429]
+    assert [ask(n, 100, 1) for n in range(1, 20)] == [200] * 19
+    assert ask(20, 100, 1) == 429, "Everyone together has sent enough"
 
 
 @pytest.mark.parametrize(

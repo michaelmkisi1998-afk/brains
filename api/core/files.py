@@ -30,11 +30,15 @@ TYPES: dict[str, FileType] = {media: type for type, media in MEDIA.items()}
 MOST_BYTES = 50 * 1024 * 1024
 MOST_A_DAY = 100
 """New files for each person, because anyone can make many projects."""
+MOST_BYTES_A_DAY = 1024 * 1024 * 1024
+"""For each person. Everyone together may send 20 times as much."""
 MOST_UNFINISHED = 10
 """For each project, so that one person cannot fill the store or the queue."""
 ABANDONED = timedelta(hours=2)
 """A link starts an upload for 5 minutes only, but a slow line may need long to finish it."""
 GIVE_UP = timedelta(hours=24)
+CHECK_AGAIN = timedelta(minutes=10)
+"""A failed check has had three tries, so asking again at once would only hold up others."""
 
 SEND_AGAIN = "Send it again."
 REASONS: dict[Reason, str] = {
@@ -43,10 +47,12 @@ REASONS: dict[Reason, str] = {
     "broken": "This file is damaged or not complete. Save it again and send the new copy.",
     "encrypted": "This file is locked with a password. Remove the password and send it again.",
     "macros": "This file has macros, which are small programs. Save it without them, as .docx.",
+    "active": "This PDF holds a program or another file. Open it, print it to a new PDF, "
+    "and send that.",
     "remote": "This file loads something from another computer when it opens, such as a template. "
     "In Word, remove the link or save the text in a new document, then send that.",
     "bomb": "This file unpacks to far more than its size. It is not safe to open.",
-    "nested": "This file has another archive hidden inside it. Remove it and send the file again.",
+    "nested": "This file has another file hidden inside it. Remove it and send the file again.",
     "names": "This file has parts with unsafe names. Save it again in Word and send the new copy.",
     "virus": "The virus scanner found something harmful in this file.",
 }
@@ -106,12 +112,16 @@ def ask(
                 "Finish or wait for the others first.",
                 wait=600,
             )
-        if count(f"files:{user}", 86400) > MOST_A_DAY:
+        if (
+            count(f"files:{user}", 86400) > MOST_A_DAY
+            or count(f"file_bytes:{user}", 86400, size) > MOST_BYTES_A_DAY
+            or count("file_bytes", 86400, size) > 20 * MOST_BYTES_A_DAY
+        ):
             raise Problem(
                 429,
                 "too_many_uploads",
                 "Too many files today",
-                f"You can send {MOST_A_DAY} new files a day.",
+                f"You can send {MOST_A_DAY} new files a day, and 1 GB in all.",
                 "Try again tomorrow.",
                 wait=86400,
             )
@@ -148,8 +158,11 @@ def complete(db: Session, project: UUID, user: UUID, id: UUID) -> File:
         db.flush()
         db.refresh(file)
         write_down(db, "file.sent", actor=user, project=project, target=("file", id))
-    if file.status == "scanning":
         _start_check(db, project, file, user)
+    elif file.status == "scanning":
+        tried = select(Job.id).where(Job.dedupe_key == _check_name(id))
+        if not db.scalar(tried.where(Job.created_at > datetime.now(UTC) - CHECK_AGAIN).limit(1)):
+            _start_check(db, project, file, user)
     return file
 
 
@@ -185,8 +198,8 @@ def _check(job: Job) -> None:
         if data is not None and not reason:
             store.write_once(kept, data)
         done = _finish(project, id, kept, reason)
-        if not reason and done != "clean":
-            store.delete(kept)  # Given up on, or deleted, while it was being checked.
+        if done != "clean":
+            store.delete(kept)  # An earlier try may have kept it before it was stopped.
     elif file and file.status == "waiting":
         return
     store.delete(_waiting(UUID(job.input["upload"])))

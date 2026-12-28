@@ -143,6 +143,34 @@ def test_a_killed_worker_and_a_lost_message(
     assert log.read_text() == "started\nstarted\nfinished\n"
 
 
+def test_old_jobs_cannot_hide_a_lost_one(
+    owner: Engine, post: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(jobs._handlers, "late", (lambda _: None, "quick"))  # pyright: ignore[reportPrivateUsage]
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM jobs"))
+        c.execute(
+            text(
+                "INSERT INTO jobs (id, kind, queue, input, not_before, created_at) "
+                "SELECT uuidv7(), 'x', 'quick', '{}', now() - interval '1 hour', "
+                "now() - interval '3 hours' "
+                "FROM generate_series(1, 700)"
+            )
+        )
+    lost = make("late")
+    post.waiting.clear()
+    with owner.begin() as c:
+        c.execute(
+            text("UPDATE jobs SET created_at = now() - interval '2 minutes' WHERE id = :i"),
+            {"i": lost},
+        )
+    assert jobs.sweep() == 701
+    assert lost in post.waiting
+    assert jobs.sweep() == 0, "They were sent a moment ago"
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM jobs"))
+
+
 def test_an_answer_from_a_worker_thought_dead_is_ignored(
     owner: Engine, post: Post, monkeypatch: pytest.MonkeyPatch
 ) -> None:
