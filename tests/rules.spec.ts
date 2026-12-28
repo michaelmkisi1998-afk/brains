@@ -72,7 +72,10 @@ test('the level of study can be chosen later, and changes the rules', async ({ p
   await page
     .getByLabel('Your university')
     .selectOption({ label: 'Tumaini University Makumira (TUMA)' });
-  const chapters = page.getByRole('listitem').filter({ hasText: 'Chapters:' }).first();
+  const chapters = page
+    .getByRole('listitem')
+    .filter({ hasText: /^Chapters:/ })
+    .first();
   await expect(chapters).toContainText('Five chapters');
   await page.getByLabel('Your level of study').selectOption({ label: "Master's" });
   await expect(page.getByRole('status').filter({ hasText: 'level of study' })).toContainText(
