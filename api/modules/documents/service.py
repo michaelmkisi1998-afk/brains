@@ -6,13 +6,13 @@ the researcher types. A version is a copy that never changes, so anything can be
 
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Any
 from uuid import UUID
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Text, cast, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -25,6 +25,9 @@ from core.problems import Problem, not_found
 from core.queue import count
 from core.repeats import once
 from core.sandbox import SandboxError
+from modules.documents.edits import Edit as Edit
+from modules.documents.edits import apply_edits as apply_edits
+from modules.documents.edits import numbered as numbered
 from modules.documents.importer import CannotRead, read
 from modules.documents.models import (
     Document,
@@ -99,6 +102,12 @@ def sections(db: Session, project: UUID, document: UUID) -> list[Section]:
     query = select(Section).where(Section.project_id == project, Section.document_id == document)
     query = query.where(Section.removed_at.is_(None))
     return list(db.scalars(query.order_by(Section.position, Section.id)))
+
+
+def find_sections(db: Session, project: UUID, ids: Iterable[UUID]) -> dict[UUID, Section]:
+    """In any document of this project. One that was removed is left out."""
+    query = select(Section).where(Section.project_id == project, Section.id.in_(list(ids)))
+    return {s.id: s for s in db.scalars(query.where(Section.removed_at.is_(None)))}
 
 
 def section(db: Session, project: UUID, document: UUID, id: UUID) -> Section:
@@ -350,9 +359,7 @@ def write(
     # Waits for a join, a split or an old version coming back, which read text and then move it.
     _open(db, project, document)
     found = section(db, project, document, id)
-    wanted = {b.picture for b in body.blocks if isinstance(b, SavedFigure)}
-    if wanted - files.pictures(db, project, wanted):
-        raise Problem(422, "unknown_picture", "A picture in this text is not in this project")
+    _own_pictures(db, project, body.blocks)
     if not body.heading and found.heading:
         raise Problem(422, "not_valid", "A section needs a heading")
     row = Section()
@@ -385,6 +392,37 @@ def write(
         raise _changed()
     db.refresh(found)
     return found
+
+
+def section_version(db: Session, project: UUID, id: UUID) -> SectionVersion:
+    query = select(SectionVersion).where(SectionVersion.project_id == project)
+    if found := db.scalar(query.where(SectionVersion.id == id)):
+        return found
+    raise not_found()
+
+
+def _own_pictures(db: Session, project: UUID, blocks: Sequence[SavedBlock]) -> None:
+    wanted = {b.picture for b in blocks if isinstance(b, SavedFigure)}
+    if wanted - files.pictures(db, project, wanted):
+        raise Problem(422, "unknown_picture", "A picture in this text is not in this project")
+
+
+def checked(db: Session, project: UUID, raw: dict[str, Any]) -> SectionText:
+    """The researcher's own wording of a solution, before it is kept."""
+    try:
+        body = SectionText.model_validate(raw)
+    except ValidationError as error:
+        raise Problem(422, "not_valid", "This text cannot be saved") from error
+    _own_pictures(db, project, body.blocks)
+    if len(json.dumps([b.model_dump(mode="json") for b in body.blocks])) > MOST_SECTION:
+        raise Problem(409, "section_too_long", "This section would be too long to edit")
+    return body
+
+
+def rewrite(db: Session, row: Section, body: SectionText) -> None:
+    """For an approved solution. Its document is already held still, and a version is saved."""
+    row.heading, row.level = body.heading, body.level
+    _write(row, body.blocks)
 
 
 def looks_right(db: Session, project: UUID, document: UUID, id: UUID, version: int) -> Section:
@@ -550,9 +588,20 @@ def _digest(row: Section | SectionVersion, content: list[Any]) -> bytes:
 
 
 def _save(
-    db: Session, document: Document, user: UUID | None, label: str | None, author: str
+    db: Session,
+    document: Document,
+    user: UUID | None,
+    label: str | None,
+    author: str,
+    *,
+    authors: Mapping[UUID, str] | None = None,
+    proposal: UUID | None = None,
 ) -> DocumentVersion:
-    """Copies the sections that changed since they were last saved. The rest are shared."""
+    """Copies the sections that changed since they were last saved. The rest are shared.
+
+    `authors` names the author of single sections, and `proposal` the solution they came from.
+    """
+    authors = authors or {}
     if user and author == "researcher":
         _limit("versions", user, VERSIONS_A_DAY)
     project = document.project_id
@@ -566,6 +615,7 @@ def _save(
         document_id=document.id,
         number=(db.scalar(last) or 0) + 1,
         label=label or None,
+        proposal_id=proposal,
         created_by=user,
     )
     db.add(version)
@@ -593,7 +643,8 @@ def _save(
                 content=row.draft_content,
                 content_text=row.draft_text,
                 content_sha256=digest,
-                author_kind=author,
+                author_kind=authors.get(row.id, author),
+                proposal_id=proposal if row.id in authors else None,
                 created_by=user,
             )
             db.add(copy)
@@ -647,6 +698,19 @@ def snapshot(
     if newest := _unchanged(db, project, document):
         return newest, found
     return save(db, project, user, document, label), found
+
+
+def save_solution(
+    db: Session,
+    project: UUID,
+    user: UUID,
+    document: UUID,
+    proposal: UUID,
+    authors: Mapping[UUID, str],
+) -> None:
+    found = _open(db, project, document)
+    label = "A solution was applied"
+    _save(db, found, user, label, "researcher", authors=authors, proposal=proposal)
 
 
 def current(db: Session, project: UUID, document: UUID) -> DocumentVersion | None:

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, openSync } from 'node:fs';
 import { join } from 'node:path';
+import { startFakeClaude } from './fake-claude.mjs';
 import { python, root, run } from './run.mjs';
 
 const node = process.execPath;
@@ -31,6 +32,9 @@ const env = {
   BRAINS_FILES_KEY: 'local',
   BRAINS_FILES_SECRET: 'localsecret',
   BRAINS_API_URL: 'http://127.0.0.1:8011',
+  // Never the real one: these tests cost nothing.
+  BRAINS_AI_KEY: 'for-tests',
+  ANTHROPIC_BASE_URL: 'http://127.0.0.1:8012',
 };
 
 async function must(name, command, args, cwd = root) {
@@ -65,6 +69,12 @@ await Promise.all([
       'flushdb',
     ]);
     await must('migrations', 'uv', ['run', 'alembic', 'upgrade', 'head'], api);
+    await must('AI limits', 'docker', [
+      ...['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'brains_owner'],
+      ...['-d', 'brains_browser_test', '-v', 'ON_ERROR_STOP=1', '-c'],
+      `INSERT INTO ai_budgets (id, scope, monthly_limit_usd) VALUES
+        (gen_random_uuid(), 'app', 500), (gen_random_uuid(), 'account', 50)`,
+    ]);
     await must('university rules', 'uv', ['run', 'python', '-m', 'modules.rule_pack.loader'], api);
     await must('test bucket', 'uv', ['run', 'python', '-m', 'core.store'], api);
   })(),
@@ -101,6 +111,7 @@ const programs = [
   ),
   start(node, [next, 'start', '--hostname', 'localhost', '--port', '3001'], web),
 ];
+const claude = await startFakeClaude(8012);
 let code = 1;
 try {
   const end = Date.now() + 40_000;
@@ -132,5 +143,6 @@ try {
   console.error(error);
 } finally {
   for (const p of programs) p.kill();
+  claude.close();
 }
 process.exit(code);

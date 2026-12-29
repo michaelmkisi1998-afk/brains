@@ -74,6 +74,14 @@ def start(
     return made
 
 
+def newest(db: Session, dedupe: str) -> Job | None:
+    """The last job of this name, so that a screen can say how it goes or why it failed."""
+    if not db.info.get("look_only"):
+        look(db, dedupe)
+    query = select(Job).where(Job.dedupe_key == dedupe).order_by(Job.created_at.desc(), Job.id)
+    return db.scalar(query.limit(1))
+
+
 def again(db: Session, job: Job) -> bool:
     """Start a job that failed from the beginning. False if the same one is already waiting."""
     fresh = {"status": "queued", "attempts": 0, "finished_at": None, "not_before": None}

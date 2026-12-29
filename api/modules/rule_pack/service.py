@@ -13,6 +13,7 @@ from modules.projects.schemas import Level
 from modules.projects.service import settings_of
 from modules.rule_pack import rules
 from modules.rule_pack.models import OwnRule, Rule, RulePack, School
+from modules.rule_pack.rules import Marks as Marks
 from modules.rule_pack.schemas import FormatRules, Kind, NewOwnRule, RulesShown, SchoolShown
 
 
@@ -51,6 +52,24 @@ def show(db: Session, project_id: UUID, kind: Kind) -> RulesShown:
         rules=rules.in_force(_rules(db, common), _rules(db, theirs), own, kind, level),
         newer_rules=newest != {common, theirs},
     )
+
+
+def mark_sheet(db: Session, project_id: UUID) -> tuple[UUID, list[rules.Marks]]:
+    """The version it comes from, and the parts with their marks. A proposal uses the same one:
+    only the parts that it has are marked."""
+    chosen = settings_of(db, project_id)
+    [found] = [r for r in show(db, project_id, "dissertation").rules if r.key == "mark_sheet"]
+    pack = _pack(db, None, chosen.rules_as_of)
+    if found.source == "school":
+        pack = _pack(db, chosen.institution_id, chosen.rules_as_of)
+    assert pack, "The common rules are always there"  # noqa: S101
+    return pack.id, [rules.Marks.model_validate(m) for m in found.value]
+
+
+def school_of(db: Session, pack: UUID) -> str | None:
+    """Whose rules these are. Nothing for the common ones."""
+    query = select(School.short_name).join(RulePack, RulePack.institution_id == School.id)
+    return db.scalar(query.where(RulePack.id == pack))
 
 
 def format_for(db: Session, project_id: UUID, kind: Kind) -> FormatRules:

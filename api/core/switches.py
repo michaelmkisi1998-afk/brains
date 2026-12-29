@@ -23,6 +23,8 @@ class Switches(BaseModel):
     """What people read while BRAINS is closed to everyone but admins. Empty when it is open."""
     imports: bool = True
     exports: bool = True
+    ai: bool = True
+    """Off stops all AI at once, even an answer that is being written."""
     world: Literal["full", "light", "still"] = "full"
 
 
@@ -32,9 +34,10 @@ def now(db: Session) -> Switches:
     return Switches(**{r.name: r.value for r in rows if r.name in Switches.model_fields})
 
 
-def need(db: Session, feature: Literal["imports", "exports"]) -> None:
+def need(db: Session, feature: Literal["imports", "exports", "ai"]) -> None:
     if not getattr(now(db), feature):
         name = {"imports": "Bringing in documents", "exports": "Making Word and PDF files"}
+        name["ai"] = "The AI"
         raise Problem(
             503,
             "switched_off",

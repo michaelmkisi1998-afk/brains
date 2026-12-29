@@ -1,11 +1,11 @@
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 
 from core import files
 from core.access import Database, SignedIn
+from core.bodies import Key, Version
 from modules.documents import service
 from modules.documents.models import Section, SectionVersion
 from modules.documents.section_schemas import (
@@ -31,9 +31,6 @@ from modules.projects.service import InProject
 router = APIRouter(prefix="/api/v1/projects/{project_id}")
 ONE = "/documents/{document_id}"
 SECTION = ONE + "/sections/{section_id}"
-Version = Annotated[int, Header(alias="If-Match")]
-"""The row_version of the section that was changed. An older one is refused with 412."""
-Key = Annotated[str | None, Header(alias="Idempotency-Key")]
 
 
 def _lines(rows: list[Section]) -> list[SectionLine]:

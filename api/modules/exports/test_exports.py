@@ -31,7 +31,7 @@ from modules.documents.schemas import (
     Section,
     Table,
 )
-from modules.exports import service
+from modules.exports import response, service
 from modules.exports.render import Export
 from modules.rule_pack.schemas import FormatRules
 
@@ -53,6 +53,7 @@ def seen(monkeypatch: pytest.MonkeyPatch) -> Seen:
     page = '{"width": 595.3, "height": 841.9, "lines": [], "pictures": []}'
     measured = f'{{"pages": [{page}, {page}]}}'.encode()
     monkeypatch.setattr(service, "export", export)
+    monkeypatch.setattr(response, "export", lambda *a: export(*a[:2]))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     monkeypatch.setattr(service, "measure_pdf", lambda _: measured)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     monkeypatch.setattr(service, "count", lambda *_: 1)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     return calls

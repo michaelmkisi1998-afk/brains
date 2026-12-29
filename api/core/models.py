@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     FetchedValue,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     SmallInteger,
     func,
@@ -39,6 +40,38 @@ class ChangingRow(Row):
     row_version: Mapped[int] = mapped_column(
         server_default=text("1"), server_onupdate=FetchedValue()
     )
+
+
+def inside(table: str, column: str, other: str, **how: Any) -> ForeignKeyConstraint:
+    """A link that cannot leave the project."""
+    return ForeignKeyConstraint(
+        ["project_id", column],
+        [f"{other}.project_id", f"{other}.id"],
+        name=f"fk_{table}_{column}",
+        **how,
+    )
+
+
+def needed(table: str, column: str, other: str) -> ForeignKeyConstraint:
+    return inside(table, column, other, ondelete="CASCADE")
+
+
+def optional(table: str, column: str, other: str, **how: Any) -> ForeignKeyConstraint:
+    """Checked at the very end, because deleting a project may delete the other row first."""
+    return inside(table, column, other, deferrable=True, initially="DEFERRED", **how)
+
+
+def in_a_project() -> Mapped[UUID]:
+    return mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+
+
+def by_person() -> Mapped[UUID | None]:
+    return mapped_column(ForeignKey("users.id"))
+
+
+def own_id(table: str) -> Index:
+    """What a link from inside the same project points at."""
+    return Index(f"uq_{table}_project_id_id", "project_id", "id", unique=True)
 
 
 class User(ChangingRow):
@@ -324,3 +357,26 @@ class RecoveryCode(Row):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     code_hash: Mapped[bytes]
     used_at: Mapped[datetime | None] = mapped_column(Moment)
+
+
+class StaleMark(ChangingRow):
+    """Something this was made from has changed, so the researcher should look at it again."""
+
+    __tablename__ = "stale_marks"
+    __table_args__ = (
+        own_id("stale_marks"),
+        Index(
+            "uq_stale_marks_p1",
+            *("project_id", "target_kind", "target_id", "cause_kind", "cause_id"),
+            unique=True,
+            postgresql_where=text("cleared_at is null"),
+        ),
+    )
+
+    project_id: Mapped[UUID] = in_a_project()
+    target_kind: Mapped[str]
+    target_id: Mapped[UUID]
+    cause_kind: Mapped[str]
+    cause_id: Mapped[UUID]
+    cleared_at: Mapped[datetime | None] = mapped_column(Moment)
+    created_by: Mapped[UUID | None] = by_person()
