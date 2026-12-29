@@ -52,7 +52,11 @@ def test_owner_command_and_the_door_to_hq(
     again = browser()
     again.post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
     assert again.get(LOGINS).json()["type"] == "signed_out"
-    assert again.post(ENTER, json={"code": app.now()}).status_code == 401, "Code used already"
+    # The very code that turned it on. On a slow computer, "now" may already have a new one.
+    with owner.connect() as c:
+        step = c.scalar(text("SELECT totp_last_step FROM users WHERE email = :e"), {"e": email})
+    old = app.generate_otp(step)
+    assert again.post(ENTER, json={"code": old}).status_code == 401, "Code used already"
     assert again.post(ENTER, json={"code": codes[0]}).status_code == 200
     assert again.get(LOGINS).status_code == 200
     assert again.post(ENTER, json={"code": codes[0]}).status_code == 401, "Works once"

@@ -125,7 +125,7 @@ export function Area({
 }
 
 const Wrong = ({ id, children }: { id: string; children: string }) => (
-  <p id={id} className="text-small text-alert">
+  <p id={id} className="mt-2 text-small text-alert">
     <span aria-hidden="true">▲ </span>
     {children}
   </p>
