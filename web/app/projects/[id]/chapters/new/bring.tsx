@@ -10,6 +10,7 @@ import { Frame } from '@/components/frame';
 import { Refusal } from '@/lib/api';
 import { drop, type Upload } from '@/lib/device-store';
 import { checkPath, type Kind } from '@/lib/documents';
+import { play } from '@/lib/sound';
 import {
   type Ending,
   faultIn,
@@ -75,6 +76,7 @@ function Desk({ project, user }: { project: string; user: string }) {
         const end = await work(show, cancel.signal);
         if (cancel.signal.aborted) return undefined;
         if ('document' in end) {
+          play('comms');
           await store.invalidateQueries({ queryKey: ['projects', project, 'documents'] });
           router.push(checkPath(project, end.document.id));
           return end; // The steps stay on screen until the next page is there.
@@ -86,7 +88,7 @@ function Desk({ project, user }: { project: string; user: string }) {
         if (cancel.signal.aborted) return undefined;
         setGoing(undefined);
         if (error instanceof Refusal) {
-          setRefused({ why: `${error.title} ${error.detail}`, code: error.code });
+          setRefused({ why: error.inFull, code: error.code });
         } else {
           setRefused({ why: w.unreadable });
         }
@@ -126,7 +128,9 @@ function Desk({ project, user }: { project: string; user: string }) {
   useEffect(() => () => sending.current?.abort(), []);
 
   useEffect(() => {
-    if (refused) box.current?.focus();
+    if (!refused) return;
+    box.current?.focus();
+    play('error');
   }, [refused]);
 
   const form = useSend(
@@ -229,7 +233,6 @@ function Desk({ project, user }: { project: string; user: string }) {
             maxLength={500}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            onBlur={form.recheck}
             error={form.errors.title}
           />
           <Choice

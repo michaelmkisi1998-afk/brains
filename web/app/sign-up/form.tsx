@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { type Errors, Field, isEmail, Problems, useSend } from '@/components/form';
 import { Gate } from '@/components/gate';
 import { api, ask } from '@/lib/api';
+import { useNotices } from '@/lib/notices';
 import { words } from '@/lib/words';
 
 export function SignUp() {
@@ -27,6 +28,7 @@ export function SignUp() {
       setSentTo(email.trim());
     },
   );
+  const joining = useNotices().data?.new_accounts;
   if (sentTo) return <CheckEmail email={sentTo} change={() => setSentTo('')} />;
   return (
     <Gate
@@ -39,6 +41,11 @@ export function SignUp() {
       }
     >
       <form noValidate onSubmit={form.submit}>
+        {!form.refusal && (joining === 'closed' || joining === 'invitation') && (
+          <p role="status" className="mb-6 border-l-[3px] border-brass bg-raised p-4">
+            {joining === 'closed' ? words.notices.noNew : words.notices.invited}
+          </p>
+        )}
         <Problems form={form} />
         <Field
           id="name"
@@ -46,7 +53,6 @@ export function SignUp() {
           autoComplete="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          onBlur={form.recheck}
           error={form.errors.name}
         />
         <Field
@@ -56,7 +62,6 @@ export function SignUp() {
           autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          onBlur={form.recheck}
           error={form.errors.email}
         />
         <Field
@@ -67,15 +72,21 @@ export function SignUp() {
           hint={words.hints.password}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          onBlur={form.recheck}
           error={form.errors.password}
         />
         <Button
           type="submit"
+          data-sound="gate"
           label={words.signUp.button}
           busy={form.busy}
           className="mt-2 w-full"
         />
+        <p className="mt-6 text-small text-dust">
+          {words.footer.signUp} {/* In a new tab, so that nothing typed here is lost. */}
+          <a href="/privacy" target="_blank" rel="noopener">
+            {words.footer.privacy} ({words.footer.newTab})
+          </a>
+        </p>
       </form>
     </Gate>
   );

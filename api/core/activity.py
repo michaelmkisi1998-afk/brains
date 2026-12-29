@@ -3,6 +3,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from core.database import new_id
 from core.models import AuditEvent
 from core.requests import request_id
 
@@ -16,10 +17,12 @@ def write_down(
     project: UUID | None = None,
     target: tuple[str, UUID] | None = None,
     details: dict[str, Any] | None = None,
-) -> None:
+) -> UUID:
     """Proof of who did what, saved together with the change. IDs only, never content."""
+    id = new_id()
     db.add(
         AuditEvent(
+            id=id,
             project_id=project,
             actor_user_id=actor,
             actor_kind=kind,
@@ -30,3 +33,4 @@ def write_down(
             request_id=request_id.get(),
         )
     )
+    return id

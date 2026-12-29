@@ -3,8 +3,9 @@
 import base64
 import os
 import re
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
@@ -20,6 +21,8 @@ os.environ |= {
     "BRAINS_WEB_ADDRESS": "http://localhost:3000",
     "BRAINS_DATABASE_URL": f"{APP_SERVER}/{NAME}",
     "BRAINS_MIGRATION_URL": OWNER_URL,
+    "BRAINS_PRIVACY_URL": f"{APP_SERVER.replace('brains_app', 'brains_privacy')}/{NAME}",
+    "BRAINS_VIEW_URL": f"{APP_SERVER.replace('brains_app', 'brains_viewer')}/{NAME}",
     "BRAINS_REDIS_URL": "redis://127.0.0.1:56379/9",
     "BRAINS_ENCRYPTION_KEY": base64.b64encode(bytes(range(32))).decode(),
     "BRAINS_SCHEDULE_SECRET": "a secret for tests only",
@@ -34,10 +37,13 @@ os.environ |= {
 }
 
 from fastapi.testclient import TestClient  # noqa: E402
+from httpx2 import Response  # noqa: E402
+from pyotp.totp import TOTP  # noqa: E402
 from sqlalchemy import Engine, create_engine, text  # noqa: E402
 
 from core import accounts, jobs, login_records, mail, store  # noqa: E402
 from core.database import engine  # noqa: E402
+from core.owner import mark_owner  # noqa: E402
 from modules.rule_pack import loader  # noqa: E402
 
 PASSWORD = "maji-safi-kijijini"  # noqa: S105
@@ -163,3 +169,41 @@ def researcher(browser: Browser, post: Post) -> Researcher:
         return client
 
     return make
+
+
+class Boss:
+    """The owner or an admin. Gives a new code each time, as the phone does every 30 seconds."""
+
+    def __init__(self, client: TestClient, owner: Engine) -> None:
+        self.client, self.database = client, owner
+        self.id = client.get("/api/v1/me").json()["id"]
+        secret = client.post("/api/v1/auth/two-step/start", json={"password": PASSWORD}).json()[
+            "secret"
+        ]
+        self.phone = TOTP(secret)
+        code = {"code": self.phone.now()}
+        assert client.post("/api/v1/auth/two-step/turn-on", json=code).status_code == 200
+
+    def code(self) -> str:
+        with self.database.begin() as c:
+            c.execute(text("UPDATE users SET totp_last_step = 0 WHERE id = :i"), {"i": self.id})
+        return self.phone.now()
+
+    def do(self, person: str, action: str, **body: object) -> Response:
+        needs_code = action in ("ban", "remove", "admin")
+        body |= {"code": self.code()} if needs_code else {}
+        kept = {"json": body} if body else {}
+        return self.client.post(f"/api/v1/hq/people/{person}/{action}", **kept)  # pyright: ignore[reportArgumentType]
+
+
+@pytest.fixture
+def boss(owner: Engine, researcher: Researcher) -> Iterator[Boss]:
+    with owner.begin() as c:
+        c.execute(text("UPDATE users SET is_owner = false, is_admin = false"))
+        c.execute(text("DELETE FROM login_events"))
+    email = f"boss-{datetime.now(UTC).timestamp()}@example.com"
+    made = Boss(researcher(email), owner)
+    mark_owner(OWNER_URL, email)
+    yield made
+    with owner.begin() as c:
+        c.execute(text("UPDATE users SET is_owner = false, is_admin = false"))

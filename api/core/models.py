@@ -60,6 +60,12 @@ class User(ChangingRow):
     totp_on_at: Mapped[datetime | None] = mapped_column(Moment)
     totp_last_step: Mapped[int | None]
     """The time step of the last code used, so that no code works twice."""
+    banned_at: Mapped[datetime | None] = mapped_column(Moment)
+    banned_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    ban_reason: Mapped[str | None]
+    ban_reason_shown: Mapped[bool] = mapped_column(server_default=text("false"))
+    removed_at: Mapped[datetime | None] = mapped_column(Moment)
+    removed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
 
 
 class SignIn(ChangingRow):
@@ -75,6 +81,7 @@ class SignIn(ChangingRow):
     expires_at: Mapped[datetime] = mapped_column(Moment)
     revoked_at: Mapped[datetime | None] = mapped_column(Moment)
     two_step_at: Mapped[datetime | None] = mapped_column(Moment)
+    last_seen_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
 
 
 class OneTimeToken(ChangingRow):
@@ -108,6 +115,30 @@ class LoginEvent(Row):
     address: Mapped[str | None]
     user_agent: Mapped[str | None]
     request_id: Mapped[UUID | None]
+    device_hash: Mapped[bytes | None]
+
+
+class BlockedDevice(Row):
+    """A browser that a banned person used. No new account can be made there."""
+
+    __tablename__ = "blocked_devices"
+    __table_args__ = (
+        Index("uq_blocked_devices_1", "user_id", "device_hash", unique=True),
+        Index("ix_blocked_devices_q1", "device_hash"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    device_hash: Mapped[bytes]
+
+
+class AdminReason(Row):
+    """Why an admin did something. Has the ID of its audit event."""
+
+    __tablename__ = "admin_reasons"
+    __table_args__ = (Index("ix_admin_reasons_user_id", "user_id"),)
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    reason: Mapped[str]
 
 
 class File(ChangingRow):
@@ -197,6 +228,12 @@ class AuditEvent(Row):
     __table_args__ = (
         Index("ix_audit_events_q1", "project_id", "created_at"),
         Index("ix_audit_events_q2", "actor_user_id", "created_at"),
+        Index(
+            "ix_audit_events_q3",
+            "created_at",
+            "id",
+            postgresql_where=text("actor_kind = 'admin'"),
+        ),
     )
 
     project_id: Mapped[UUID | None]
@@ -221,6 +258,63 @@ class ErrorEvent(Row):
     error_type: Mapped[str]
     message: Mapped[str]
     fingerprint: Mapped[str]
+
+
+class AppSetting(ChangingRow):
+    """A switch for the whole app, changed in HQ."""
+
+    __tablename__ = "app_settings"
+    __table_args__ = (Index("uq_app_settings_name", "name", unique=True),)
+
+    name: Mapped[str]
+    value: Mapped[Any] = mapped_column(JSONB)
+    changed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class Invitation(Row):
+    __tablename__ = "invitations"
+    __table_args__ = (Index("uq_invitations_email", "email", unique=True),)
+
+    email: Mapped[str]
+    invited_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class Tip(ChangingRow):
+    """One plain sentence that passes at sign-in and on loading screens."""
+
+    __tablename__ = "tips"
+    __table_args__ = (Index("ix_tips_q1", "position", "id"),)
+
+    text_en: Mapped[str]
+    text_sw: Mapped[str | None]
+    position: Mapped[int]
+    is_on: Mapped[bool] = mapped_column(server_default=text("true"))
+
+
+class Announcement(Row):
+    """A message from HQ to everyone, until it is ended."""
+
+    __tablename__ = "announcements"
+    __table_args__ = (
+        Index("ix_announcements_p1", "created_at", postgresql_where=text("ended_at is null")),
+    )
+
+    text: Mapped[str]
+    made_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(Moment)
+
+
+class SupportRequest(ChangingRow):
+    __tablename__ = "support_requests"
+    __table_args__ = (
+        Index("ix_support_requests_q1", "user_id", "created_at"),
+        Index("ix_support_requests_p1", "created_at", postgresql_where=text("status = 'open'")),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    message: Mapped[str]
+    answer: Mapped[str | None]
+    status: Mapped[str] = mapped_column(server_default="open")
 
 
 class RecoveryCode(Row):

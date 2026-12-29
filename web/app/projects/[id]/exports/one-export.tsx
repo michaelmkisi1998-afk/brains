@@ -1,10 +1,13 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/button';
 import { Refusal } from '@/lib/api';
 import { downloadExport, type Export, oneExport, type Said, say } from '@/lib/exports';
+import { isLook } from '@/lib/look';
 import type { Rules } from '@/lib/rules';
+import { play } from '@/lib/sound';
 import { showTime, words } from '@/lib/words';
 
 const w = words.exports;
@@ -22,12 +25,19 @@ export function OneExport({
   newest?: boolean;
 }) {
   const { data = first, error } = useQuery({
-    queryKey: ['export', first.id],
+    queryKey: ['export', project, first.id],
     queryFn: () => oneExport(project, first.id),
     initialData: first,
     enabled: first.status === 'preparing',
     refetchInterval: ({ state }) => (state.data?.status === 'preparing' ? 2000 : false),
   });
+  const before = useRef(first.status);
+  useEffect(() => {
+    if (before.current === 'preparing' && data.status !== 'preparing') {
+      play(data.status === 'ready' ? 'comms' : 'error');
+    }
+    before.current = data.status;
+  }, [data.status]);
   const get = useMutation({
     mutationFn: (type: 'docx' | 'pdf') => downloadExport(project, first.id, type),
   });
@@ -80,7 +90,7 @@ export function OneExport({
             {(['docx', 'pdf'] as const).map((type) => (
               <Button
                 key={type}
-                kind={newest && type === 'docx' ? 'main' : 'quiet'}
+                kind={newest && type === 'docx' && !isLook(project) ? 'main' : 'quiet'}
                 label={type === 'docx' ? w.word : w.pdf}
                 aria-label={`${type === 'docx' ? w.word : w.pdf}, ${w.version(data.version)}`}
                 busy={get.isPending && get.variables === type}
@@ -88,7 +98,7 @@ export function OneExport({
               />
             ))}
           </div>
-          {newest && <p className="mt-3 text-small text-dust">{w.look}</p>}
+          {newest && !isLook(project) && <p className="mt-3 text-small text-dust">{w.look}</p>}
           {get.error instanceof Refusal && (
             <p role="alert" className="mt-3 text-alert">
               {get.error.title} {get.error.detail}

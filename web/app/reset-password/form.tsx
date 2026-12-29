@@ -45,7 +45,6 @@ function AskForLink() {
         autoComplete="username"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        onBlur={form.recheck}
         error={form.errors.email}
       />
       <Button type="submit" label={words.reset.ask} busy={form.busy} className="w-full" />
@@ -79,7 +78,6 @@ function NewPassword({ token, askAgain }: { token: string; askAgain: () => void 
         hint={words.hints.password}
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        onBlur={form.recheck}
         error={form.errors.password}
       />
       <Button type="submit" label={words.reset.save} busy={form.busy} className="w-full" />

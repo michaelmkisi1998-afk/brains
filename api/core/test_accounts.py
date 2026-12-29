@@ -108,7 +108,7 @@ def test_a_sign_in_waits_for_a_reset_still_being_saved(
     person.post("/api/v1/auth/password-reset", json={"email": email})
     new = {"token": post.link(email), "password": "mvua-kubwa-dodoma"}
     changed = Event()
-    real_match, real_end = accounts.password_matches, accounts.sign_out_everywhere
+    real_match, real_end = accounts.password_matches, accounts.cut_off
 
     def pause(db: Session, user: UUID) -> None:
         changed.set()  # The new password is written, but not saved yet.
@@ -126,7 +126,7 @@ def test_a_sign_in_waits_for_a_reset_still_being_saved(
             return right
 
         monkeypatch.setattr(accounts, "password_matches", slow)
-        monkeypatch.setattr(accounts, "sign_out_everywhere", pause)
+        monkeypatch.setattr(accounts, "cut_off", pause)
         assert sign_in(thief, email) == 401
         assert resets[0].result() == 200
 
@@ -140,7 +140,10 @@ def test_a_ban_during_a_sign_in_stops_it(
 
     def slow(password: str, stored: str | None) -> bool:
         with owner.begin() as c:
-            c.execute(text("UPDATE users SET status = 'banned' WHERE email = :e"), {"e": email})
+            c.execute(
+                text("UPDATE users SET status = 'banned', banned_at = now() WHERE email = :e"),
+                {"e": email},
+            )
         return real(password, stored)
 
     monkeypatch.setattr(accounts, "password_matches", slow)
@@ -412,7 +415,10 @@ def test_a_banned_person_learns_it_only_with_the_right_password(
     email = "banned@example.com"
     client = researcher(email)
     with owner.begin() as c:
-        c.execute(text("UPDATE users SET status = 'banned' WHERE email = :e"), {"e": email})
+        c.execute(
+            text("UPDATE users SET status = 'banned', banned_at = now() WHERE email = :e"),
+            {"e": email},
+        )
     assert client.get("/api/v1/me").status_code == 401
     assert sign_in(client, email, "wrong password") == 401
     assert sign_in(client, email) == 403

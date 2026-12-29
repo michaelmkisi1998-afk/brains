@@ -5,12 +5,15 @@ import { useRouter } from 'next/navigation';
 import { toDataURL } from 'qrcode';
 import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/button';
+import { CodeField } from '@/components/code-field';
 import { type Errors, Field, Problems, useSend } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { useLeaving } from '@/components/leaving';
+import { Volume } from '@/components/sounds';
 import { api, ask, type Me } from '@/lib/api';
 import { belongsTo } from '@/lib/device-store';
 import { words } from '@/lib/words';
+import { Rank } from './rank';
 
 const w = words.account;
 
@@ -26,6 +29,12 @@ export function Account() {
             <br />
             {me.email}
           </p>
+          <Part of={words.missions.rank}>
+            <Rank />
+          </Part>
+          <Part of={w.sound}>
+            <Volume />
+          </Part>
           <Part of={w.twoStep}>
             <TwoStep me={me} />
           </Part>
@@ -115,7 +124,6 @@ function TwoStep({ me }: { me: Me }) {
         autoComplete="current-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        onBlur={form.recheck}
         error={form.errors.password}
       />
       <Button type="submit" label={w.turnOn} busy={form.busy} />
@@ -145,32 +153,9 @@ function Scan({
       <p className="text-small text-dust">{w.type}</p>
       <p className="mb-4 font-mono break-all">{secret.key}</p>
       <Problems form={form} />
-      <CodeField value={code} change={setCode} error={form.errors.code} recheck={form.recheck} />
+      <CodeField value={code} change={setCode} error={form.errors.code} />
       <Button type="submit" label={w.confirm} busy={form.busy} />
     </form>
-  );
-}
-
-export function CodeField(p: {
-  value: string;
-  change: (text: string) => void;
-  recheck: () => void;
-  error?: string;
-  hint?: string;
-}) {
-  return (
-    <Field
-      id="code"
-      {...words.fields.code}
-      hint={p.hint}
-      autoComplete="one-time-code"
-      autoCapitalize="none"
-      spellCheck={false}
-      value={p.value}
-      onChange={(e) => p.change(e.target.value)}
-      onBlur={p.recheck}
-      error={p.error}
-    />
   );
 }
 

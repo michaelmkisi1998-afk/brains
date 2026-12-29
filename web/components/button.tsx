@@ -7,6 +7,8 @@ const LOOK = 'inline-flex min-h-12 flex-col justify-center px-4 py-1.5 text-left
 const KIND = {
   main: 'cut bg-brass text-night hover:brightness-110',
   quiet: 'border border-line text-bone hover:bg-raised',
+  /** Only for what takes something away, and only in the box that asks first. */
+  danger: 'cut bg-alert text-night hover:brightness-110',
 };
 type Kind = keyof typeof KIND;
 
@@ -34,6 +36,7 @@ export function Button({
     <button
       type="button"
       aria-disabled={busy}
+      data-sound={kind === 'quiet' ? 'click' : 'heavy'}
       {...rest}
       className={`${LOOK} ${KIND[kind]} ${busy ? 'cursor-progress opacity-70' : ''} ${className}`}
       onClick={busy ? (e) => e.preventDefault() : rest.onClick}

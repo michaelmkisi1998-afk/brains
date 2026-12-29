@@ -12,12 +12,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from core import jobs, login_records, mail
+from core import jobs, login_records, mail, switches
 from core.account_schemas import SignUp
 from core.activity import write_down
 from core.database import new_id, transaction
 from core.login_records import Visitor
-from core.models import Job, OneTimeToken, SignIn, User
+from core.models import BlockedDevice, Invitation, Job, OneTimeToken, SignIn, User
 from core.problems import Problem
 from core.queue import count
 from core.security import (
@@ -38,10 +38,20 @@ HALFWAY = timedelta(minutes=10)
 LINK_LIFE = {"verify_email": timedelta(hours=24), "reset_password": timedelta(hours=1)}
 EMAILS_AN_HOUR = 5
 EMAIL_JOB = b"account_email"
+DEVICES = 100
+"""Blocked for one person at most, so that new numbers cannot fill the table."""
 
 
-def sign_up(db: Session, body: SignUp) -> None:
+def sign_up(db: Session, body: SignUp, visitor: Visitor) -> None:
     email = body.email.lower()
+    if db.scalar(select(BlockedDevice.id).where(BlockedDevice.device_hash == visitor.device)):
+        raise Problem(
+            403,
+            "device_blocked",
+            "New accounts cannot be made on this device",
+            action="Contact BRAINS support.",
+        )
+    _may_join(db, email)
     if reason := weakness(body.password, email):
         raise Problem(422, "weak_password", "Choose a stronger password", reason)
     hashed = hash_password(body.password)  # Always done, so time reveals nothing.
@@ -53,6 +63,21 @@ def sign_up(db: Session, body: SignUp) -> None:
     _email(db, email, "sign_up")
 
 
+def _may_join(db: Session, email: str) -> None:
+    joining = switches.now(db).new_accounts
+    if joining == "closed":
+        raise Problem(403, "joining_closed", "BRAINS is not taking new accounts just now")
+    if joining == "invitation" and not db.scalar(
+        select(Invitation.id).where(Invitation.email == email)
+    ):
+        raise Problem(
+            403,
+            "joining_by_invitation",
+            "New accounts are by invitation just now",
+            action="Use the email address that was invited.",
+        )
+
+
 def _email(db: Session, email: str, why: str) -> None:
     """Always queues a job, and the job decides what to send, so every request looks the same."""
     # Encrypted, as the address may belong to someone who never joined BRAINS.
@@ -60,6 +85,11 @@ def _email(db: Session, email: str, why: str) -> None:
     jobs.start(
         db, "account_email", {"email": hidden, "why": why}, dedupe=f"{why}:{fingerprint(email)}"
     )
+
+
+def email_jobs(email: str) -> list[str]:
+    """The names of the jobs that hold this address, for when the account is deleted."""
+    return [f"{why}:{fingerprint(email)}" for why in ("sign_up", "reset")]
 
 
 def ask_for_reset(db: Session, email: str) -> None:
@@ -122,13 +152,14 @@ def _words(purpose: str, link: str | None) -> tuple[str, str]:
 
 
 def _open_link(db: Session, token: str, purpose: str) -> tuple[OneTimeToken, User]:
-    link = db.scalar(
-        select(OneTimeToken).where(OneTimeToken.token_hash == hash_token(token)).with_for_update()
-    )
+    link = db.scalar(select(OneTimeToken).where(OneTimeToken.token_hash == hash_token(token)))
+    # The person first and then the link, in the same order as a ban, which is waited for here.
+    user = db.get(User, link.user_id, with_for_update=True) if link else None
+    if link:
+        db.refresh(link, with_for_update=True)
     now = datetime.now(UTC)
     good = link and link.purpose == purpose and not link.used_at and link.expires_at > now
-    user = db.get(User, link.user_id) if link and good else None
-    if not link or not user or user.status != "active":
+    if not link or not good or not user or user.status != "active":
         raise Problem(
             410,
             "link_not_valid",
@@ -165,14 +196,24 @@ def sign_in(db: Session, email: str, password: str, visitor: Visitor) -> tuple[s
         )
         raise _wrong()
     if user.status == "banned":
-        login_records.record(db, visitor, "banned", email=email, user=user.id)
-        raise Problem(403, "banned", "This account is banned", "Contact BRAINS support.", keep=True)
+        login_records.record_banned(db, visitor, email, user.id)
+        block_device(db, user.id, visitor.device)
+        why = f"Reason: {user.ban_reason}" if user.ban_reason_shown and user.ban_reason else ""
+        help = "Contact BRAINS support."
+        raise Problem(403, "banned", "This account is banned", why, help, keep=True)
     if not user.email_verified_at:
         login_records.record(db, visitor, "not_verified", email=email, user=user.id)
         # The same answer and work as a wrong password. A stranger could sign up with someone's
         # address and then learn here whether it already had an account.
         raise _wrong()
     return _open(db, user, visitor), user
+
+
+def block_device(db: Session, user: UUID, device: bytes | None) -> None:
+    known = select(func.count()).where(BlockedDevice.user_id == user)
+    if device and (db.scalar(known) or 0) < DEVICES:
+        row = {"id": new_id(), "user_id": user, "device_hash": device}
+        db.execute(insert(BlockedDevice).values(row).on_conflict_do_nothing())
 
 
 def _wrong() -> Problem:
@@ -216,9 +257,8 @@ def reset_password(db: Session, token: str, password: str, visitor: Visitor) -> 
     user.password_hash = hash_password(password)
     # Opening the link proves that the address is theirs.
     user.email_verified_at = user.email_verified_at or datetime.now(UTC)
-    others = update(OneTimeToken).where(OneTimeToken.user_id == user.id)
-    db.execute(others.where(OneTimeToken.used_at.is_(None)).values(used_at=func.now()))
-    sign_out_everywhere(db, user.id)
+    cut_off(db, user.id)
+    write_down(db, "account.signed_out_everywhere", actor=user.id, target=("user", user.id))
     login_records.record(db, visitor, "password_reset", email=user.email, user=user.id)
     write_down(db, "account.password_reset", actor=user.id, target=("user", user.id))
 
@@ -243,8 +283,19 @@ def sign_out(db: Session, session: SignIn) -> None:
     write_down(db, "account.signed_out", actor=session.user_id, target=("session", session.id))
 
 
-def sign_out_everywhere(db: Session, user: UUID, *, but: UUID | None = None) -> None:
+def cut_off(db: Session, user: UUID) -> None:
+    """Ends every session, and every link that was emailed."""
+    _end_sessions(db, user)
+    links = update(OneTimeToken).where(OneTimeToken.user_id == user)
+    db.execute(links.where(OneTimeToken.used_at.is_(None)).values(used_at=func.now()))
+
+
+def _end_sessions(db: Session, user: UUID, but: UUID | None = None) -> None:
     values: dict[str, Any] = {"revoked_at": func.now()}
     theirs = update(SignIn).where(SignIn.user_id == user, SignIn.revoked_at.is_(None))
     db.execute((theirs.where(SignIn.id != but) if but else theirs).values(values))
+
+
+def sign_out_everywhere(db: Session, user: UUID, *, but: UUID | None = None) -> None:
+    _end_sessions(db, user, but)
     write_down(db, "account.signed_out_everywhere", actor=user, target=("user", user))

@@ -26,6 +26,12 @@ test('shows a code only when it was our fault', async () => {
   });
 });
 
+test('what HQ switched off is no fault, so it has no code', async () => {
+  const problem = { type: 'switched_off', title: 'Off just now', detail: 'Safe', action: 'Wait.' };
+  const refused = ask(answer(503, { ...problem, request_id: 'r' })).catch((e) => e);
+  expect(await refused).toMatchObject({ code: '', inFull: 'Off just now. Safe. Wait.' });
+});
+
 test('says so when there is no connection', async () => {
   await expect(ask(Promise.reject(new TypeError('failed')))).rejects.toMatchObject({
     type: 'offline',

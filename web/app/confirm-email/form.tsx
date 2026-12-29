@@ -45,7 +45,6 @@ export function ConfirmEmail() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            onBlur={form.recheck}
             error={form.errors.password}
           />
           <Button type="submit" label={words.confirm.button} busy={form.busy} className="w-full" />

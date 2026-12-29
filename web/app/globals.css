@@ -87,6 +87,15 @@
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
 }
 
+@utility fade {
+  animation: fade 400ms;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @utility late {
   animation: late 0s 300ms both;
 }

@@ -152,6 +152,30 @@ test('closing the browser while typing loses nothing', async ({ page, context })
   expect(await words()).toBe(typed);
 });
 
+test('text that another page could not send comes back when that page is gone', async ({
+  page,
+  context,
+}) => {
+  const { editor, words } = await start(page, 'One');
+  await page.route('**/sections/*', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 503 }) : route.continue(),
+  );
+  await write(page, 'From the first page');
+  await expect.poll(() => keptText(page)).toEqual(['From the first page']);
+  const next = await context.newPage();
+  await next.goto(editor);
+  // The first page still has it, so nothing is taken from it.
+  await expect(paper(next)).toHaveText('');
+  await page.close();
+  await expect(paper(next)).toHaveText('From the first page');
+  await expect(next.getByText('that had not been sent')).toBeVisible();
+  await expect(saved(next)).toBeVisible();
+  expect(await words()).toBe('From the first page');
+  await write(next, ', and more');
+  await expect(saved(next)).toBeVisible();
+  await expect.poll(words).toBe('From the first page, and more');
+});
+
 test('offline the text stays here, and it is sent when the line is back', async ({
   page,
   context,

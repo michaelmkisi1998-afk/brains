@@ -15,7 +15,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from core import jobs, store
+from core import jobs, store, switches
 from core.activity import write_down
 from core.database import new_id, transaction
 from core.models import File, Job
@@ -92,6 +92,7 @@ def ask(
     )
     if file and file.status != "waiting":
         return file, None
+    switches.need(db, "imports")
     promised = {"original_name": name, "media_type": MEDIA[type], "size": size}
     if file:
         if size > file.size:

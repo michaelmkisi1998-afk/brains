@@ -8,6 +8,7 @@ import { Choice } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { Fault, isMissing, Loading, Missing } from '@/components/states';
 import { Refusal } from '@/lib/api';
+import { isLook } from '@/lib/look';
 import {
   type Change,
   changes,
@@ -36,6 +37,7 @@ export function Engagement({ project, first }: { project: string; first: RuleKin
 type News = { title: string; changes?: Change[] };
 
 function Desk({ project, first }: { project: string; first: RuleKind }) {
+  const looking = isLook(project);
   const [kind, setKind] = useState(first);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -96,8 +98,7 @@ function Desk({ project, first }: { project: string; first: RuleKind }) {
       done();
     }
   }
-  const show = (refusal?: Refusal) =>
-    refusal && setProblem(`${refusal.title} ${refusal.detail}`.trim());
+  const show = (refusal?: Refusal) => refusal && setProblem(refusal.inFull);
 
   const chosen = school ? schoolChanges(rules) : [];
   const more = school && also.data ? schoolChanges(also.data.rules).length : 0;
@@ -110,7 +111,7 @@ function Desk({ project, first }: { project: string; first: RuleKind }) {
       <h1>{w.title}</h1>
       <p className="text-dust">{w.line}</p>
       <p className="my-4 max-w-prose">{w.help}</p>
-      {newer_rules && (
+      {newer_rules && !looking && (
         <section aria-label={w.newer} className="mb-6 border-l-[3px] border-brass bg-panel p-4">
           <h2>{w.newer}</h2>
           <p className="mb-3">{w.newerBody}</p>
@@ -130,48 +131,61 @@ function Desk({ project, first }: { project: string; first: RuleKind }) {
         </section>
       )}
       <div className="grid gap-x-6 md:grid-cols-2">
-        <Choice
-          id="school"
-          label={<span className="font-semibold">{w.school}</span>}
-          hint={w.schoolHint}
-          empty={w.noSchool}
-          options={Object.fromEntries(list.data.map((s) => [s.id, `${s.name} (${s.short_name})`]))}
-          value={school?.id ?? ''}
-          aria-busy={busy}
-          onChange={async (e) => {
-            const id = e.target.value || null;
-            show(
-              await change(
-                () => calls.choose(id),
-                (after, diff) => ({
-                  title: after.school ? w.chosen.school(after.school.name) : w.chosen.none,
-                  // The first choice is told in full below, under "What changed".
-                  changes: school || !after.school ? diff : undefined,
-                }),
-                false,
-              ),
-            );
-          }}
-        />
-        <Choice
-          id="level"
-          label={<span className="font-semibold">{w.level}</span>}
-          hint={w.levelHint}
-          empty={w.noLevel}
-          options={words.launch.levels}
-          value={level ?? ''}
-          aria-busy={busy}
-          onChange={async (e) => {
-            const next = (e.target.value || null) as Rules['level'];
-            show(
-              await change(
-                () => calls.setLevel(next),
-                (_, diff) => ({ title: w.levelChosen, changes: diff }),
-                false,
-              ),
-            );
-          }}
-        />
+        {looking ? (
+          <>
+            <Told name={w.school}>
+              {school ? `${school.name} (${school.short_name})` : w.noSchool}
+            </Told>
+            <Told name={w.level}>{level ? words.launch.levels[level] : w.noLevel}</Told>
+          </>
+        ) : (
+          <>
+            <Choice
+              id="school"
+              label={<span className="font-semibold">{w.school}</span>}
+              hint={w.schoolHint}
+              empty={w.noSchool}
+              options={Object.fromEntries(
+                list.data.map((s) => [s.id, `${s.name} (${s.short_name})`]),
+              )}
+              value={school?.id ?? ''}
+              aria-busy={busy}
+              onChange={async (e) => {
+                const id = e.target.value || null;
+                show(
+                  await change(
+                    () => calls.choose(id),
+                    (after, diff) => ({
+                      title: after.school ? w.chosen.school(after.school.name) : w.chosen.none,
+                      // The first choice is told in full below, under "What changed".
+                      changes: school || !after.school ? diff : undefined,
+                    }),
+                    false,
+                  ),
+                );
+              }}
+            />
+            <Choice
+              id="level"
+              label={<span className="font-semibold">{w.level}</span>}
+              hint={w.levelHint}
+              empty={w.noLevel}
+              options={words.launch.levels}
+              value={level ?? ''}
+              aria-busy={busy}
+              onChange={async (e) => {
+                const next = (e.target.value || null) as Rules['level'];
+                show(
+                  await change(
+                    () => calls.setLevel(next),
+                    (_, diff) => ({ title: w.levelChosen, changes: diff }),
+                    false,
+                  ),
+                );
+              }}
+            />
+          </>
+        )}
         <fieldset className="mb-4">
           <legend className="font-semibold">{w.kind}</legend>
           <div className="flex flex-wrap gap-x-6">
@@ -242,7 +256,7 @@ function Desk({ project, first }: { project: string; first: RuleKind }) {
                 elsewhere={also.data && schoolStates(also.data.rules, key)}
                 kind={kind}
                 calls={calls}
-                change={change}
+                change={looking ? undefined : change}
               />
             ))}
           </ul>
@@ -251,6 +265,13 @@ function Desk({ project, first }: { project: string; first: RuleKind }) {
     </>
   );
 }
+
+const Told = ({ name, children }: { name: string; children: string }) => (
+  <p className="mb-4">
+    <span className="block font-semibold">{name}</span>
+    {children}
+  </p>
+);
 
 export type ChangeRules = (
   work: () => Promise<Rules>,

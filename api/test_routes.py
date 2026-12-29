@@ -22,6 +22,7 @@ PUBLIC = {
     "/api/v1/auth/sign-in",
     "/api/v1/auth/password-reset",
     "/api/v1/auth/password-reset/finish",
+    "/api/v1/notices",
 }
 
 RIGHT_PASSWORD_IS_ENOUGH = {"/api/v1/auth/two-step/enter", "/api/v1/auth/sign-out"}

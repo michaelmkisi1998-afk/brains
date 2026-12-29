@@ -30,6 +30,8 @@ WRONG = ("wrong_password", "not_verified")
 class Visitor:
     address: str | None
     user_agent: str | None
+    device: bytes | None = None
+    """A hash of the random number that this browser keeps."""
 
     @property
     def place(self) -> str | None:
@@ -61,6 +63,7 @@ def record(
             address=visitor.address,
             user_agent=(visitor.user_agent or "")[:300] or None,
             request_id=request_id.get(),
+            device_hash=visitor.device,
         )
     )
     db.flush()
@@ -104,6 +107,14 @@ def _record_wait(db: Session, visitor: Visitor, email: str, *same: ColumnElement
     recent = (LoginEvent.result == "slowed_down", LoginEvent.created_at > func.now() - LOCK)
     if db.scalar(select(LoginEvent.id).where(*same, *recent).limit(1)) is None:
         record(db, visitor, "slowed_down", email=email)
+
+
+def record_banned(db: Session, visitor: Visitor, email: str, user: UUID) -> None:
+    """Once in a while for each place, so that a banned person cannot fill the login records."""
+    here = (LoginEvent.user_id == user, _same_place(visitor), LoginEvent.result == "banned")
+    recent = LoginEvent.created_at > func.now() - LOCK
+    if db.scalar(select(LoginEvent.id).where(*here, recent).limit(1)) is None:
+        record(db, visitor, "banned", email=email, user=user)
 
 
 def _left(

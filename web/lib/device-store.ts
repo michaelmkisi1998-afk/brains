@@ -148,11 +148,39 @@ export function holdPage(page: string): () => void {
   return release;
 }
 
-/** Drafts whose page was closed before BRAINS had them. */
-export async function leftBehind(document: string): Promise<Draft[]> {
-  const drafts = (await mine('drafts')).filter((draft) => draft.document === document);
-  const held = new Set((await navigator.locks?.query())?.held?.map((lock) => lock.name));
-  return drafts
-    .filter((draft) => !held.has(`brains-${draft.page}`))
-    .sort((a, b) => b.at.localeCompare(a.at));
+/** Pages that are known to have closed. A page never comes back under the same name. */
+const gone = new Set<string>();
+
+/** True if that page is closed. A browser may need a moment to let go of one that just closed. */
+async function closed(page: string): Promise<boolean> {
+  if (!navigator.locks || gone.has(page)) return true;
+  const signal = AbortSignal.timeout(1000);
+  return navigator.locks.request(`brains-${page}`, { signal }, () => true).catch(() => false);
+}
+
+/** Drafts whose page was closed before BRAINS had them. `here` is the page that asks. */
+export async function leftBehind(document: string, here = ''): Promise<Draft[]> {
+  const drafts = (await mine('drafts')).filter(
+    (draft) => draft.document === document && draft.page !== here,
+  );
+  const pages = [...new Set(drafts.map((draft) => draft.page))];
+  const free = new Map(await Promise.all(pages.map(async (p) => [p, await closed(p)] as const)));
+  return drafts.filter((draft) => free.get(draft.page)).sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** Tells when another page that holds text of this document has closed, however long that takes. */
+export async function whenOthersClose(
+  document: string,
+  here: string,
+  then: () => void,
+  signal: AbortSignal,
+) {
+  const drafts = (await mine('drafts')).filter((d) => d.document === document && d.page !== here);
+  for (const page of new Set(drafts.map((draft) => draft.page))) {
+    const left = () => {
+      gone.add(page);
+      then();
+    };
+    navigator.locks?.request(`brains-${page}`, { signal }, left).catch(() => {});
+  }
 }

@@ -143,6 +143,7 @@ export const rulesAndExports = {
     help: 'We save a version of your document, make a Word and a PDF file from it, and check every page against your rules.',
     document: 'Document',
     none: 'There is nothing to export yet. Bring a document, or write one first.',
+    noneThere: 'No files have been made from this document.',
     button: ['Extract', 'Export'],
     again: ['Extract', 'Export the newest text'],
     rules: 'See the rules',

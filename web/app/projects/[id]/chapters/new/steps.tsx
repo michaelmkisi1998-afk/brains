@@ -1,3 +1,4 @@
+import { Tips } from '@/components/tips';
 import type { Progress } from '@/lib/upload';
 import { words } from '@/lib/words';
 
@@ -52,6 +53,9 @@ export function Steps({
       </p>
       {twice && <p className="mt-2 text-dust">{w.twice}</p>}
       {step !== 'sending' && !waiting && <p className="mt-2 text-small text-dust">{w.slow}</p>}
+      <div className="mt-6 border-t border-raised pt-2">
+        <Tips ask={false} />
+      </div>
     </section>
   );
 }

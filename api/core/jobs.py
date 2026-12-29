@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.database import after_commit, new_id, transaction
@@ -73,11 +74,27 @@ def start(
     return made
 
 
+def again(db: Session, job: Job) -> bool:
+    """Start a job that failed from the beginning. False if the same one is already waiting."""
+    fresh = {"status": "queued", "attempts": 0, "finished_at": None, "not_before": None}
+    fresh |= {"heartbeat_at": None, "error_type": None, "error_detail": None}
+    try:
+        with db.begin_nested():
+            db.execute(update(Job).where(Job.id == job.id).values(fresh))
+    except IntegrityError:
+        return False
+    id, queue = job.id, job.queue
+    after_commit(db, lambda: send(id, queue))
+    return True
+
+
 def look(db: Session, dedupe: str) -> bool:
     """Someone is checking progress, so a lost job is sent again now, not at the hourly sweep.
 
     Once a minute at most, however often they ask. False if no such job is waiting or running.
     """
+    if db.info.get("look_only"):
+        return True  # Only the researcher's own look may change what they see.
     active = (Job.dedupe_key == dedupe, Job.status.in_(("queued", "running")))
     id = db.scalar(select(Job.id).where(*active))
     if id:
@@ -135,6 +152,8 @@ def _finish(job: Job, status: str, error: str | None = None, detail: str | None 
     values |= {"error_type": error, "error_detail": detail}
     if status == "succeeded":
         values["progress"] = 100
+        if not job.project_id:
+            values["input"] = {}  # It may hold an address, which is not needed any more.
     with transaction() as db:
         db.execute(update(Job).where(*_mine(job)).values(values))
 

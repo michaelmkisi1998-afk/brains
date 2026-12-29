@@ -14,6 +14,7 @@ import {
   type Line,
   makeDocument,
 } from '@/lib/documents';
+import { isLook } from '@/lib/look';
 import { words } from '@/lib/words';
 import { Steps } from '../new/steps';
 
@@ -64,14 +65,16 @@ export function OpenDocument({
           <h2 className="text-alert">{words.upload.failed}</h2>
           <p className="mb-4">{shown.parse_error}</p>
           {again.error instanceof Refusal && <p className="mb-4">{again.error.detail}</p>}
-          <div className="flex flex-wrap items-center gap-4">
-            <Button
-              label={words.errors.again}
-              busy={again.isPending}
-              onClick={() => again.mutate(shown)}
-            />
-            <Link href={`/projects/${project}/chapters/new`}>{words.upload.other}</Link>
-          </div>
+          {!isLook(project) && (
+            <div className="flex flex-wrap items-center gap-4">
+              <Button
+                label={words.errors.again}
+                busy={again.isPending}
+                onClick={() => again.mutate(shown)}
+              />
+              <Link href={`/projects/${project}/chapters/new`}>{words.upload.other}</Link>
+            </div>
+          )}
         </div>
       )}
     </>

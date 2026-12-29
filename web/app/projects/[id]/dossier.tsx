@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { linkLook, TwoLines } from '@/components/button';
 import { Fault, Loading } from '@/components/states';
 import { checkPath, type DocumentShown, editorPath, everyDocument } from '@/lib/documents';
+import { isLook } from '@/lib/look';
 import { unfinished } from '@/lib/upload';
 import { showDate, words } from '@/lib/words';
 
@@ -19,6 +20,7 @@ const stateOf = (d: DocumentShown) =>
 
 /** The documents of this project, and the ways to add one. */
 export function Dossier({ project, user }: { project: string; user: string }) {
+  const looking = isLook(project);
   const { data, error, refetch } = useQuery({
     queryKey: ['projects', project, 'documents'],
     queryFn: () => everyDocument(project),
@@ -30,6 +32,7 @@ export function Dossier({ project, user }: { project: string; user: string }) {
       return [...here, ...elsewhere];
     },
     staleTime: 0,
+    enabled: !looking,
   });
   const add = `/projects/${project}/chapters/new`;
   return (
@@ -41,7 +44,7 @@ export function Dossier({ project, user }: { project: string; user: string }) {
         </span>
       </h2>
       {error ? <Fault error={error} again={refetch} /> : !data && <Loading />}
-      {data?.length === 0 && <p className="mt-2">{w.none}</p>}
+      {data?.length === 0 && <p className="mt-2">{looking ? w.noneThere : w.none}</p>}
       {!!data?.length && (
         <ul className="mt-4 border-t border-raised">
           {data.map((each) => {
@@ -55,7 +58,8 @@ export function Dossier({ project, user }: { project: string; user: string }) {
                 >
                   <span className="min-w-0 font-semibold">{each.title}</span>
                   <span className="text-small text-dust">
-                    {w.states[state]} · {words.kinds[each.kind]} · {showDate(each.created_at)}
+                    {looking && state === 'ready' ? '' : `${w.states[state]} · `}{' '}
+                    {words.kinds[each.kind]} · {showDate(each.created_at)}
                   </span>
                 </Link>
               </li>
@@ -68,14 +72,16 @@ export function Dossier({ project, user }: { project: string; user: string }) {
           {w.onWay(each.name)} <Link href={add}>{w.seeOnWay}</Link>
         </p>
       ))}
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link href={add} className={linkLook()}>
-          <TwoLines of={w.bring} />
-        </Link>
-        <Link href={`/projects/${project}/chapters/empty`} className={linkLook('quiet')}>
-          <TwoLines of={w.empty} />
-        </Link>
-      </div>
+      {!looking && (
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href={add} className={linkLook()}>
+            <TwoLines of={w.bring} />
+          </Link>
+          <Link href={`/projects/${project}/chapters/empty`} className={linkLook('quiet')}>
+            <TwoLines of={w.empty} />
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

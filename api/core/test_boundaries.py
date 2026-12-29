@@ -13,6 +13,8 @@ LAYERS = [
     {"analysis", "qualitative", "datasets", "fieldwork", "instruments", "references"},
     {"audit", "mock_exam", "feedback"},
     {"exports", "reports"},
+    {"missions"},
+    {"hq"},
 ]
 LEVEL = {name: level for level, names in enumerate(LAYERS) for name in names}
 OPEN = {"service", "schemas"}  # What one module may use from another.

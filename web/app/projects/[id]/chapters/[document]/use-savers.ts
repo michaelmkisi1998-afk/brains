@@ -2,11 +2,21 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type Draft, drop, holdPage, keep, leftBehind, takeOver } from '@/lib/device-store';
+import {
+  type Draft,
+  drop,
+  holdPage,
+  keep,
+  leftBehind,
+  takeOver,
+  whenOthersClose,
+} from '@/lib/device-store';
 import { type DocumentApi, documentKey } from '@/lib/documents';
 import { Saver } from '@/lib/saver';
 
 type Where = { user: string; project: string; document: string; calls: DocumentApi };
+
+type Open = { saver: Saver; returned?: string };
 
 /** Looks after the text of every section that was opened on this page, until all of it is sent. */
 export function useSavers({ user, project, document, calls }: Where) {
@@ -15,18 +25,22 @@ export function useSavers({ user, project, document, calls }: Where) {
   const [page] = useState(() => crypto.randomUUID());
   const leaving = useRef(false);
   const [behind, setBehind] = useState<Draft[]>([]);
+  const [closed, setClosed] = useState(0);
+  const opening = useRef(new Map<string, Promise<unknown>>());
   const [, redraw] = useState(0);
 
   const look = useCallback(async () => {
-    const drafts = await leftBehind(document).catch(() => []);
+    const drafts = await leftBehind(document, page).catch(() => []);
     setBehind(drafts);
     return drafts;
-  }, [document]);
+  }, [document, page]);
 
   useEffect(() => {
     const all = savers.current;
     const release = holdPage(page);
+    const stop = new AbortController();
     look();
+    whenOthersClose(document, page, () => setClosed((n) => n + 1), stop.signal).catch(() => {});
     const every = (work: (saver: Saver) => unknown) => {
       for (const saver of all.values()) work(saver);
     };
@@ -44,6 +58,7 @@ export function useSavers({ user, project, document, calls }: Where) {
     window.addEventListener('online', sendAll);
     window.addEventListener('beforeunload', closing);
     return () => {
+      stop.abort();
       window.document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('focus', hidden);
       window.removeEventListener('online', sendAll);
@@ -56,23 +71,31 @@ export function useSavers({ user, project, document, calls }: Where) {
         release();
       });
     };
-  }, [look, page]);
+  }, [document, look, page]);
 
   /** The section with its newest text, which may be text that an earlier page could not send. */
-  const open = useCallback(
-    async (id: string): Promise<{ saver: Saver; returned?: string }> => {
+  const openNow = useCallback(
+    async (id: string): Promise<Open> => {
       const known = savers.current.get(id);
-      if (known) {
+      const here = (draft: Draft) => draft.section === id;
+      // Text that was typed here is never replaced by text from another page.
+      if (known && (known.dirty || !(await look()).some(here) || known.dirty)) {
         known.sync();
         return { saver: known };
       }
-      const section = await calls.read(id);
-      const key = `${page}/${id}`;
-      const found = (await look()).find((draft) => draft.section === id);
+      const section = await calls.read(id).catch((problem) => {
+        if (known) return undefined; // What is open stays open, and the text waits on this device.
+        throw problem;
+      });
+      if (!section) return { saver: known as Saver };
+      if (known?.dirty) return { saver: known };
+      // Its own place, so that words typed here at this very moment do not take it.
+      const key = `${page}/${id}${known ? `/${crypto.randomUUID()}` : ''}`;
+      const found = (await look()).find(here);
       const draft = found ? await takeOver(found, key, page).catch(() => null) : null;
       if (draft) look();
-      const already = savers.current.get(id);
-      if (already) return { saver: already };
+      if (known && (!draft || known.dirty)) return { saver: known };
+      known?.stop();
       const saver = new Saver(
         section,
         () => calls.read(id),
@@ -101,10 +124,22 @@ export function useSavers({ user, project, document, calls }: Where) {
     },
     [calls, document, look, page, project, store, user],
   );
+  /** One after the other, so that two never share out the same text. */
+  const open = useCallback(
+    (id: string): Promise<Open> => {
+      const before = opening.current.get(id) ?? Promise.resolve();
+      const now = before.catch(() => {}).then(() => openNow(id));
+      opening.current.set(id, now);
+      return now;
+    },
+    [openNow],
+  );
 
   return useMemo(
     () => ({
       open,
+      /** Goes up when another page closed, because it may have left text here. */
+      closed,
       behind,
       look,
       get: (id: string) => savers.current.get(id),
@@ -118,7 +153,7 @@ export function useSavers({ user, project, document, calls }: Where) {
         savers.current.delete(id);
       },
     }),
-    [open, behind, look],
+    [open, closed, behind, look],
   );
 }
 export type Savers = ReturnType<typeof useSavers>;

@@ -8,4 +8,6 @@ RUN uv sync --locked --no-dev
 COPY . .
 RUN useradd --uid 10001 --no-create-home brains
 USER brains
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+# Longer than the site keeps a connection, or it would ask on one that is just closing.
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", \
+  "--timeout-keep-alive", "75"]
