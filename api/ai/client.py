@@ -1,9 +1,13 @@
 """The one place that talks to Claude. Only `gateway` may use it.
 
-Refusals: Claude's safety checks sometimes stop harmless health research. "fallbacks" then lets
-another Claude model answer the same request.
+The key says who is asked: Anthropic itself, or OpenRouter, which passes the question on to
+Anthropic and to nobody else.
+
+Refusals: Claude's safety checks sometimes stop harmless health research. Another Claude model then
+answers the same request: Anthropic does that by itself, and for OpenRouter we ask once more.
 """
 
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,6 +22,10 @@ from core.settings import ENV_FILE
 if TYPE_CHECKING:
     from anthropic import Anthropic
 
+OPENROUTER = "https://openrouter.ai/api"
+ONLY_CLAUDE = {"provider": {"only": ["anthropic"], "data_collection": "deny"}}
+SECOND = "claude-opus-4-8"
+"""Answers what the first model refused."""
 LOOK_EVERY = 3
 """Seconds between checks that nobody has stopped all AI."""
 
@@ -72,7 +80,21 @@ def _claude() -> "Anthropic":
 
     # No tries of its own: they would cost money that is not written down, and go on after a stop.
     key = settings().ai_key.get_secret_value()
-    return anthropic.Anthropic(api_key=key, timeout=300, max_retries=0)
+    there = OPENROUTER if _by_openrouter() else None
+    return anthropic.Anthropic(api_key=key, base_url=there, timeout=300, max_retries=0)
+
+
+def _by_openrouter() -> bool:
+    return settings().ai_key.get_secret_value().startswith("sk-or-")
+
+
+def _theirs(model: str) -> str:
+    """OpenRouter's name: claude-opus-5-6 is anthropic/claude-opus-5.6 there."""
+    return "anthropic/" + re.sub(r"-(\d+)-(\d+)$", r"-\1.\2", model)
+
+
+def _ours(model: str) -> str:
+    return model.removeprefix("anthropic/").replace(".", "-")
 
 
 def call(
@@ -89,10 +111,17 @@ def call(
     """`shared` comes first and is remembered for a few minutes, as several questions use it."""
     import anthropic
 
-    started = False
-    try:
-        with _claude().beta.messages.stream(
-            model=model,
+    extra: dict[str, Any] = {
+        "fallbacks": "default",
+        "betas": ["server-side-fallback-2026-07-01"],
+    }
+    if _by_openrouter():
+        extra = {"extra_body": ONLY_CLAUDE}
+
+    def ask(name: str) -> Any:
+        return _ask(
+            may_go_on,
+            model=name,
             max_tokens=most_tokens,
             system=system,
             messages=[
@@ -108,9 +137,37 @@ def call(
                 "effort": effort,
                 "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)},
             },
-            fallbacks="default",
-            betas=["server-side-fallback-2026-07-01"],
-        ) as stream:
+            **extra,
+        )
+
+    if not _by_openrouter():
+        message = ask(model)
+        return _reply(message, _used(message, model))
+    message = ask(_theirs(model))
+    used = _used(message, model)
+    if message.stop_reason == "refusal":
+        if not may_go_on():
+            raise Stopped
+        try:
+            message = ask(_theirs(SECOND))
+        except Unreachable as error:
+            # The first one was answered, and perhaps charged for. So the highest cost stays.
+            raise Unreachable(str(error), spent=True, again=error.again) from error
+        used += _used(message, SECOND)
+    return _reply(message, used)
+
+
+def _reply(message: Any, used: list[Used]) -> Reply:
+    texts = [block.text for block in message.content if block.type == "text"]
+    return Reply(texts[-1] if texts else "", message.stop_reason or "", used)
+
+
+def _ask(may_go_on: Callable[[], bool], **question: Any) -> Any:
+    import anthropic
+
+    started = False
+    try:
+        with _claude().beta.messages.stream(**question) as stream:
             looked = time.monotonic()
             for _ in stream:
                 started = True
@@ -120,12 +177,16 @@ def call(
                         raise Stopped
             message = stream.get_final_message()
     except anthropic.APIStatusError as error:
-        again = error.status_code in (408, 409, 429) or error.status_code >= 500
-        raise Unreachable(f"{error.status_code}", spent=started, again=again) from error
+        # A fault inside an answer that had begun still carries the 200 it began with.
+        broken = error.status_code < 400
+        again = broken or error.status_code in (408, 409, 429) or error.status_code >= 500
+        spent = started or broken
+        raise Unreachable(f"{error.status_code}", spent=spent, again=again) from error
     except anthropic.APIConnectionError as error:
         raise Unreachable("no connection", spent=True, again=True) from error
-    texts = [block.text for block in message.content if block.type == "text"]
-    return Reply(texts[-1] if texts else "", message.stop_reason or "", _used(message, model))
+    if message.stop_reason is None:  # Its count of tokens is not complete either.
+        raise Unreachable("cut short", spent=True, again=True)
+    return message
 
 
 def _used(message: Any, model: str) -> list[Used]:
@@ -133,7 +194,7 @@ def _used(message: Any, model: str) -> list[Used]:
     parts: list[Any] = list(message.usage.iterations or []) or [message.usage]
     return [
         Used(
-            getattr(part, "model", None) or model,
+            _ours(getattr(part, "model", None) or model),
             part.input_tokens,
             part.cache_creation_input_tokens or 0,
             part.cache_read_input_tokens or 0,

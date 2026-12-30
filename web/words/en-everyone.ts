@@ -69,12 +69,14 @@ export const everyone = {
         body: [
           'Your name, your email address, and your projects with everything you put in them.',
           'Your password is kept only in a scrambled form that nobody can read, not even the owner.',
+          'Another company, Resend, delivers our emails. It gets your email address and the text of each email.',
         ],
       },
       {
         title: 'What is sent to the AI',
         body: [
           'BRAINS uses Claude, an AI service of the company Anthropic. When you start a check, practice marking or a solution, BRAINS sends it the text of your document, the parts of your research and the comment you are working on. Nothing is sent before you start one.',
+          'The text reaches Anthropic through another company, OpenRouter. BRAINS tells OpenRouter to pass it on to Anthropic only, and to nobody who would train an AI with it. OpenRouter may keep the text to prevent abuse or because the law asks for it. It also sorts a few texts by topic, and says that it does so without knowing whose they are.',
           'BRAINS adds no name or email address. If a name stands in your document, for example on its first page, it is sent with the text.',
           'Anthropic is in the United States and keeps what was sent for up to 30 days, or longer if its safety rules or the law ask for it.',
           'Please do not put raw survey answers, or anything that shows who took part in your study, in a document that you check.',

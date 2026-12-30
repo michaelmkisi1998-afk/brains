@@ -86,9 +86,16 @@ def _key(value: str) -> str | None:
 
 def _mail(value: str) -> str | None:
     url = _split(value)
-    if not url or url.scheme != "smtps" or url.hostname in HERE:
-        return "must start with smtps:// so that no email travels in the open"
-    return None if url.username and url.password else "has no user or password"
+    if not url or (url.scheme, url.netloc.rpartition("@")[2]) != ("https", "api.resend.com"):
+        return "must be https://resend:the-key@api.resend.com/emails"
+    return None if (url.password or "").startswith("re_") else "has no key of Resend"
+
+
+def _ai(value: str) -> str | None:
+    # Any other key asks Anthropic itself, while the privacy notice says OpenRouter.
+    if not value.startswith("sk-or-") or value != value.strip():
+        return "must be a key of OpenRouter, which starts with sk-or-"
+    return _secret(20)(value)
 
 
 def _sender(value: str) -> str | None:
@@ -140,7 +147,7 @@ SHARED: dict[str, Test] = {
 }
 SLOW: dict[str, Test] = {
     "PRIVACY_URL": _database("brains_privacy"),
-    "AI_KEY": _secret(20),
+    "AI_KEY": _ai,
     "SANDBOX": _is("modal"),
     "SANDBOX_IMAGE": _image,
     "MODAL_TOKEN_ID": _secret(10),

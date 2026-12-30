@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     """32 random bytes in base64."""
     schedule_secret: SecretStr
     mail_url: SecretStr
-    """smtp://host:port, or smtps://user:password@host:port."""
+    """https://resend:the-key@api.resend.com/emails, or smtp://host:port on this PC."""
     mail_from: str
     address_header: Literal["none", "x-real-ip"]
     """The header in which the host itself writes the visitor's address: x-real-ip on Railway.
