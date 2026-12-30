@@ -282,7 +282,7 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
 }, info) => {
   test.setTimeout(300_000);
   const email = newEmail('looked-at');
-  let [document_, solution, source] = ['', '', ''];
+  let [document_, solution, source, form] = ['', '', '', ''];
   await visitor(async (theirs) => {
     await enlist(theirs, email, 'Neema Mfano');
     const project = await newProject(theirs, 'Rain in Kondoa');
@@ -290,6 +290,23 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
     const at = `${place}/sections/${sections[0]}`;
     const { row_version } = await api(theirs, 'GET', at);
     source = (await addSource(theirs, project)).id;
+    const survey = { kind: 'questionnaire', title: 'Rain survey' };
+    form = (await api(theirs, 'POST', `/${project}/instruments`, survey)).id;
+    const asked = { key: 'rain', type: 'yes_no', label: { en: 'Did it rain?' } };
+    const definition = {
+      languages: ['en'],
+      sections: [{ title: { en: 'Rain' }, questions: [asked] }],
+    };
+    const instrument = `/${project}/instruments/${form}`;
+    const { draft } = await api(
+      theirs,
+      'PUT',
+      `${instrument}/draft`,
+      { title: 'Rain survey', definition },
+      1,
+    );
+    await api(theirs, 'POST', `${instrument}/versions/1/publish`, undefined, draft.row_version);
+    await api(theirs, 'POST', `${instrument}/draft`);
     const cite = { id: 'c1', sources: [{ reference_id: source }] };
     const blocks = [
       [{ text: 'Rain fills the invented wells ' }, { text: '(Komba, 2020)', cite }, { text: '.' }],
@@ -379,6 +396,8 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
     references: 'Dry wells in Dodoma after five years',
     [`references?source=${source}`]: 'Is this source real?',
     [`claims?document=${document_}`]: 'Rain fills the invented wells.',
+    forms: 'Rain survey',
+    [`forms/${form}`]: 'Did it rain?',
   };
   const change =
     /recon|check|solution|resolve|reopen|approve|adjust|reject|undo|edit|add|remove|prepare|extract|start|mark|save|right/i;
@@ -390,6 +409,13 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await look(path.replace(/\W.*/, ''));
   }
+
+  // A published form can be tried, because an answer that is tried stays in the page.
+  await page.goto(`${root}/forms/${form}/versions/1`);
+  await page.locator('.respondent').getByLabel('Yes').check();
+  await look('form-version');
+  await page.goto(`${root}/forms/${form}/check`);
+  await expect(page.getByRole('heading', { name: 'Position not found' })).toBeVisible();
 
   await page.goto(check);
   await page.getByRole('button', { name: /Introduction/ }).click();

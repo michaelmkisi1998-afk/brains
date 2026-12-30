@@ -295,7 +295,7 @@ def coverage(
         what, code = (
             ("objective", "objective_unserved") if aim else ("variable", "variable_unserved")
         )
-        text = f'No question serves this {what}: "{_short(c.name)}".'
+        text = f'No question serves this {what}: "{_short(c.name.rstrip("."))}".'
         out.append(Finding(code=code, stops=False, text=text, component_id=p.id))
     known = {p.id for p in wanted}
     names = _Check("", form)

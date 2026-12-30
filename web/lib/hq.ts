@@ -1,4 +1,5 @@
 import type { components } from './api-types';
+import { numberFrom } from './plans';
 import { words } from './words';
 
 type S = components['schemas'];
@@ -25,10 +26,7 @@ export const showMoney = (usd: number) => dollars.format(usd);
 /** "50", "2.5", "2,5" and "1,000" are all how people type it. */
 export function dollarsFrom(typed: string): number {
   const text = typed.trim().replace(/^\$\s*/, '');
-  if (!text) return Number.NaN;
-  return Number(
-    /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replaceAll(',', '') : text.replace(',', '.'),
-  );
+  return text.endsWith('%') ? Number.NaN : numberFrom(text);
 }
 
 /** "3.4 MB", in steps of 1024. */

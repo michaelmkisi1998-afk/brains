@@ -1,6 +1,7 @@
 import { credits } from './en-credits';
 import { documents } from './en-documents';
 import { everyone } from './en-everyone';
+import { forms } from './en-forms';
 import { headquarters } from './en-hq';
 import { missions } from './en-missions';
 import { orders } from './en-orders';
@@ -19,6 +20,7 @@ export const en = {
   ...headquarters,
   ...checks,
   ...plans,
+  forms,
   rulebook,
   orders,
   sources,
