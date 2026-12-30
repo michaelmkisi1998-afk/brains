@@ -1,0 +1,172 @@
+{
+  "about": "Every case is worked out by hand. The server and the phone must both pass them all.",
+  "today": "2026-12-30",
+  "forms": {
+    "household": {
+      "requires_consent": true,
+      "sections": [
+        {
+          "questions": [
+            { "key": "name", "type": "short_text", "required": true, "constraints": { "min_length": 2, "max_length": 10 } },
+            { "key": "sex", "type": "single_select", "required": true, "options": [{ "value": "f" }, { "value": "m" }] },
+            { "key": "born", "type": "date", "constraints": { "not_future": true, "min": "1900-01-01" } },
+            { "key": "age", "type": "calculated", "calculation": { "years_between": [{ "answer": "born" }, { "today": true }] } },
+            { "key": "pregnant", "type": "yes_no", "required": true, "relevance": { "all": [{ "question": "sex", "is": "equals", "value": "f" }, { "question": "age", "is": "at_least", "value": 15 }] } },
+            { "key": "illness", "type": "multiple_select", "options": [{ "value": "malaria" }, { "value": "tb" }, { "value": "other" }], "constraints": { "max": 2 } },
+            { "key": "which", "type": "long_text", "required": true, "relevance": { "question": "illness", "is": "includes", "value": "other" } }
+          ]
+        },
+        {
+          "relevance": { "not": { "question": "pregnant", "is": "equals", "value": true } },
+          "questions": [
+            {
+              "key": "children",
+              "type": "repeat_group",
+              "constraints": { "max": 3 },
+              "questions": [
+                { "key": "years", "type": "integer", "required": true, "constraints": { "min": 0, "max": 17 } },
+                { "key": "school", "type": "yes_no", "required": true, "relevance": { "question": "years", "is": "at_least", "value": 7 } },
+                { "key": "fee", "type": "decimal", "relevance": { "question": "school", "is": "equals", "value": true } }
+              ]
+            },
+            { "key": "how_many", "type": "calculated", "calculation": { "count_of": "children" } },
+            { "key": "fees", "type": "calculated", "calculation": { "sum_of": ["children", "fee"] } }
+          ]
+        }
+      ]
+    },
+    "clinic": {
+      "sections": [
+        {
+          "questions": [
+            { "key": "weight", "type": "decimal", "constraints": { "min": 1, "max": 300 } },
+            { "key": "height", "type": "decimal" },
+            { "key": "bmi", "type": "calculated", "required": true, "calculation": { "round": [{ "divide": [{ "answer": "weight" }, { "multiply": [{ "answer": "height" }, { "answer": "height" }] }] }, 1] } },
+            { "key": "seen_at", "type": "time", "constraints": { "min": "08:00", "max": "16:30" } },
+            { "key": "phone", "type": "short_text", "constraints": { "format": "phone" } },
+            { "key": "place", "type": "location" },
+            { "key": "photo", "type": "image" },
+            { "key": "pain", "type": "rating", "constraints": { "min": 0, "max": 10 } },
+            { "key": "why_not", "type": "short_text", "relevance": { "any": [{ "question": "pain", "is": "not_answered" }, { "question": "pain", "is": "above", "value": 8 }] } },
+            { "key": "calm", "type": "yes_no", "relevance": { "question": "pain", "is": "not_equals", "value": 10 } }
+          ]
+        }
+      ]
+    },
+    "sums": {
+      "sections": [
+        {
+          "questions": [
+            { "key": "a", "type": "decimal" },
+            { "key": "b", "type": "decimal" },
+            { "key": "total", "type": "calculated", "calculation": { "add": [{ "answer": "a" }, { "answer": "b" }, { "number": 1 }] } },
+            { "key": "less", "type": "calculated", "calculation": { "subtract": [{ "answer": "a" }, { "answer": "b" }] } },
+            { "key": "share", "type": "calculated", "calculation": { "divide": [{ "answer": "a" }, { "answer": "b" }] } },
+            { "key": "near", "type": "calculated", "calculation": { "round": [{ "answer": "a" }, 0] } },
+            { "key": "near_two", "type": "calculated", "calculation": { "round": [{ "answer": "a" }, 2] } },
+            { "key": "never", "type": "yes_no", "relevance": { "question": "a", "is": "at_most", "value": 9007199254740992 } }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    { "name": "no yes to consent yet: nothing is kept", "form": "household", "consent": null, "answers": { "name": "Asha" }, "visible": [], "values": {}, "faults": [{ "key": "", "what": "consent" }] },
+    { "name": "consent refused: nothing is kept, and nothing is wrong", "form": "household", "consent": false, "answers": { "name": "Asha", "sex": "f" }, "visible": [], "values": {}, "faults": [] },
+    {
+      "name": "a woman of 36 who is not pregnant, with two children",
+      "form": "household",
+      "consent": true,
+      "answers": { "name": "Asha", "sex": "f", "born": "1990-12-30", "pregnant": false, "illness": ["malaria"], "children": [{ "years": 9, "school": true, "fee": 20.5 }, { "years": 3 }] },
+      "visible": ["name", "sex", "born", "age", "pregnant", "illness", "children", "children[0].years", "children[0].school", "children[0].fee", "children[1].years", "how_many", "fees"],
+      "values": { "name": "Asha", "sex": "f", "born": "1990-12-30", "age": 36, "pregnant": false, "illness": ["malaria"], "children": [{ "years": 9, "school": true, "fee": 20.5 }, { "years": 3 }], "how_many": 2, "fees": 20.5 },
+      "faults": []
+    },
+    {
+      "name": "a birthday tomorrow has not come yet, and a hidden section asks nothing",
+      "form": "household",
+      "consent": true,
+      "answers": { "name": "Neema", "sex": "f", "born": "2000-12-31", "pregnant": true, "children": [{ "years": 1 }] },
+      "visible": ["name", "sex", "born", "age", "pregnant", "illness"],
+      "values": { "name": "Neema", "sex": "f", "born": "2000-12-31", "age": 25, "pregnant": true },
+      "faults": []
+    },
+    {
+      "name": "an answer that no longer applies is left out",
+      "form": "household",
+      "consent": true,
+      "answers": { "name": "Juma", "sex": "m", "born": "1990-01-01", "pregnant": true, "which": "Flu" },
+      "visible": ["name", "sex", "born", "age", "illness", "children", "how_many", "fees"],
+      "values": { "name": "Juma", "sex": "m", "born": "1990-01-01", "age": 36, "how_many": 0, "fees": 0 },
+      "faults": []
+    },
+    {
+      "name": "what is missing is named, and empty letters are no answer",
+      "form": "household",
+      "consent": true,
+      "answers": { "name": " \u00a0\n", "illness": ["other"] },
+      "visible": ["name", "sex", "born", "age", "illness", "which", "children", "how_many", "fees"],
+      "values": { "illness": ["other"], "how_many": 0, "fees": 0 },
+      "faults": [{ "key": "name", "what": "required" }, { "key": "sex", "what": "required" }, { "key": "which", "what": "required" }]
+    },
+    {
+      "name": "letters are counted as people see them, and a choice must be on the list",
+      "form": "household",
+      "consent": true,
+      "answers": { "name": "😀", "sex": "x", "illness": ["tb", "tb"], "extra": 1 },
+      "visible": ["name", "sex", "born", "age", "illness", "children", "how_many", "fees"],
+      "values": { "name": "😀", "sex": "x", "illness": ["tb", "tb"], "how_many": 0, "fees": 0 },
+      "faults": [{ "key": "name", "what": "too_short" }, { "key": "sex", "what": "choice" }, { "key": "illness", "what": "choice" }, { "key": "extra", "what": "unknown" }]
+    },
+    {
+      "name": "faults in a row say which row, and a fee that was left out makes no total",
+      "form": "household",
+      "consent": true,
+      "answers": { "name": "Baraka", "sex": "m", "born": "2027-01-01", "children": [{ "years": 18, "school": true }, { "years": 8 }, { "years": "5", "pet": "cat" }, 7] },
+      "visible": ["name", "sex", "born", "age", "illness", "children", "children[0].years", "children[0].school", "children[0].fee", "children[1].years", "children[1].school", "children[2].years", "how_many", "fees"],
+      "values": { "name": "Baraka", "sex": "m", "born": "2027-01-01", "children": [{ "years": 18, "school": true }, { "years": 8 }, { "years": "5" }, 7], "how_many": 4 },
+      "faults": [{ "key": "born", "what": "future" }, { "key": "years", "what": "max", "row": 0 }, { "key": "school", "what": "required", "row": 1 }, { "key": "years", "what": "type", "row": 2 }, { "key": "pet", "what": "unknown", "row": 2 }, { "key": "children", "what": "type", "row": 3 }, { "key": "children", "what": "too_many" }]
+    },
+    {
+      "name": "a body mass index: 70 / (1.75 x 1.75) = 22.857",
+      "form": "clinic",
+      "consent": null,
+      "answers": { "weight": 70, "height": 1.75, "seen_at": "08:00", "phone": "+255712345678", "place": { "lat": -6.17, "lon": 35.74, "within": 5 }, "photo": "00000000000000000000000000000000000000000000000000000000000000ff", "pain": 10 },
+      "visible": ["weight", "height", "bmi", "seen_at", "phone", "place", "photo", "pain", "why_not"],
+      "values": { "weight": 70, "height": 1.75, "bmi": 22.9, "seen_at": "08:00", "phone": "+255712345678", "place": { "lat": -6.17, "lon": 35.74, "within": 5 }, "photo": "00000000000000000000000000000000000000000000000000000000000000ff", "pain": 10 },
+      "faults": []
+    },
+    {
+      "name": "without an answer, only not_answered is true",
+      "form": "clinic",
+      "consent": null,
+      "answers": { "weight": 70 },
+      "visible": ["weight", "height", "bmi", "seen_at", "phone", "place", "photo", "pain", "why_not"],
+      "values": { "weight": 70 },
+      "faults": [{ "key": "bmi", "what": "required" }]
+    },
+    {
+      "name": "the wrong kind of answer is kept, but no rule counts on it",
+      "form": "clinic",
+      "consent": null,
+      "answers": { "weight": true, "height": "1.75", "seen_at": "24:00", "phone": 712, "place": { "lat": 91, "lon": 0 }, "photo": "photo.jpg", "pain": 2.5 },
+      "visible": ["weight", "height", "bmi", "seen_at", "phone", "place", "photo", "pain", "why_not"],
+      "values": { "weight": true, "height": "1.75", "seen_at": "24:00", "phone": 712, "place": { "lat": 91, "lon": 0 }, "photo": "photo.jpg", "pain": 2.5 },
+      "faults": [{ "key": "weight", "what": "type" }, { "key": "height", "what": "type" }, { "key": "bmi", "what": "required" }, { "key": "seen_at", "what": "type" }, { "key": "phone", "what": "type" }, { "key": "place", "what": "type" }, { "key": "photo", "what": "type" }, { "key": "pain", "what": "type" }]
+    },
+    {
+      "name": "too small, too late, a phone number with spaces, and dividing by nothing",
+      "form": "clinic",
+      "consent": null,
+      "answers": { "weight": 0.5, "height": 0, "seen_at": "16:31", "phone": "0712 345 678", "pain": 0 },
+      "visible": ["weight", "height", "bmi", "seen_at", "phone", "place", "photo", "pain", "calm"],
+      "values": { "weight": 0.5, "height": 0, "seen_at": "16:31", "phone": "0712 345 678", "pain": 0 },
+      "faults": [{ "key": "weight", "what": "min" }, { "key": "bmi", "what": "required" }, { "key": "seen_at", "what": "max" }, { "key": "phone", "what": "format" }]
+    },
+    { "name": "halves go away from zero", "form": "sums", "consent": null, "answers": { "a": 2.5, "b": 2 }, "visible": ["a", "b", "total", "less", "share", "near", "near_two"], "values": { "a": 2.5, "b": 2, "total": 5.5, "less": 0.5, "share": 1.25, "near": 3, "near_two": 2.5 }, "faults": [] },
+    { "name": "below zero too", "form": "sums", "consent": null, "answers": { "a": -2.5, "b": -2.5 }, "visible": ["a", "b", "total", "less", "share", "near", "near_two"], "values": { "a": -2.5, "b": -2.5, "total": -4, "less": 0, "share": 1, "near": -3, "near_two": -2.5 }, "faults": [] },
+    { "name": "no answer is minus nothing", "form": "sums", "consent": null, "answers": { "a": -0.4, "b": 0 }, "visible": ["a", "b", "total", "less", "share", "near", "near_two"], "values": { "a": -0.4, "b": 0, "total": 0.6, "less": -0.4, "near": 0, "near_two": -0.4 }, "faults": [] },
+    { "name": "a number too large for a phone is the wrong kind", "form": "sums", "consent": null, "answers": { "a": 9007199254740992, "b": 1 }, "visible": ["a", "b", "total", "less", "share", "near", "near_two"], "values": { "a": 9007199254740992, "b": 1 }, "faults": [{ "key": "a", "what": "type" }] },
+    { "name": "answers that are no answers at all", "form": "sums", "consent": null, "answers": [1, 2], "visible": ["a", "b", "total", "less", "share", "near", "near_two"], "values": {}, "faults": [] }
+  ]
+}
