@@ -139,6 +139,8 @@ def _draft(job: Job) -> None:
     section, body = UUID(job.input["section"]), AskedFor.model_validate_json(job.input["asked"])
     part = PARTS[body.part]
     with transaction(project=project) as db:
+        if not solutions.is_preparing(db, project, UUID(job.input["solution"])):
+            return
         study = [p for p in research.every(db, project) if p.status == "confirmed"]
         texts = audit.current_texts(db, project, document)
         kind = documents.show(db, project, document).kind
