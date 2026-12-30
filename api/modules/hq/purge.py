@@ -56,7 +56,7 @@ OLD = (
 
 
 @lru_cache
-def _engine() -> Engine:
+def privacy_engine() -> Engine:
     return create_engine(
         PrivacySettings().privacy_url.get_secret_value(),  # pyright: ignore[reportCallIssue]
         pool_pre_ping=True,
@@ -68,7 +68,7 @@ def _engine() -> Engine:
 @jobs.handles(KIND, "slow")
 def purge(_: Job) -> None:
     due = select(User.id).where(User.status == "removed", User.removed_at < func.now() - UNDO_FOR)
-    with Session(_engine()) as db, db.begin():
+    with Session(privacy_engine()) as db, db.begin():
         for sql in OLD:
             db.execute(text(sql))
         waiting = db.scalars(due).all()
@@ -85,7 +85,7 @@ def purge(_: Job) -> None:
 
 
 def one(id: UUID) -> None:
-    with Session(_engine()) as db, db.begin():
+    with Session(privacy_engine()) as db, db.begin():
         user = db.scalar(
             select(User)
             .where(User.id == id, User.status == "removed")

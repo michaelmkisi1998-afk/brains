@@ -46,10 +46,23 @@ def turn_on(db: Session, user: User, session: SignIn, code: str, visitor: Visito
     _check(db, user, code, visitor, recovery=False)
     accounts.sign_out_everywhere(db, user.id, but=session.id)  # They never gave a code.
     user.totp_on_at = session.two_step_at = datetime.now(UTC)
+    write_down(db, "account.two_step_on", actor=user.id, target=("user", user.id))
+    return _new_codes(db, user)
+
+
+def replace_codes(db: Session, user: User, code: str, visitor: Visitor) -> list[str]:
+    """Ends the old recovery codes. Only the phone may ask: one stolen code must not give ten."""
+    if not user.totp_on_at:
+        raise Problem(409, "two_step_off", "Turn on two-step sign-in first")
+    _check(db, user, code, visitor, recovery=False)
+    write_down(db, "account.recovery_codes_replaced", actor=user.id, target=("user", user.id))
+    return _new_codes(db, user)
+
+
+def _new_codes(db: Session, user: User) -> list[str]:
     codes = ["-".join(_letters(5) for _ in range(2)) for _ in range(RECOVERY_CODES)]
     db.execute(delete(RecoveryCode).where(RecoveryCode.user_id == user.id))
     db.add_all(RecoveryCode(user_id=user.id, code_hash=hash_token(c)) for c in codes)
-    write_down(db, "account.two_step_on", actor=user.id, target=("user", user.id))
     return codes
 
 

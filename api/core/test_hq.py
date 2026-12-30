@@ -73,6 +73,26 @@ def test_two_step_needs_the_password_and_cannot_be_replaced(researcher: Research
     assert client.post(START, json={"password": PASSWORD}).status_code == 409
 
 
+def test_new_recovery_codes_need_the_phone_and_end_the_old_ones(
+    browser: Browser, researcher: Researcher, owner: Engine
+) -> None:
+    email = "new-codes@example.com"
+    client = researcher(email)
+    fresh = "/api/v1/auth/two-step/new-codes"
+    assert client.post(fresh, json={"code": "000000"}).json()["type"] == "two_step_off"
+    phone, old = turn_on(client)
+    assert client.post(fresh, json={"code": old[0]}).status_code == 401, "One must not give ten"
+    with owner.begin() as c:  # A code works once, so the next would come in half a minute.
+        c.execute(text("UPDATE users SET totp_last_step = NULL WHERE email = :e"), {"e": email})
+    got = client.post(fresh, json={"code": phone.now()})
+    new = got.json()["codes"]
+    assert (got.status_code, len(new), set(new) & set(old)) == (200, 10, set())
+    again = browser()
+    again.post("/api/v1/auth/sign-in", json={"email": email, "password": PASSWORD})
+    assert again.post(ENTER, json={"code": old[1]}).status_code == 401
+    assert again.post(ENTER, json={"code": new[0]}).status_code == 200
+
+
 def test_nobody_can_swap_the_phone_while_it_is_being_added(
     browser: Browser, researcher: Researcher, monkeypatch: pytest.MonkeyPatch
 ) -> None:
