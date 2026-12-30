@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from core import jobs
 from core.live_check import NEEDS, STRAY, Service, faults
 from core.settings import Settings
 
@@ -48,11 +49,11 @@ GOOD = {
     "MODAL_TOKEN_ID": MARK,
     "MODAL_TOKEN_SECRET": MARK,
 }
-SERVICES: tuple[Service, ...] = ("api", "worker", "migrate", "clock")
+SERVICES: tuple[Service, ...] = ("api", "quick", "slow", "migrate", "clock")
 
 
 def live(service: Service, **changed: str) -> dict[str, str]:
-    needed = {name: GOOD[name] for name in NEEDS[service]} | changed
+    needed = {name: GOOD.get(name, service) for name in NEEDS[service]} | changed
     return {"BRAINS_ENVIRONMENT": "production"} | {f"BRAINS_{n}": v for n, v in needed.items()}
 
 
@@ -111,7 +112,7 @@ def test_each_missing_setting_is_named(service: Service) -> None:
     ],
 )
 def test_a_value_from_this_pc_is_refused(name: str, value: str) -> None:
-    found = faults("worker", live("worker", **{name: value}))
+    found = faults("slow", live("slow", **{name: value}))
     assert len(found) == 1
     assert found[0].startswith(f"BRAINS_{name} ")
     assert value not in found[0]
@@ -133,7 +134,15 @@ def test_whatever_a_service_does_not_know_is_refused(service: Service) -> None:
     for name in {*GOOD, "TRUSTED_PROXIES", "OWNER_EMAIL", "FILE_BUCKET"} - {*NEEDS[service]}:
         found = faults(service, live(service, **{name: GOOD.get(name, MARK)}))
         assert found == [f"BRAINS_{name} does not belong to this service. Remove it here"]
-    for name in STRAY:
+    others = {
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_LOG",  # "debug" would write researchers' text in the log.
+        "ANTHROPIC_BASE_URL",
+        "MODAL_TOKEN_ID",
+        "MODAL_LOGLEVEL",
+        "MODAL_ANYTHING_NEW",
+    }
+    for name in {*STRAY, *others}:
         found = faults(service, live(service) | {name: MARK})
         assert found == [f"{name} does not belong to this service. Remove it here"]
 
@@ -142,10 +151,12 @@ def test_who_may_hold_the_sharpest_keys() -> None:
     def holders(name: str) -> list[Service]:
         return [s for s in SERVICES if name in NEEDS[s]]
 
-    assert holders("AI_KEY") == holders("PRIVACY_URL") == holders("SANDBOX_IMAGE") == ["worker"]
+    assert holders("AI_KEY") == holders("PRIVACY_URL") == holders("SANDBOX_IMAGE") == ["slow"]
+    assert holders("SANDBOX") == holders("MODAL_TOKEN_ID") == holders("MODAL_TOKEN_SECRET")
+    assert holders("MODAL_TOKEN_SECRET") == ["slow"]
     assert holders("MIGRATION_URL") == ["migrate"]
     assert holders("BACKUP_URL") == holders("BACKUP_KEY") == holders("BACKUP_SECRET") == []
-    assert holders("DATABASE_URL") == ["api", "worker"]
+    assert holders("DATABASE_URL") == ["api", "quick", "slow"]
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -162,12 +173,34 @@ def test_a_host_never_runs_as_this_pc() -> None:
     assert len(faults("migrate", {"RAILWAY_ENVIRONMENT_ID": "x"})) == 1
 
 
-@pytest.mark.parametrize("program", ["main", "worker"])
-def test_the_real_programs_stop_and_show_no_value(program: str) -> None:
+def test_no_quick_job_needs_what_only_the_slow_worker_has() -> None:
+    """Whoever adds one here first looks that it uses no AI, no sandbox and no brains_privacy."""
+    import worker as worker  # Registers every job.
+
+    quick = {kind for kind, (_, queue) in jobs._handlers.items() if queue == "quick"}  # pyright: ignore[reportPrivateUsage]
+    assert quick == {"account_email", "account_marker", "ai_warning", "file_tidy"}
+
+
+def test_loading_modal_sets_nothing_that_we_would_refuse() -> None:
+    code = (
+        "import os; old = {**os.environ}; import modal, core.sandbox_live;"
+        "print([n for n in os.environ if os.environ[n] != old.get(n)])"
+    )
+    here = Path(__file__).parents[1]
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], cwd=here, capture_output=True, text=True, check=True
+    )
+    assert done.stdout.strip() == "[]"
+
+
+@pytest.mark.parametrize(
+    ("program", "kind"), [("main", ""), ("worker", "quick"), ("worker", "slow"), ("worker", "")]
+)
+def test_the_real_programs_stop_and_show_no_value(program: str, kind: str) -> None:
     """In their own process, with every setting filled in but one of them unsafe."""
     kept = {k: v for k, v in os.environ.items() if not k.startswith("BRAINS_")}
     env = kept | live("api", FILES_URL="https://elsewhere.test", MIGRATION_URL=MARK)
-    env |= {"BRAINS_FILES_PUBLIC_URL": ""}
+    env |= {"BRAINS_FILES_PUBLIC_URL": ""} | ({"BRAINS_WORKER": kind} if kind else {})
     command = [sys.executable, "-c", f"import {program}"]
     here = Path(__file__).parents[1]
     done = subprocess.run(command, cwd=here, env=env, capture_output=True, text=True, check=False)  # noqa: S603
@@ -175,7 +208,8 @@ def test_the_real_programs_stop_and_show_no_value(program: str) -> None:
     assert done.returncode == 1
     assert "BRAINS_FILES_URL must be the EU address" in said
     assert "BRAINS_MIGRATION_URL does not belong" in said
-    assert ("BRAINS_AI_KEY is missing" in said) == (program == "worker")
+    assert ("BRAINS_AI_KEY is missing" in said) == (kind == "slow")
+    assert ("BRAINS_WORKER is missing" in said) == (program == "worker" and not kind)
     assert MARK not in said
     assert "elsewhere" not in said
 

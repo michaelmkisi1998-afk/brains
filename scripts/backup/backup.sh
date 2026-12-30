@@ -10,6 +10,12 @@ case $BRAINS_BACKUP_RECIPIENT in
   age1*) ;; # Not repeated below: it may be the private half, pasted by mistake.
   *) echo "BRAINS_BACKUP_RECIPIENT must be the public half of the key, which starts with age1" >&2; exit 2 ;;
 esac
+# The site does not pass this on, and the secret must not travel over the internet.
+server=${BRAINS_API_URL#http://} server=${server%%[:/]*}
+case $BRAINS_API_URL@$server in
+  http://*@*.internal) ;;
+  *) echo "BRAINS_API_URL must be the API's private address" >&2; exit 2 ;;
+esac
 connect BRAINS_BACKUP_URL
 [ "$PGUSER" = brains_backup ] || { echo "BRAINS_BACKUP_URL must use the role brains_backup" >&2; exit 2; }
 

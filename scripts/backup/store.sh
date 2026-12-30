@@ -17,7 +17,7 @@ need() {
 only() {
   for name in $(awk 'BEGIN { for (n in ENVIRON) if (ENVIRON[n] != "") print n }' | sort); do
     case $name in
-      BRAINS_* | MODAL_TOKEN_* | ANTHROPIC_* | DATABASE_URL | REDIS_URL) ;;
+      BRAINS_* | MODAL_* | ANTHROPIC_* | DATABASE_URL | REDIS_URL) ;;
       RAILWAY_PUBLIC_DOMAIN | RAILWAY_TCP_PROXY_DOMAIN) ;;
       *) continue ;;
     esac

@@ -10,7 +10,7 @@ from ai import budget
 from core import jobs
 from core.models import AuditEvent, ErrorEvent, Job, SignIn, SupportRequest, User
 from core.problems import Problem, not_found
-from modules.hq import book
+from modules.hq import book, markers, purge
 from modules.hq.schemas import Engine, FaultShown, JobShown, Summary
 
 STUCK = timedelta(minutes=15)
@@ -98,6 +98,14 @@ def cancel(db: Session, person: User, id: UUID) -> None:
     job = db.get(Job, id, with_for_update=True)
     if not job:
         raise not_found()
+    if job.kind in (markers.KIND, purge.KIND):
+        raise Problem(
+            409,
+            "must_finish",
+            "This job cannot be cancelled",
+            "It keeps deleted people deleted and bans in force, also after a restore.",
+            "Leave it. It tries again by itself.",
+        )
     if job.status not in ("queued", "running"):
         raise Problem(409, "already_finished", "This job has already finished")
     old, job.status, job.finished_at = job.status, "cancelled", func.now()

@@ -25,7 +25,8 @@ export default defineRailway(() => {
     ...keep('BRAINS_ENCRYPTION_KEY', 'BRAINS_SCHEDULE_SECRET', 'BRAINS_MAIL_URL'),
     ...keep('BRAINS_MAIL_FROM', 'BRAINS_FILES_URL', 'BRAINS_FILES_KEY', 'BRAINS_FILES_SECRET'),
   };
-  const forWorkers = {
+  // Virus scans, the AI and deletion for good all run there. The quick jobs need none of it.
+  const forSlow = {
     BRAINS_SANDBOX: 'modal',
     ...keep('BRAINS_PRIVACY_URL', 'BRAINS_AI_KEY', 'BRAINS_SANDBOX_IMAGE'),
     ...keep('BRAINS_MODAL_TOKEN_ID', 'BRAINS_MODAL_TOKEN_SECRET'),
@@ -62,7 +63,7 @@ export default defineRailway(() => {
       ].join(' '),
       replicas: here,
       deploy: { ...most(1.5, 1), restartPolicyType: 'ALWAYS', drainingSeconds: 60 },
-      env: { ...shared, ...forWorkers },
+      env: { ...shared, BRAINS_WORKER: queue, ...(queue === 'slow' ? forSlow : {}) },
     });
 
   // Started by hand before each release. The only one with the owner's connection.

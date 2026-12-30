@@ -164,3 +164,9 @@ def test_a_missing_backup_is_noticed(
     )
     with transaction() as db:
         assert [found.key for found in alert.troubles(db)] == ["backup"]
+
+
+@pytest.mark.parametrize("way", ["/api/v1/..%2finternal/alert", "/api/v1/..%5cinternal/alert"])
+def test_no_hidden_way_leads_to_the_clocks_addresses(browser: Browser, way: str) -> None:
+    """The site passes these on as they are, even with the right secret."""
+    assert browser().post(way, headers=SECRET).status_code == 404

@@ -1,5 +1,6 @@
 """The background worker: celery -A worker worker -Q quick,slow"""
 
+import os
 from uuid import UUID
 
 from core import accounts as accounts  # Registers its jobs.
@@ -20,7 +21,8 @@ from modules.projects import models as models  # Files and jobs link to its tabl
 from modules.rule_pack.models import School as School  # A project links to its table.
 
 set_up_logs()
-live_check.check("worker")
+# Each live worker has only the keys that its own jobs need. This says which one it is.
+live_check.check("slow" if os.environ.get("BRAINS_WORKER") == "slow" else "quick")
 app = celery()
 
 

@@ -154,11 +154,15 @@ def make_bucket() -> None:
     )
 
 
-def names(prefix: str, after: str = "") -> list[str]:
-    """Every name that begins so, in order. Only those after the given one, if there is one."""
+def names(prefix: str, after: str = "") -> dict[str, datetime]:
+    """Every name that begins so, in order, and when the store itself says that it was written.
+
+    Only those after the given one, if there is one.
+    """
     pages = _store().get_paginator("list_objects_v2")
     found = pages.paginate(Bucket=settings().files_bucket, Prefix=prefix, StartAfter=after)
-    return [item.get("Key", "") for page in found for item in page.get("Contents", [])]
+    items = [item for page in found for item in page.get("Contents", [])]
+    return {item.get("Key", ""): item["LastModified"] for item in items if "LastModified" in item}
 
 
 def stored() -> set[str]:

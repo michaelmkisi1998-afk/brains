@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 from typing import Literal
 from urllib.parse import SplitResult, parse_qs, urlsplit
 
-Service = Literal["api", "worker", "migrate", "clock"]
+Service = Literal["api", "quick", "slow", "migrate", "clock"]
 Test = Callable[[str], str | None]
 """Says what is wrong with a value, without repeating it. None if it is fine."""
 
@@ -138,7 +138,7 @@ SHARED: dict[str, Test] = {
     "FILES_KEY": _secret(16),
     "FILES_SECRET": _secret(32),
 }
-WORKER: dict[str, Test] = {
+SLOW: dict[str, Test] = {
     "PRIVACY_URL": _database("brains_privacy"),
     "AI_KEY": _secret(20),
     "SANDBOX": _is("modal"),
@@ -151,7 +151,8 @@ CLOCK: dict[str, Test] = {"API_URL": _api, "SCHEDULE_SECRET": _secret(32)}
 
 NEEDS: dict[Service, dict[str, Test]] = {
     "api": SHARED,
-    "worker": SHARED | WORKER,
+    "quick": SHARED | {"WORKER": _is("quick")},
+    "slow": SHARED | SLOW | {"WORKER": _is("slow")},
     "migrate": OWNER,
     "clock": CLOCK,
 }
@@ -159,15 +160,12 @@ NEEDS: dict[Service, dict[str, Test]] = {
 is refused, which also catches a spelling mistake."""
 
 STRAY = {
-    "MODAL_TOKEN_ID",
-    "MODAL_TOKEN_SECRET",
-    "ANTHROPIC_API_KEY",
-    "ANTHROPIC_AUTH_TOKEN",
-    "ANTHROPIC_BASE_URL",  # It would send the texts and our key to another address.
     "DATABASE_URL",
     "REDIS_URL",
 }
-"""Other programs read these by themselves, past every test here."""
+SUPPLIERS = ("ANTHROPIC_", "MODAL_")
+"""Other programs read all these by themselves, past every test here. One would send the texts and
+our key to another address, and another would write the texts in the log."""
 
 
 def faults(service: Service, env: Mapping[str, str]) -> list[str]:
@@ -188,7 +186,12 @@ def faults(service: Service, env: Mapping[str, str]) -> list[str]:
     found += [
         f"{name} does not belong to this service. Remove it here"
         for name in sorted(env)
-        if env[name] and (name in STRAY or (name.startswith("BRAINS_") and name not in known))
+        if env[name]
+        and (
+            name in STRAY
+            or name.startswith(SUPPLIERS)
+            or (name.startswith("BRAINS_") and name not in known)
+        )
     ]
     if env.get("RAILWAY_PUBLIC_DOMAIN") or env.get("RAILWAY_TCP_PROXY_DOMAIN"):
         # Anyone who reached it directly could write their own address in the header we believe.

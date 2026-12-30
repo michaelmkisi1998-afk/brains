@@ -11,7 +11,13 @@ const config: NextConfig = {
   output: process.env.BRAINS_STANDALONE ? 'standalone' : undefined,
   outputFileTracingRoot: join(import.meta.dirname, '..'),
   turbopack: { root: join(import.meta.dirname, '..') },
-  rewrites: async () => [{ source: '/api/:path*', destination: `${api}/api/:path*` }],
+  // Only what a browser needs. The clock and the backup reach /api/internal by the private address.
+  // Under /api/look the owner reads a researcher's project (web/lib/look.ts).
+  rewrites: async () =>
+    ['/api/health', '/api/v1/:path*', '/api/look/api/v1/:path*'].map((source) => ({
+      source,
+      destination: `${api}${source}`,
+    })),
   headers: async () => [
     {
       source: '/:path*',

@@ -14,6 +14,9 @@ from modules.hq import markers, purge, replay
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("bucket")]
 WHY = "Copied another thesis"
 NAME = "Amina Mfano"
+LONG_AGO = (
+    "UPDATE users SET status = 'removed', removed_at = now() - interval '31 days' WHERE id = :i"
+)
 
 
 def _ids(researcher: Researcher, *names: str) -> dict[str, str]:
@@ -36,20 +39,21 @@ def test_after_a_restore_deleted_people_stay_deleted_and_bans_hold(
 ) -> None:
     ids = _ids(researcher, "r-gone", "r-banned", "r-freed", "r-removed", "r-back", "r-admin")
     boss.do(ids["r-admin"], "sign-out")
+    # Removed long before the backup. Their 30 days ran out after it.
+    assert boss.do(ids["r-gone"], "remove", reason=WHY, full_name=NAME).status_code == 200
+    with owner.begin() as c:
+        c.execute(text(LONG_AGO), {"i": ids["r-gone"]})
     start = datetime.now(UTC) - timedelta(seconds=1)
     with owner.begin() as c:
         c.execute(text("UPDATE users SET is_admin = true WHERE id = :i"), {"i": ids["r-admin"]})
     for who in ("r-banned", "r-freed"):
         assert boss.do(ids[who], "ban", reason=WHY).status_code == 200
-    for who in ("r-gone", "r-removed", "r-back"):
+    for who in ("r-removed", "r-back"):
         gone = boss.do(ids[who], "remove", reason=WHY, full_name=NAME)
         assert gone.status_code == 200
     assert boss.do(ids["r-freed"], "undo-ban").status_code == 200
     assert boss.do(ids["r-back"], "undo-remove").status_code == 200
     assert boss.do(ids["r-admin"], "admin", admin=False).status_code == 200
-    with owner.begin() as c:
-        old = "UPDATE users SET removed_at = now() - interval '31 days' WHERE id = :i"
-        c.execute(text(old), {"i": ids["r-gone"]})
     purge.purge(Job())
     post.deliver()
 
@@ -71,10 +75,11 @@ def test_after_a_restore_deleted_people_stay_deleted_and_bans_hold(
             {"i": [*ids.values()]},
         )
         c.execute(text("UPDATE users SET is_admin = true WHERE id = :i"), {"i": ids["r-admin"]})
+        c.execute(text(LONG_AGO), {"i": ids["r-gone"]})
     at = start.strftime("%Y-%m-%dT%H%M%SZ")
     assert replay.main([at]) == 0
     assert "Nothing was changed" in capsys.readouterr().out
-    assert _rows(owner, ids)["r-gone"] == ("active", "r-gone@example.com")
+    assert _rows(owner, ids)["r-gone"] == ("removed", "r-gone@example.com")
 
     for _ in range(2):  # Twice does no harm.
         assert replay.main([at, "yes"]) == 0
@@ -115,8 +120,7 @@ def test_an_account_is_not_deleted_without_its_marker(
     ids = _ids(researcher, "r-later")
     boss.do(ids["r-later"], "remove", reason=WHY, full_name=NAME)
     with owner.begin() as c:
-        old = "UPDATE users SET removed_at = now() - interval '31 days' WHERE id = :i"
-        c.execute(text(old), {"i": ids["r-later"]})
+        c.execute(text(LONG_AGO), {"i": ids["r-later"]})
 
     def down(user: UUID) -> None:
         raise ConnectionError
@@ -140,6 +144,77 @@ def test_a_planted_marker_is_shown_and_left_out(capsys: pytest.CaptureFixture[st
         store.write_once(f"{markers.PLACE}{name}", b"")
     assert replay.main([datetime.now(UTC).strftime("%Y-%m-%dT%H%M%SZ"), "yes"]) == 1
     assert capsys.readouterr().err.count("left out") == 3
+
+
+def _plant(action: str, id: object, at: datetime) -> None:
+    """What anyone with the key for files can do."""
+    store.write_once(f"{markers.PLACE}{at.strftime(markers.TIME)}-{action}-{id}", b"")
+
+
+def _run(back_to: timedelta) -> int:
+    return replay.main([f"{datetime.now(UTC) - back_to:%Y-%m-%dT%H%M%SZ}", "yes"])
+
+
+@pytest.mark.usefixtures("boss")
+def test_a_plausible_planted_deletion_deletes_nobody(
+    owner: Engine, researcher: Researcher, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ids = _ids(researcher, "p-active", "p-removed")
+    now = datetime.now(UTC)
+    _plant("deleted", ids["p-active"], now)  # Its name, time and the store's own time all agree.
+    _plant("removed", ids["p-removed"], now)
+    _plant("deleted", ids["p-removed"], now + timedelta(milliseconds=1))
+    assert _run(timedelta(0)) == 1
+    assert _rows(owner, ids) == {
+        "p-active": ("active", "p-active@example.com"),
+        "p-removed": ("removed", "p-removed@example.com"),  # It can still be undone.
+    }
+    said = capsys.readouterr()
+    assert all(f"NOT deleted: {id}" in said.err for id in ids.values())
+    assert "2 deletions refused" in said.out
+
+
+@pytest.mark.usefixtures("boss")
+def test_the_store_knows_when_a_marker_was_really_written(
+    owner: Engine, researcher: Researcher, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ids = _ids(researcher, "t-gone", "t-backdated", "t-banned")
+    now = datetime.now(UTC)
+    with owner.begin() as c:
+        c.execute(text(LONG_AGO), {"i": ids["t-gone"]})
+    _plant("deleted", ids["t-gone"], now - timedelta(minutes=30))
+    # Both halves of a deletion, made up today for a time that suits them.
+    _plant("removed", ids["t-backdated"], now - timedelta(days=31))
+    _plant("deleted", ids["t-backdated"], now)
+    # An honest one may be late: its job waited until the store worked again.
+    _plant("banned", ids["t-banned"], now - timedelta(minutes=30))
+    assert _run(timedelta(days=32)) == 1
+    states = {name: status for name, (status, _) in _rows(owner, ids).items()}
+    assert states == {"t-gone": "removed", "t-backdated": "removed", "t-banned": "banned"}
+    said = capsys.readouterr().err
+    assert said.count("left out") == 1
+    assert said.count("WARNING: written late") == 2
+
+
+@pytest.mark.usefixtures("boss")
+def test_a_ban_of_someone_who_joined_after_the_backup_is_named(
+    owner: Engine, researcher: Researcher, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ids = _ids(researcher, "n-banned")
+    stranger, forgiven, gone = uuid4(), uuid4(), uuid4()
+    now = datetime.now(UTC)
+    _plant("banned", ids["n-banned"], now)
+    _plant("banned", stranger, now)
+    _plant("banned", forgiven, now)
+    _plant("ban_undone", forgiven, now + timedelta(milliseconds=1))
+    _plant("removed", gone, now)
+    assert _run(timedelta(0)) == 0
+    said = capsys.readouterr().out
+    assert "4 no such account" in said
+    assert "already done" not in said
+    assert f"Banned, but not in this backup, so they can join again: {stranger}\n" in said
+    assert _run(timedelta(0)) == 0
+    assert "1 already done, 4 no such account" in capsys.readouterr().out
 
 
 def test_it_needs_the_time_of_the_backup() -> None:

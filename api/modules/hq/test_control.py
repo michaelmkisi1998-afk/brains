@@ -230,6 +230,23 @@ def test_the_engine_room_counts_jobs_and_starts_or_cancels_one(
         assert got.scalar_one() == "cancelled"
 
 
+@pytest.mark.parametrize("kind", ["account_marker", "purge_accounts"])
+def test_work_that_keeps_deleted_people_deleted_cannot_be_cancelled(
+    boss: Boss, owner: Engine, kind: str
+) -> None:
+    id = new_id()
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM jobs"))
+        row = "INSERT INTO jobs (id, kind, queue, input, status) VALUES (:i, :k, 'slow', '{}', :s)"
+        c.execute(text(row), {"i": id, "k": kind, "s": "queued"})
+    refused = boss.client.post(f"{HQ}/jobs/{id}/cancel")
+    assert (refused.status_code, refused.json()["type"]) == (409, "must_finish")
+    assert "deleted" in refused.json()["detail"]
+    with owner.connect() as c:
+        got = c.execute(text("SELECT status FROM jobs WHERE id = :i"), {"i": id})
+        assert got.scalar_one() == "queued"
+
+
 def test_the_app_cannot_borrow_the_owners_rights_with_a_false_table(owner: Engine) -> None:
     """A table of that name in the caller's own space once ran its code as the owner."""
     false_table = (

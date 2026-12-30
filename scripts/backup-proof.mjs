@@ -116,6 +116,8 @@ try {
      INSERT INTO users (id, email, full_name) VALUES
        ('${gone}', 'gone@example.com', '${MARK}'), ('${banned}', 'banned@example.com', 'B'),
        ('${kept}', 'kept@example.com', 'K');
+     UPDATE users SET status = 'removed', removed_at = now() - interval '31 days'
+       WHERE id = '${gone}';
      INSERT INTO sessions (id, user_id, token_hash, expires_at)
        VALUES (uuidv7(), '${kept}', 'a', now() + interval '1 day');
      INSERT INTO one_time_tokens (id, user_id, purpose, token_hash, expires_at)
@@ -174,6 +176,9 @@ try {
   await refuses('a private key in the wrong place is not repeated', half, 'starts with age1');
   await refuses('it takes no setting of another service', restoring, 'BRAINS_RESTORE_URL does not');
   await refuses('nor a key of a supplier', { DATABASE_URL: 'x' }, 'DATABASE_URL does not');
+  await refuses('nor any setting of Modal', { MODAL_NEW: 'x' }, 'MODAL_NEW does not');
+  const outside = 'https://brains.example/x.internal';
+  await refuses('it knocks only at the private address', { BRAINS_API_URL: outside }, 'private');
   /** Restores, and types the answer. */
   const restore = (name, sum = 'unchecked', answer = 'yes', key = 'identity') =>
     tool(`echo ${answer} | sh /opt/backup/restore.sh ${name} ${sum}`, restoring, key);
@@ -198,13 +203,12 @@ try {
     raw.output.startsWith('age-encryption.org/v1') && raw.output.trim().endsWith('0'),
   );
 
-  // What happens after the backup: one person is deleted for good and another is banned.
+  // What happens after the backup: the 30 days of one person are over, and another is banned.
   const later = await program('brains', [
     '-c',
     `
 import sys
 from uuid import UUID
-from sqlalchemy import update, func, text
 from core import jobs
 from core.database import transaction
 from core.models import Job, User
@@ -214,9 +218,6 @@ waiting = []
 jobs.send = lambda id, queue, wait=0: waiting.append(id)
 with transaction(user=boss) as db:
     people.ban(db, db.get(User, boss), banned, "Because", False)
-    people.remove(db, db.get(User, boss), gone, "${MARK}", "Because")
-with transaction(user=boss) as db:
-    db.execute(text("UPDATE users SET removed_at = now() - interval '31 days' WHERE id = :i"), {"i": gone})
 purge.purge(Job())
 for id in waiting:
     jobs.run(id)
@@ -286,11 +287,29 @@ print("done")
   is('the app can start on it', (await migrate('restored')).output.includes(' 0 new rule packs'));
   const temporary = "SELECT has_database_privilege('brains_app', 'restored', 'TEMP')";
   is('temporary tables are forbidden there too', (await sql('restored', temporary)) === 'f');
-  is('the deleted and the banned are back', !/closed|banned/.test(await states('restored')));
+  const before = 'active removed active active';
+  // As docs/deploy.md says, before the API starts.
+  await sql(
+    'restored',
+    `INSERT INTO app_settings (id, name, value)
+       VALUES (uuidv7(), 'maintenance', '"We are putting BRAINS back. Please come back later."')
+       ON CONFLICT (name) DO UPDATE SET value = excluded.value`,
+  );
+  const closed = await program('restored', [
+    '-c',
+    `
+from core import switches
+from core.database import transaction
+with transaction() as db:
+    print(switches.now(db).maintenance)
+`,
+  ]);
+  is('it can be closed before it starts', closed.output.includes('We are putting BRAINS back'));
+  is('the deleted and the banned are back', (await states('restored')) === before);
   const replay = (...yes) => program('restored', ['-m', 'modules.hq.replay', time, ...yes]);
   const look = await replay();
   is('the replay first only shows', look.code === 0 && look.output.includes('Nothing was changed'));
-  is('and changes nothing', !/closed|banned/.test(await states('restored')));
+  is('and changes nothing', (await states('restored')) === before);
   for (const times of ['once', 'twice']) {
     const { code } = await replay('yes');
     const now = await states('restored');
@@ -298,6 +317,30 @@ print("done")
   }
   const left = `SELECT count(*) FROM users WHERE email = 'gone@example.com' OR full_name = '${MARK}'`;
   is('nothing of the deleted person is left', (await sql('restored', left)) === '0');
+
+  // Someone with only the key for files writes markers that look just like ours.
+  const planted = await program('brains', [
+    '-c',
+    `
+import sys
+from datetime import UTC, datetime, timedelta
+from core import store
+from modules.hq import markers
+now = datetime.now(UTC)
+for ago, action in ((timedelta(0), "deleted"), (timedelta(hours=1), "deleted")):
+    store.write_once(f"{markers.PLACE}{now - ago:{markers.TIME}}-{action}-{sys.argv[1]}", b"")
+`,
+    kept,
+  ]);
+  is('two deletions are planted', planted.code === 0);
+  const after = await replay('yes');
+  is('they delete nobody', (await states('restored')) === 'active closed banned active');
+  is(
+    'and both are named',
+    after.code === 1 &&
+      after.output.includes(`NOT deleted: ${kept}`) &&
+      after.output.includes('left out'),
+  );
   const write = sql('brains', "DELETE FROM users WHERE email = 'x'", 'brains_backup');
   is(
     'the backup role cannot write',

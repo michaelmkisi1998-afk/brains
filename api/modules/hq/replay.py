@@ -8,6 +8,7 @@ It runs in a worker, before the API starts again. Safe to repeat.
 
 import sys
 from collections import Counter
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from core.activity import write_down
 from core.database import transaction
 from core.models import BlockedDevice, User
 from modules.hq import markers, people, purge
+from modules.hq.markers import Marker
 
 EARLIER = timedelta(hours=1)
 """Something may have been saved just after the backup looked. Repeating too much does no harm."""
@@ -33,22 +35,23 @@ def _owner() -> UUID:
     return id
 
 
-def _hold(db: Session, user: User, action: markers.Action, at: datetime) -> bool:
+def _hold(db: Session, user: User, marker: Marker) -> bool:
     """False if the account is already so."""
+    action = marker.action
     before = (user.banned_at, user.removed_at, user.is_admin)
     if action == "banned":
-        user.banned_at = user.banned_at or at
+        user.banned_at = user.banned_at or marker.at
     elif action == "ban_undone":
         user.banned_at = user.banned_by = user.ban_reason = None
         user.ban_reason_shown = False
     elif action == "removed":
-        user.removed_at = user.removed_at or at
+        # A late one starts its 30 days when the store got it. Otherwise a name with an old time
+        # would make a deletion possible today.
+        user.removed_at = user.removed_at or (marker.saved if marker.late else marker.at)
     elif action == "remove_undone":
         user.removed_at = user.removed_by = None
     elif action == "admin_ended":
         user.is_admin = False
-    else:  # Its 30 days were already over, so the purge may take it now.
-        user.removed_at = min(user.removed_at or at, at - people.UNDO_FOR - timedelta(minutes=1))
     user.status = "removed" if user.removed_at else "banned" if user.banned_at else "active"
     if before == (user.banned_at, user.removed_at, user.is_admin):
         return False
@@ -65,18 +68,48 @@ def _hold(db: Session, user: User, action: markers.Action, at: datetime) -> bool
     return True
 
 
-def replay(found: list[tuple[datetime, markers.Action, UUID]]) -> Counter[str]:
-    owner, done = _owner(), Counter[str]()
-    for at, action, id in found:
-        with transaction(user=owner) as db:
-            user = db.scalar(select(User).where(User.id == id).with_for_update())
-            if not user or user.is_owner or user.status == "closed":
-                done["not needed"] += 1  # It came after the backup, or is deleted already.
-                continue
-            done[action if _hold(db, user, action, at) else "not needed"] += 1
-        if action == "deleted":
-            purge.one(id)
-    return done
+@dataclass
+class Result:
+    done: Counter[str] = field(default_factory=Counter[str])
+    refused: list[UUID] = field(default_factory=list[UUID])
+    """Deletions of an account that was not removed 30 days before."""
+    may_return: set[UUID] = field(default_factory=set[UUID])
+    """Banned, but they joined after the backup, so nothing here holds the ban."""
+
+
+def _one(owner: UUID, marker: Marker, result: Result) -> None:
+    deletes = marker.action == "deleted"
+    with transaction(user=owner) as db:
+        user = db.scalar(select(User).where(User.id == marker.user).with_for_update())
+        if not user:
+            result.done["no such account"] += 1
+            if marker.action == "banned":
+                result.may_return.add(marker.user)
+            elif marker.action in ("ban_undone", "deleted"):
+                result.may_return.discard(marker.user)
+            return
+        if user.is_owner:
+            result.done["left alone, as it is the owner"] += 1
+            return
+        if user.status == "closed":
+            result.done["already done"] += 1
+            return
+        if not deletes:
+            result.done[marker.action if _hold(db, user, marker) else "already done"] += 1
+            return
+        # The backup or an earlier marker must agree. No marker deletes anyone by itself.
+        if not user.removed_at or user.removed_at > marker.at - people.UNDO_FOR:
+            result.refused.append(user.id)
+            return
+    purge.one(marker.user)
+    result.done["deleted"] += 1
+
+
+def replay(found: list[Marker]) -> Result:
+    owner, result = _owner(), Result()
+    for marker in found:
+        _one(owner, marker, result)
+    return result
 
 
 def main(given: list[str]) -> int:
@@ -85,20 +118,30 @@ def main(given: list[str]) -> int:
     except (IndexError, ValueError):
         sys.stderr.write("Give the backup's time as in its name, such as 2026-12-30T003000Z\n")
         return 2
+    say, warn = sys.stdout.write, sys.stderr.write
     found, bad = markers.since(backup - EARLIER)
-    for at, action, id in found:
-        sys.stdout.write(f"{at:%Y-%m-%d %H:%M} {action} {id}\n")
+    for marker in found:
+        say(f"{marker.at:%Y-%m-%d %H:%M} {marker.action} {marker.user}\n")
+        if marker.late:
+            warn(f"WARNING: written late, at {marker.saved:%Y-%m-%d %H:%M}. Is this one ours?\n")
     for name in bad:
-        sys.stderr.write(f"Not a marker of ours, so it was left out: {name!r}\n")
+        warn(f"Not a marker of ours, so it was left out: {name!r}\n")
     if given[1:] != ["yes"]:
-        sys.stdout.write(f"{len(found)} to repeat. Nothing was changed. Add yes to do it.\n")
+        say(f"{len(found)} to repeat. Nothing was changed. Add yes to do it.\n")
         return 1 if bad else 0
-    done = replay(found)
-    sys.stdout.write("Done. " + ", ".join(f"{n} {what}" for what, n in sorted(done.items())) + "\n")
+    result = replay(found)
+    counts = [f"{n} {what}" for what, n in sorted(result.done.items())]
+    say(f"Done. {', '.join(counts) or 'Nothing to do'}\n")
+    for id in sorted(result.may_return):
+        say(f"Banned, but not in this backup, so they can join again: {id}\n")
+    for id in result.refused:
+        warn(f"NOT deleted: {id}. It was not removed 30 days before. Look at it in HQ\n")
+    if result.refused:
+        say(f"{len(result.refused)} deletions refused. Someone may have planted them.\n")
     with transaction() as db:
         people_left = db.scalar(select(func.count()).where(User.status == "active"))
-    sys.stdout.write(f"{people_left} active accounts.\n")
-    return 1 if bad else 0
+    say(f"{people_left} active accounts.\n")
+    return 1 if bad or result.refused else 0
 
 
 if __name__ == "__main__":
