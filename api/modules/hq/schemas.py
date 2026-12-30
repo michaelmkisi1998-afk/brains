@@ -10,6 +10,14 @@ from core.bodies import Body
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
 
 
+class BackupMade(Body):
+    """What the backup service saved. A restore is checked against the sum."""
+
+    name: Annotated[str, Field(pattern=r"^db/\d{4}-\d\d-\d\dT\d{6}Z\.dump\.age$")]
+    bytes: Annotated[int, Field(gt=0)]
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
 class LoginRecord(BaseModel):
     id: UUID
     created_at: datetime

@@ -1,18 +1,19 @@
 """Jobs, faults and storage, in numbers."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import Text, func, select
 from sqlalchemy.orm import Session
 
 from core import jobs
-from core.models import ErrorEvent, Job, SignIn, SupportRequest, User
+from core.models import AuditEvent, ErrorEvent, Job, SignIn, SupportRequest, User
 from core.problems import Problem, not_found
 from modules.hq import book
 from modules.hq.schemas import Engine, FaultShown, JobShown, Summary
 
 STUCK = timedelta(minutes=15)
+BACKUP = "backup.made"
 DAY, WEEK = timedelta(days=1), timedelta(days=7)
 _due = func.greatest(Job.created_at, Job.not_before)
 _stuck = (Job.status == "queued", _due < func.now() - STUCK)
@@ -50,8 +51,14 @@ def look(db: Session) -> Engine:
             for source, message, times, last in faults
         ],
         storage_bytes=db.scalar(select(func.brains_storage_used())) or 0,
-        last_backup_at=None,
+        last_backup_at=last_backup(db),
     )
+
+
+def last_backup(db: Session) -> datetime | None:
+    """The nightly backup says so itself, once its file is safely away."""
+    made = select(func.max(AuditEvent.created_at)).where(AuditEvent.action == BACKUP)
+    return db.scalar(made)
 
 
 def summary(db: Session) -> Summary:

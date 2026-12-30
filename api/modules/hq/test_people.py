@@ -15,7 +15,7 @@ from core import accounts, store
 from core.database import engine, new_id
 from core.models import Job
 from core.settings import PrivacySettings, settings
-from modules.hq import purge
+from modules.hq import markers, purge
 
 pytestmark = pytest.mark.database
 PEOPLE = "/api/v1/hq/people"
@@ -296,7 +296,8 @@ def test_after_30_days_the_account_and_its_work_are_gone(
             assert found.scalar_one() == 0, table
     assert _count(owner, "invitations", "email = :v", "gone@example.com") == 0
     assert _count(owner, "jobs", "dedupe_key = ANY(:v)", names) == 0
-    assert store.stored() == {f"files/{places['kept']}/{files['kept']}"}
+    left = {name for name in store.stored() if not name.startswith(markers.PLACE)}
+    assert left == {f"files/{places['kept']}/{files['kept']}"}
     assert boss.do(ids["gone"], "undo-remove").status_code == 404
     assert boss.do(ids["kept"], "undo-remove").json()["status"] == "active"
     again = {"full_name": "Amina", "email": "gone@example.com", "password": PASSWORD}
@@ -322,7 +323,7 @@ def test_one_account_that_cannot_be_deleted_does_not_hold_up_the_next(
             {"i": ids},
         )
     assert boss.do(str(ids[0]), "undo-remove").json()["type"] == "too_late"
-    real, tried = purge._one, list[UUID]()  # pyright: ignore[reportPrivateUsage]
+    real, tried = purge.one, list[UUID]()
 
     def one(id: UUID) -> None:
         tried.append(id)
@@ -330,7 +331,7 @@ def test_one_account_that_cannot_be_deleted_does_not_hold_up_the_next(
             raise RuntimeError
         real(id)
 
-    monkeypatch.setattr(purge, "_one", one)
+    monkeypatch.setattr(purge, "one", one)
     with pytest.raises(RuntimeError, match="1 accounts"):
         purge.purge(Job())
     assert set(ids) <= set(tried)

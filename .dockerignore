@@ -1,0 +1,25 @@
+# For the images that are built from the top folder: api, web and backup. Only what is named here
+# can be copied. The sandbox image is built from api/ and has its own list.
+*
+!package.json
+!package-lock.json
+!.npmrc
+!web
+!api
+!scripts/backup
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/.*_cache
+**/.env*
+**/*.log
+**/*.test.ts
+**/*.test.tsx
+**/test_*.py
+**/*_for_tests.py
+api/conftest.py
+api/live_start.py
+api/openapi.py
+api/practice
+api/sandbox

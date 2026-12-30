@@ -18,7 +18,7 @@ const settings = {
   BRAINS_SCHEDULE_SECRET: secret(),
   BRAINS_MAIL_URL: 'smtp://127.0.0.1:51025',
   BRAINS_MAIL_FROM: 'BRAINS <no-reply@brains.example>',
-  BRAINS_TRUSTED_PROXIES: '0',
+  BRAINS_ADDRESS_HEADER: 'none',
   BRAINS_FILES_URL: 'http://127.0.0.1:57070',
   BRAINS_FILES_PUBLIC_URL: '',
   BRAINS_FILES_BUCKET: 'brains-files',

@@ -1,6 +1,9 @@
 """Run risky work in a container with no network, no keys, no shared folder and hard limits.
 
 The one thing shared is the virus list, which the container can read but not change.
+
+Here that container is Docker's. The live worker is itself in a container and cannot start others,
+so there the same scripts run in core/sandbox_live.py.
 """
 
 import subprocess
@@ -10,6 +13,8 @@ from typing import IO, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+
+from core.settings import SandboxSettings
 
 IMAGE = "brains-sandbox:dev"
 MOST_BYTES = 100 * 1024 * 1024
@@ -77,9 +82,17 @@ def _run(
     most: int | None = None,
 ) -> bytes:
     """Send `data` in and read the answer back, without sharing any folder."""
+    most = most or MOST_BYTES
+    chosen = SandboxSettings()
+    if chosen.sandbox == "modal":
+        from core import sandbox_live  # Its package is large, and only the live worker needs it.
+
+        megabytes = int(memory.removesuffix("g")) * 1024
+        return sandbox_live.run(
+            chosen, script, data, seconds, arguments, megabytes=megabytes, scan=scan, most=most
+        )
     name = f"brains-sandbox-{uuid4().hex}"
     command = _command(name, script, seconds, arguments, memory, scan)
-    most = most or MOST_BYTES
     with subprocess.Popen(  # noqa: S603
         command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
     ) as process:

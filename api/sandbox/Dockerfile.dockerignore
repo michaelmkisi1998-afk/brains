@@ -1,4 +1,4 @@
-# Docker reads this file instead of api/.dockerignore. Only what is named here can be copied.
+# Docker reads this file instead of the one in the top folder. Only what is named here can be copied.
 *
 !sandbox/*.py
 !sandbox/requirements.txt

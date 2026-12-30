@@ -5,6 +5,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 from uuid import UUID
 
 import pytest
@@ -194,3 +195,9 @@ def test_an_answer_from_a_worker_thought_dead_is_ignored(
 def test_redis_counts_within_a_period() -> None:
     queue._redis().delete("count:test")  # pyright: ignore[reportPrivateUsage]
     assert [queue.count("test", 60) for _ in range(3)] == [1, 2, 3]
+
+
+def test_the_start_command_alone_decides_how_long_a_job_may_take() -> None:
+    # A limit here silently beats the worker's own "--time-limit".
+    settings = cast("dict[str, object]", queue.celery().conf)  # pyright: ignore[reportUnknownMemberType]
+    assert settings["task_time_limit"] is settings["task_soft_time_limit"] is None

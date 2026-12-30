@@ -16,6 +16,7 @@ from core.accounts import email_jobs
 from core.activity import write_down
 from core.models import Job, User
 from core.settings import PrivacySettings
+from modules.hq import markers
 from modules.hq.people import UNDO_FOR
 
 log = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ def purge(_: Job) -> None:
     failed = 0
     for id in waiting:
         try:
-            _one(id)
+            one(id)
         except Exception:
             # One account that cannot be deleted yet must not hold up the others.
             log.exception("Could not delete a removed account")
@@ -83,7 +84,7 @@ def purge(_: Job) -> None:
         raise RuntimeError(f"{failed} accounts are not deleted yet")
 
 
-def _one(id: UUID) -> None:
+def one(id: UUID) -> None:
     with Session(_engine()) as db, db.begin():
         user = db.scalar(
             select(User)
@@ -101,4 +102,5 @@ def _one(id: UUID) -> None:
         for sql in ROWS:
             db.execute(text(sql), {k: v for k, v in who.items() if f":{k}" in sql})
         write_down(db, "account.deleted", actor=None, kind="system", target=("user", id))
+        markers.deleted(id)
     log.info("Deleted a removed account")

@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "id": "Nobody deletes or replaces what happened to accounts for 60 days",
+      "enabled": true,
+      "prefix": "account-log/",
+      "condition": { "type": "Age", "maxAgeSeconds": 5184000 }
+    }
+  ]
+}

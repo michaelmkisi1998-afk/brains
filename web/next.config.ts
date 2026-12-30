@@ -7,6 +7,9 @@ const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false, // Our own rules live in docs/.
   experimental: { agentUpgrade: false },
+  // Only for the live image: the server with just the packages that it uses.
+  output: process.env.BRAINS_STANDALONE ? 'standalone' : undefined,
+  outputFileTracingRoot: join(import.meta.dirname, '..'),
   turbopack: { root: join(import.meta.dirname, '..') },
   rewrites: async () => [{ source: '/api/:path*', destination: `${api}/api/:path*` }],
   headers: async () => [

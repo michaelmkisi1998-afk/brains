@@ -41,6 +41,8 @@ if (full && ok) {
     run('python packages with known faults', 'uv', ['audit', '--locked', '--no-dev'], api),
     run('web packages with known faults', node, [process.env.npm_execpath, 'audit', '--omit=dev']),
   ]);
+  // On its own: it starts a Postgres and dumps a whole database.
+  ok = (await together([run('backup and restore', node, ['scripts/backup-proof.mjs'])])) && ok;
   // On its own: it builds the site and opens three browsers.
   ok = (await together([run('browser tests', node, ['scripts/e2e.mjs'])])) && ok;
 }

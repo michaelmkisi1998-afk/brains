@@ -90,7 +90,7 @@ def safe_name(name: str, ending: str) -> str:
     return (stem[:LONGEST_NAME].strip(". ") or "document") + ending
 
 
-def _code(error: ClientError) -> str:
+def code(error: ClientError) -> str:
     return str(error.response.get("Error", {}).get("Code"))
 
 
@@ -99,7 +99,7 @@ def read(key: str, most: int) -> bytes | None:
     try:
         got = _store().get_object(Bucket=settings().files_bucket, Key=key)
     except ClientError as error:
-        if _code(error) == "NoSuchKey":
+        if code(error) == "NoSuchKey":
             return None
         raise
     with got["Body"] as body:
@@ -111,7 +111,7 @@ def write_once(key: str, data: bytes) -> None:
     try:
         _store().put_object(Bucket=settings().files_bucket, Key=key, Body=data, IfNoneMatch="*")
     except ClientError as error:
-        if _code(error) != "PreconditionFailed":
+        if code(error) != "PreconditionFailed":
             raise
     if read(key, len(data)) != data:
         raise StoreError("The store does not hold what was sent")
@@ -131,7 +131,7 @@ def make_bucket() -> None:
             _store().create_bucket(Bucket=bucket)
             break
         except ClientError as error:
-            if _code(error) != "BucketAlreadyOwnedByYou":
+            if code(error) != "BucketAlreadyOwnedByYou":
                 raise
             break
         except BotoCoreError:  # The store may still be starting.
@@ -152,6 +152,13 @@ def make_bucket() -> None:
             ]
         },
     )
+
+
+def names(prefix: str, after: str = "") -> list[str]:
+    """Every name that begins so, in order. Only those after the given one, if there is one."""
+    pages = _store().get_paginator("list_objects_v2")
+    found = pages.paginate(Bucket=settings().files_bucket, Prefix=prefix, StartAfter=after)
+    return [item.get("Key", "") for page in found for item in page.get("Contents", [])]
 
 
 def stored() -> set[str]:
