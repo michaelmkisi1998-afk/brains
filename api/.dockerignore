@@ -1,7 +1,0 @@
-.venv
-**/__pycache__
-.*_cache
-**/test_*.py
-conftest.py
-**/*_for_tests.py
-sandbox

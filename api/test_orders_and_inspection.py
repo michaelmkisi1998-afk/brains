@@ -7,6 +7,7 @@ import pytest
 
 import study_for_tests
 from conftest import Boss, Researcher
+from finishing_for_tests import while_it_finishes
 from modules.audit.schemas import WeakPoint
 from modules.feedback.schemas import SolutionWithReply
 from modules.mock_exam.schemas import LostMark, Marking, PartThere
@@ -203,3 +204,23 @@ def test_no_other_person_reaches_them(study: Study, researcher: Researcher, boss
     for place in (f"{study.at}/orders", f"{study.document}/inspection"):
         seen = boss.client.get(place.replace("/api/v1", "/api/look/api/v1", 1))
         assert seen.json() == study.client.get(place).json()
+
+
+def test_an_old_score_is_never_shown_as_the_newest(study: Study) -> None:
+    study.check()
+    made = 0
+
+    def begin(n: int) -> None:
+        nonlocal made
+        made = n
+        study.claude.answers = [marking()]
+        assert study.client.post(f"{study.document}/inspection").status_code == 202
+
+    def look() -> dict[str, Any]:
+        return study.client.get(f"{study.document}/inspection").json() | {"made": made}
+
+    seen = while_it_finishes(study.post, begin, look)
+    assert len(seen) > 3
+    for one in seen:
+        shown = bool(one["score"]) + len(one["older"])
+        assert one["being_marked"] or shown == min(one["made"], 20), one

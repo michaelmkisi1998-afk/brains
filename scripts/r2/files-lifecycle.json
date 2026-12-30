@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "id": "Uploads that nobody finished",
+      "enabled": true,
+      "conditions": { "prefix": "waiting/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 172800 } },
+      "abortMultipartUploadsTransition": { "condition": { "type": "Age", "maxAge": 172800 } }
+    },
+    {
+      "id": "What happened to accounts, for 60 days",
+      "enabled": true,
+      "conditions": { "prefix": "account-log/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 5184000 } }
+    }
+  ]
+}

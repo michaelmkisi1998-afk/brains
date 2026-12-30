@@ -139,6 +139,13 @@ def turn_on_two_step(
     )
 
 
+@router.post("/v1/auth/two-step/new-codes")
+def new_recovery_codes(
+    body: Code, person: SignedIn, db: Database, visitor: FromVisitor
+) -> RecoveryCodes:
+    return RecoveryCodes(codes=two_step.replace_codes(db, person.user, body.code, visitor))
+
+
 @router.post("/v1/auth/two-step/enter")
 def enter_code(
     body: Code, person: RightPassword, db: Database, visitor: FromVisitor, response: Response

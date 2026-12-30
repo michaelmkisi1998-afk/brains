@@ -104,12 +104,13 @@ def test_a_refusal_or_half_an_answer_is_never_used(
 def test_nothing_is_sent_past_a_limit(
     claude: Claude, who: For, owner: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The call could cost up to about $0.32, so it fits under a dollar three times.
+    # Each costs $0.32. Before it starts, $0.73 must be free: $0.32, $0.40 if a second model has to
+    # answer, and the question. So the third fits ($0.64 + $0.73) and the fourth does not ($1.69).
     for scope, message in (("account", "You have used"), ("app", "BRAINS has used")):
         with owner.begin() as c:
             c.execute(text("DELETE FROM ai_calls"))
         with transaction() as db:
-            budget.set_limit(db, scope, None, Decimal(1))  # pyright: ignore[reportArgumentType]
+            budget.set_limit(db, scope, None, Decimal("1.5"))  # pyright: ignore[reportArgumentType]
         claude.asked.clear()
         claude.used = Used("claude-opus-5-6", 0, 0, 0, 16_000)
         claude.answers = [Colour(colour="blue")] * 9
@@ -135,7 +136,8 @@ def test_a_running_call_counts_at_its_most(claude: Claude, who: For) -> None:
     about(who).ask(TASK, "Which?")
     with transaction() as db:
         after = budget.spent(db, who.user)
-    assert seen[0] > Decimal("0.32") > after
+    # 16,000 x $20 and, if a second model has to answer, 16,000 x $25, for a million.
+    assert seen[0] > Decimal("0.72") > after
 
 
 def test_one_persons_own_limit_wins(claude: Claude, who: For) -> None:
@@ -217,23 +219,23 @@ def test_the_owner_gets_one_email_when_spending_comes_near_the_limit(
 ) -> None:
     with owner.begin() as c:
         c.execute(text("DELETE FROM jobs WHERE kind = 'ai_warning'"))
-        c.execute(text("UPDATE ai_budgets SET monthly_limit_usd = 0.41 WHERE scope = 'app'"))
+        c.execute(text("UPDATE ai_budgets SET monthly_limit_usd = 1.65 WHERE scope = 'app'"))
     post.sent.clear()
     claude.used = Used("claude-opus-5-6", 0, 0, 0, 8_500)  # 8,500 x $20 for a million = $0.17
     small = Task("colour", "1", Colour, most_tokens=9_000)
-    for _ in range(2):
+    for _ in range(8):  # Seven are $1.19. The eighth passes $1.32, which is 80% of the limit.
         claude.answers = [Colour(colour="blue")]
         about(who).ask(small, "Which?")
     post.deliver()
     [(to, subject, body)] = post.sent
     assert to == boss.client.get("/api/v1/me").json()["email"]
     assert "near its limit" in subject
-    assert "$0.34" in body
-    assert "$0.41" in body
+    assert "$1.36" in body
+    assert "$1.65" in body
     seen = boss.client.get("/api/v1/hq/ai").json()
     assert seen["near_limit"] is True
     with owner.begin() as c:
-        c.execute(text("UPDATE ai_budgets SET monthly_limit_usd = 0.6 WHERE scope = 'app'"))
+        c.execute(text("UPDATE ai_budgets SET monthly_limit_usd = 1.9 WHERE scope = 'app'"))
     claude.answers = [Colour(colour="blue")]
     about(who).ask(small, "Which?")
     post.deliver()

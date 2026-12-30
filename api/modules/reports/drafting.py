@@ -284,6 +284,8 @@ def faults(paragraphs: Sequence[str], stated: str, sources: dict[UUID, str]) -> 
             ids = [i for _, inside in MARK.findall(sentence) for i in _ids(inside)]
             if wrong := [i for i in ids if i not in known]:
                 out.append(f"These sources are not in the material: {', '.join(wrong)}")
+            if len(set(ids)) < len(ids):
+                out.append(f"One source is cited twice in this sentence: {sentence[:120]}")
             words = MARK.sub("", sentence)
             if "[[" in words or "]]" in words:
                 out.append(f"A source is not written as [[ref:ID]]: {sentence[:120]}")

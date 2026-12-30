@@ -8,10 +8,17 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).parents[2] / ".env"
+SOURCE = SettingsConfigDict(
+    env_prefix="BRAINS_",
+    env_file=ENV_FILE,
+    extra="ignore",
+    # Otherwise the message about a missing setting repeats the values of the others.
+    hide_input_in_errors=True,
+)
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="BRAINS_", env_file=ENV_FILE, extra="ignore")
+    model_config = SOURCE
 
     environment: Literal["local", "production"]
     web_address: str
@@ -25,11 +32,12 @@ class Settings(BaseSettings):
     """32 random bytes in base64."""
     schedule_secret: SecretStr
     mail_url: SecretStr
-    """smtp://host:port, or smtps://user:password@host:port."""
+    """https://resend:the-key@api.resend.com/emails, or smtp://host:port on this PC."""
     mail_from: str
-    trusted_proxies: int
-    """How many of our servers add the caller's address to X-Forwarded-For. Next.js does not, so
-    never count it. Too low, and everyone shares one address. Too high, and it can be forged."""
+    address_header: Literal["none", "x-real-ip"]
+    """The header in which the host itself writes the visitor's address: x-real-ip on Railway.
+    None where nothing stands in front, as on this PC. X-Forwarded-For is not a choice, because a
+    visitor can fill it in."""
 
     files_url: str
     """The file store: Cloudflare R2, or its stand-in on this PC."""
@@ -47,7 +55,7 @@ class Settings(BaseSettings):
 class OwnerSettings(BaseSettings):
     """Used only by migrations and the owner command, never by the running app."""
 
-    model_config = SettingsConfigDict(env_prefix="BRAINS_", env_file=ENV_FILE, extra="ignore")
+    model_config = SOURCE
 
     migration_url: SecretStr
     owner_email: SecretStr = SecretStr("")
@@ -56,10 +64,23 @@ class OwnerSettings(BaseSettings):
 class PrivacySettings(BaseSettings):
     """For the worker only. The web-facing API must not even have this password."""
 
-    model_config = SettingsConfigDict(env_prefix="BRAINS_", env_file=ENV_FILE, extra="ignore")
+    model_config = SOURCE
 
     privacy_url: SecretStr
     """The same database as the brains_privacy role, which deletes what a person left behind."""
+
+
+class SandboxSettings(BaseSettings):
+    """For the worker only, which is the one that opens uploaded files."""
+
+    model_config = SOURCE
+
+    sandbox: Literal["docker", "modal"] = "docker"
+    """Docker on this PC and in the checks. Modal where the worker is itself in a container."""
+    sandbox_image: str = "brains-sandbox:dev"
+    """Live, a full address that ends in @sha256:, so that it can never change by itself."""
+    modal_token_id: SecretStr = SecretStr("")
+    modal_token_secret: SecretStr = SecretStr("")
 
 
 @lru_cache

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join } from 'node:path';
 import { root, run, together } from './run.mjs';
 
@@ -7,27 +8,39 @@ const api = { cwd: join(root, 'api') };
 const node = process.execPath;
 const bin = (name) => join(root, 'node_modules', ...name.split('/'));
 
+/** All at once can use up the memory of a small PC. Then two run at a time, and none is left out. */
+let places = freemem() > 6 * 2 ** 30 ? 99 : 2;
+const waiting = [];
+async function turn(...step) {
+  if (places > 0) places -= 1;
+  else await new Promise((go) => waiting.push(go));
+  const done = await run(...step);
+  if (waiting.length) waiting.shift()();
+  else places += 1;
+  return done;
+}
+
 const quick = [
-  run('python format', 'uv', ['run', 'ruff', 'format', '--check', '.'], api),
-  run('python lint', 'uv', ['run', 'ruff', 'check', '.'], api),
-  run('python types', 'uv', ['run', 'pyright'], api),
-  run('python tests', 'uv', ['run', 'pytest', '-m', 'not sandbox and not database'], api),
-  run(
+  turn('python format', 'uv', ['run', 'ruff', 'format', '--check', '.'], api),
+  turn('python lint', 'uv', ['run', 'ruff', 'check', '.'], api),
+  turn('python types', 'uv', ['run', 'pyright'], api),
+  turn('python tests', 'uv', ['run', 'pytest', '-m', 'not sandbox and not database'], api),
+  turn(
     'starts with only the live packages',
     'uv',
     ['run', '--isolated', '--no-dev', '--locked', 'python', 'live_start.py'],
     api,
   ),
-  run('api client is current', node, ['scripts/api-client.mjs', '--check']),
+  turn('api client is current', node, ['scripts/api-client.mjs', '--check']),
 ];
 if (existsSync(join(root, 'web', 'package.json'))) {
   const web = { cwd: join(root, 'web') };
   quick.push(
-    run('web format and lint', node, [bin('@biomejs/biome/bin/biome'), 'check', '.']),
-    run('web page types', node, [bin('next/dist/bin/next'), 'typegen'], web).then((made) =>
-      made.code ? made : run('web types', node, [bin('typescript/bin/tsc'), '--noEmit'], web),
+    turn('web format and lint', node, [bin('@biomejs/biome/bin/biome'), 'check', '.']),
+    turn('web page types', node, [bin('next/dist/bin/next'), 'typegen'], web).then((made) =>
+      made.code ? made : turn('web types', node, [bin('typescript/bin/tsc'), '--noEmit'], web),
     ),
-    run('web tests', node, [bin('vitest/vitest.mjs'), 'run'], web),
+    turn('web tests', node, [bin('vitest/vitest.mjs'), 'run'], web),
   );
 }
 let ok = await together(quick);
@@ -41,6 +54,8 @@ if (full && ok) {
     run('python packages with known faults', 'uv', ['audit', '--locked', '--no-dev'], api),
     run('web packages with known faults', node, [process.env.npm_execpath, 'audit', '--omit=dev']),
   ]);
+  // On its own: it starts a Postgres and dumps a whole database.
+  ok = (await together([run('backup and restore', node, ['scripts/backup-proof.mjs'])])) && ok;
   // On its own: it builds the site and opens three browsers.
   ok = (await together([run('browser tests', node, ['scripts/e2e.mjs'])])) && ok;
 }

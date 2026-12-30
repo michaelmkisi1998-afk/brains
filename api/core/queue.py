@@ -21,8 +21,8 @@ def celery() -> Celery:
         broker_connection_retry_on_startup=True,
         broker_transport_options={"socket_connect_timeout": 3, "socket_timeout": 10},
         worker_prefetch_multiplier=1,
-        # Ends a job that hangs. The live worker obeys it, but the one on Windows cannot.
-        task_time_limit=1800,
+        # No time limit here: it would beat the one each live worker is started with, so quick
+        # jobs could hang as long as slow ones. See .railway/railway.ts. Windows obeys neither.
         worker_hijack_root_logger=False,
     )
     return app
@@ -35,6 +35,10 @@ def send(job_id: UUID, queue: str, wait: int = 0) -> None:
 @lru_cache
 def _redis() -> Redis:
     return Redis.from_url(settings().redis_url.get_secret_value(), socket_timeout=2)  # pyright: ignore[reportUnknownMemberType]
+
+
+def forget(name: str) -> None:
+    _redis().delete(f"count:{name}")  # pyright: ignore[reportUnknownMemberType]
 
 
 def count(name: str, seconds: int, amount: int = 1) -> int:

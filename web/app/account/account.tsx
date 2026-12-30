@@ -104,12 +104,15 @@ function TwoStep({ me }: { me: Me }) {
   }
   if (me.two_step_on) {
     return (
-      <p>
-        <span aria-hidden="true" className="text-clear">
-          ✓{' '}
-        </span>
-        {w.on}
-      </p>
+      <>
+        <p className="mb-4">
+          <span aria-hidden="true" className="text-clear">
+            ✓{' '}
+          </span>
+          {w.on}
+        </p>
+        <NewCodes done={setCodes} />
+      </>
     );
   }
   if (secret) return <Scan secret={secret} done={setCodes} />;
@@ -127,6 +130,30 @@ function TwoStep({ me }: { me: Me }) {
         error={form.errors.password}
       />
       <Button type="submit" label={w.turnOn} busy={form.busy} />
+    </form>
+  );
+}
+
+/** For codes that were used up, seen by somebody else or lost. */
+function NewCodes({ done }: { done: (codes: string[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const form = useSend(
+    () => (code.trim().length >= 6 ? ({} as Errors) : { code: words.missing.code }),
+    async () => {
+      done((await ask(api.POST('/api/v1/auth/two-step/new-codes', { body: { code } }))).codes);
+    },
+  );
+  if (!open) return <Button label={w.newCodes} kind="quiet" onClick={() => setOpen(true)} />;
+  return (
+    <form noValidate onSubmit={form.submit} aria-label={w.newCodes} className="max-w-sm">
+      <p className="mb-4">{w.newCodesBody}</p>
+      <Problems form={form} />
+      <CodeField value={code} change={setCode} error={form.errors.code} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" label={w.newCodesGo} busy={form.busy} />
+        <Button label={w.newCodesNo} kind="quiet" onClick={() => setOpen(false)} />
+      </div>
     </form>
   );
 }

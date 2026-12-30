@@ -8,15 +8,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from core import jobs, two_step
+from core import jobs, two_step, virus_list
 from core.access import AsOwner, Database, FromVisitor, InHq, Person, from_schedule
 from core.account_schemas import Message
+from core.activity import write_down
 from core.problems import not_found
-from modules.hq import book, logins, people, purge
+from modules.hq import alert, book, engine, logins, people, purge
 from modules.hq.logins import Which
 from modules.hq.look import View, note
 from modules.hq.schemas import (
     ActionShown,
+    BackupMade,
     Ban,
     Logbook,
     LoginRecords,
@@ -158,5 +160,17 @@ def logbook(_: InHq, db: Database, cursor: UUID | None = None, limit: int = 50) 
 
 @router.post("/internal/daily", dependencies=[Depends(from_schedule)])
 def daily(db: Database) -> Message:
-    jobs.start(db, purge.KIND, {}, dedupe=purge.KIND)
+    for kind in (purge.KIND, virus_list.KIND):
+        jobs.start(db, kind, {}, dedupe=kind)
     return Message(message="Started")
+
+
+@router.post("/internal/alert", dependencies=[Depends(from_schedule)])
+def tell_owner() -> Message:
+    return Message(message=f"{alert.tell_owner()} new problems")
+
+
+@router.post("/internal/backup-made", dependencies=[Depends(from_schedule)])
+def backup_made(db: Database, made: BackupMade) -> Message:
+    write_down(db, engine.BACKUP, actor=None, kind="system", details=made.model_dump())
+    return Message(message="Written down")

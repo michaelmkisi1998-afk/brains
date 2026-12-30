@@ -75,7 +75,9 @@ def start(
 
 
 def newest(db: Session, dedupe: str) -> Job | None:
-    """The last job of this name, so that a screen can say how it goes or why it failed. Nothing
+    """The last job of this name, so that a screen can say how it goes or why it failed. Ask this
+    before reading what the job writes: if it ends in between, the screen looks once more. The other
+    way round, old facts would be shown as the last word. Nothing
     for the owner who only looks: jobs belong to no project, so they are closed to that look."""
     if db.info.get("look_only"):
         return None

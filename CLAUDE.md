@@ -11,6 +11,7 @@
 - `docs/UI_UX.md`: screens, military wording, the realistic 3D game world, sign-in tips, components and interaction rules. `docs/pictures/` shows layout only; its robots were rejected.
 - `docs/ADMIN.md`: the owner and admin side, and all its controls.
 - `docs/STATA-NOTES.md`: Stata tips for the RUN folder and output reader (Phase 6).
+- `docs/deploy.md`: how to go live, every setting, backups and how to bring one back.
 - `docs/PAGE-PROOF.md`: proof that Word and PDF pages agree, and its known limits.
 - `docs/ART.md`: game art shortlist, sources and licences.
 

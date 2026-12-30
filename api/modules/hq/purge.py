@@ -16,6 +16,7 @@ from core.accounts import email_jobs
 from core.activity import write_down
 from core.models import Job, User
 from core.settings import PrivacySettings
+from modules.hq import markers
 from modules.hq.people import UNDO_FOR
 
 log = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ OLD = (
 
 
 @lru_cache
-def _engine() -> Engine:
+def privacy_engine() -> Engine:
     return create_engine(
         PrivacySettings().privacy_url.get_secret_value(),  # pyright: ignore[reportCallIssue]
         pool_pre_ping=True,
@@ -67,14 +68,14 @@ def _engine() -> Engine:
 @jobs.handles(KIND, "slow")
 def purge(_: Job) -> None:
     due = select(User.id).where(User.status == "removed", User.removed_at < func.now() - UNDO_FOR)
-    with Session(_engine()) as db, db.begin():
+    with Session(privacy_engine()) as db, db.begin():
         for sql in OLD:
             db.execute(text(sql))
         waiting = db.scalars(due).all()
     failed = 0
     for id in waiting:
         try:
-            _one(id)
+            one(id)
         except Exception:
             # One account that cannot be deleted yet must not hold up the others.
             log.exception("Could not delete a removed account")
@@ -83,8 +84,8 @@ def purge(_: Job) -> None:
         raise RuntimeError(f"{failed} accounts are not deleted yet")
 
 
-def _one(id: UUID) -> None:
-    with Session(_engine()) as db, db.begin():
+def one(id: UUID) -> None:
+    with Session(privacy_engine()) as db, db.begin():
         user = db.scalar(
             select(User)
             .where(User.id == id, User.status == "removed")
@@ -101,4 +102,5 @@ def _one(id: UUID) -> None:
         for sql in ROWS:
             db.execute(text(sql), {k: v for k, v in who.items() if f":{k}" in sql})
         write_down(db, "account.deleted", actor=None, kind="system", target=("user", id))
+        markers.deleted(id)
     log.info("Deleted a removed account")

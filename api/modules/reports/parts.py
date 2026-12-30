@@ -4,7 +4,7 @@ The guidance follows the PRD, 7.1 to 7.3. Raise VERSION whenever any words here 
 
 from dataclasses import dataclass
 
-VERSION = "1"
+VERSION = "2"
 
 
 @dataclass(frozen=True)
@@ -158,7 +158,8 @@ What to stand on:
 - Everything that is not common knowledge needs a source from the material, or is a decision of \
 this study that the material states.
 - Put a source in by its ID: [[ref:ID]] before the full stop, [[ref:ID;ref:ID]] for several, or \
-[[name:ID]] where the author is a part of the sentence. Never write an author, a year or a number \
+[[name:ID]] where the author is a part of the sentence. Each becomes a whole citation, so put the \
+same source only once in a sentence. Never write an author, a year or a number \
 in brackets by yourself.
 - Use a source only for what its text in the material says. Most are only abstracts, so do not \
 guess what else they hold.

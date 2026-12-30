@@ -17,6 +17,9 @@
     "secrets": "node scripts/secrets.mjs",
     "fix": "node scripts/fix.mjs",
     "api-client": "node scripts/api-client.mjs",
+    "backup:prove": "node scripts/backup-proof.mjs",
+    "restore": "node scripts/restore.mjs",
+    "r2-rules": "node scripts/r2-rules.mjs",
     "virus-list": "node scripts/virus-list.mjs --show",
     "owner": "uv run --directory api python -m core.owner"
   },

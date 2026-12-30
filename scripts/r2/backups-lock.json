@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "id": "Nobody deletes or replaces a backup for 30 days",
+      "enabled": true,
+      "prefix": "",
+      "condition": { "type": "Age", "maxAgeSeconds": 2592000 }
+    }
+  ]
+}

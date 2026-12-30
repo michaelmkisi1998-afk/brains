@@ -1,12 +1,12 @@
 # Opens uploaded files and renders PDFs. Always run with --network none and no keys.
 # Build it from api/, so that the reader is the same code everywhere: npm run virus-list
-FROM debian:13-slim AS packages
+FROM debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS packages
 RUN apt-get update && apt-get install -y --no-install-recommends python3-pip ca-certificates
 COPY sandbox/requirements.txt /
 RUN pip install --no-cache-dir --no-deps --require-hashes --only-binary :all: \
       --target /opt/packages -r /requirements.txt
 
-FROM debian:13-slim
+FROM debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui fonts-liberation poppler-utils \

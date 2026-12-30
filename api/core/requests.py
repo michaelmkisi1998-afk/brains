@@ -27,12 +27,15 @@ BIGGEST_BODY = 1024 * 1024
 
 
 def client_address(request: Request) -> str | None:
-    """The person's own address. Only entries added by our own servers are believed."""
-    hops = settings().trusted_proxies
-    if hops:
-        chain = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",")]
-        if len(chain) >= hops and chain[-hops]:
-            return _in_full(chain[-hops][:45])
+    """The person's own address, from the one header that our host writes itself."""
+    if (name := settings().address_header) != "none":
+        given = request.headers.getlist(name)
+        try:
+            # Two values mean that a visitor sent one of them, so neither is believed.
+            (only,) = given
+            return _in_full(str(ip_address(only.strip())))
+        except ValueError:
+            log.warning("The header %s does not hold one address", name)
     return _in_full(request.client.host) if request.client else None
 
 

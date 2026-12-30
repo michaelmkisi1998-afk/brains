@@ -144,6 +144,7 @@ def _warning(row: Reference | None, check: ClaimCheck | None) -> str | None:
 
 def every(db: Session, project: UUID, document: UUID) -> Claims:
     documents.show(db, project, document)
+    job = jobs.newest(db, _job(document))
     found, known = _now(db, project, document), _checks(db, project)
     query = select(Reference).where(Reference.project_id == project)
     here = {r.id: r for r in db.scalars(query)}
@@ -172,7 +173,6 @@ def every(db: Session, project: UUID, document: UUID) -> Claims:
                 section_id=section, section_name=heading, cite_id=node, claim=claim, sources=said
             )
         )
-    job = jobs.newest(db, _job(document))
     state = job.status if job else None
     return Claims(
         claims=out,

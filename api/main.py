@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 
 from ai.routes import router as ai_routes
-from core import requests
+from core import live_check, requests
 from core.logs import set_up_logs
 from core.routes import router as core_routes
 from core.settings import settings
@@ -30,6 +30,7 @@ from modules.rule_pack.routes import router as rule_routes
 from modules.solutions.routes import router as solution_routes
 
 set_up_logs()
+live_check.check("api")
 settings()  # Stops at once if a setting is missing.
 app = FastAPI(
     title="BRAINS",

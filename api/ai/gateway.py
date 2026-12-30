@@ -192,14 +192,18 @@ class Asked:
         sent += json.dumps(task.answer.model_json_schema())
         if letters > MOST_LETTERS:
             raise AiUnavailable("too_long", "This document is too long to check in one piece.")
-        most = Used(chosen.ai_model, 0, len(sent.encode()) // SAFE_BYTES, 0, task.most_tokens)
+        # A second model may answer what the first refused, and then both are paid for.
+        most = [
+            Used(model, 0, len(sent.encode()) // SAFE_BYTES, 0, task.most_tokens)
+            for model in (chosen.ai_model, client.SECOND)
+        ]
         row = {"project_id": self.who.project, "user_id": self.who.user, "job_id": self.who.job}
         row |= {"task": task.name, "prompt_version": task.version, "model": chosen.ai_model}
         with transaction() as db:
             status = select(User.status).where(User.id == self.who.user)
             if self.who.user and db.scalar(status) != "active":
                 raise AiUnavailable("closed", "This account is closed.")
-            held = budget.reserve(db, {**row, "context_ids": self.ids}, cost([most]))
+            held = budget.reserve(db, {**row, "context_ids": self.ids}, cost(most))
         if not isinstance(held, UUID):
             raise AiUnavailable("over_budget", FULL[held])
         try:

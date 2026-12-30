@@ -14,7 +14,7 @@ NEEDED = {
     "SCHEDULE_SECRET": "none",
     "MAIL_URL": "smtp://localhost:1",
     "MAIL_FROM": "none",
-    "TRUSTED_PROXIES": "0",
+    "ADDRESS_HEADER": "none",
     "FILES_URL": "http://localhost:1",
     "FILES_PUBLIC_URL": "",
     "FILES_BUCKET": "none",

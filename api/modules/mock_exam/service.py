@@ -240,11 +240,11 @@ def _ask(
 
 def show(db: Session, project: UUID, document: UUID) -> Inspection:
     documents.show(db, project, document)
+    job = jobs.newest(db, _name(document))
     numbers = {v.id: v.number for v in documents.versions(db, project, document)}
     query = select(Score).where(Score.project_id == project)
     query = query.where(Score.document_version_id.in_(numbers)).order_by(Score.id.desc())
     scores = list(db.scalars(query.limit(20)))
-    job = jobs.newest(db, _name(document))
     failed = job if job and job.status in ("failed", "cancelled") else None
     return Inspection(
         being_marked=bool(job and job.status in ("queued", "running")),

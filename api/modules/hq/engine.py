@@ -1,6 +1,6 @@
 """Jobs, faults and storage, in numbers."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import Text, func, select
@@ -8,12 +8,13 @@ from sqlalchemy.orm import Session
 
 from ai import budget
 from core import jobs
-from core.models import ErrorEvent, Job, SignIn, SupportRequest, User
+from core.models import AuditEvent, ErrorEvent, Job, SignIn, SupportRequest, User
 from core.problems import Problem, not_found
-from modules.hq import book
+from modules.hq import book, markers, purge
 from modules.hq.schemas import Engine, FaultShown, JobShown, Summary
 
 STUCK = timedelta(minutes=15)
+BACKUP = "backup.made"
 DAY, WEEK = timedelta(days=1), timedelta(days=7)
 _due = func.greatest(Job.created_at, Job.not_before)
 _stuck = (Job.status == "queued", _due < func.now() - STUCK)
@@ -51,8 +52,14 @@ def look(db: Session) -> Engine:
             for source, message, times, last in faults
         ],
         storage_bytes=db.scalar(select(func.brains_storage_used())) or 0,
-        last_backup_at=None,
+        last_backup_at=last_backup(db),
     )
+
+
+def last_backup(db: Session) -> datetime | None:
+    """The nightly backup says so itself, once its file is safely away."""
+    made = select(func.max(AuditEvent.created_at)).where(AuditEvent.action == BACKUP)
+    return db.scalar(made)
 
 
 def summary(db: Session) -> Summary:
@@ -91,6 +98,14 @@ def cancel(db: Session, person: User, id: UUID) -> None:
     job = db.get(Job, id, with_for_update=True)
     if not job:
         raise not_found()
+    if job.kind in (markers.KIND, purge.KIND):
+        raise Problem(
+            409,
+            "must_finish",
+            "This job cannot be cancelled",
+            "It keeps deleted people deleted and bans in force, also after a restore.",
+            "Leave it. It tries again by itself.",
+        )
     if job.status not in ("queued", "running"):
         raise Problem(409, "already_finished", "This job has already finished")
     old, job.status, job.finished_at = job.status, "cancelled", func.now()

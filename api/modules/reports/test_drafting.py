@@ -23,6 +23,7 @@ STUDY = "The study asks 384 people in Dodoma."
             None,
         ),
         (f"Wells were \u201cdry in the long season\u201d [[ref:{DRY}]].", None),
+        (f"[[name:{DRY}]] saw that 40% were dry [[ref:{DRY}]].", "cited twice"),
         ("Of the wells, 40% were dry.", "has the number 40"),
         (f"Of the wells, 40% were dry [[ref:{RAIN}]].", "has the number 40"),
         (f"Of the wells, 73% were dry [[ref:{DRY}]].", "has the number 73"),

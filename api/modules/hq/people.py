@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from core import accounts
 from core.models import AdminReason, BlockedDevice, LoginEvent, SignIn, User
 from core.problems import Problem, not_found
-from modules.hq import book
+from modules.hq import book, markers
 from modules.hq.schemas import PersonLine, PersonShown
 
 UNDO_FOR = timedelta(days=30)
@@ -101,11 +101,16 @@ def ban(db: Session, admin: User, id: UUID, reason: str, show_reason: bool) -> N
     user.ban_reason, user.ban_reason_shown = reason, show_reason
     db.flush()
     accounts.cut_off(db, user.id)
-    used = select(LoginEvent.device_hash).distinct()
-    used = used.where(LoginEvent.user_id == user.id, LoginEvent.result.in_(PASSWORD_WAS_RIGHT))
-    for device in db.scalars(used).all():
-        accounts.block_device(db, user.id, device)
+    block_devices(db, user.id)
+    markers.keep(db, "banned", user.id)
     _write(db, admin, user, "banned", "active", "banned", reason)
+
+
+def block_devices(db: Session, user: UUID) -> None:
+    used = select(LoginEvent.device_hash).distinct()
+    used = used.where(LoginEvent.user_id == user, LoginEvent.result.in_(PASSWORD_WAS_RIGHT))
+    for device in db.scalars(used).all():
+        accounts.block_device(db, user, device)
 
 
 def undo_ban(db: Session, admin: User, id: UUID) -> None:
@@ -117,6 +122,7 @@ def undo_ban(db: Session, admin: User, id: UUID) -> None:
     user.ban_reason_shown = False
     db.flush()
     db.execute(delete(BlockedDevice).where(BlockedDevice.user_id == user.id))
+    markers.keep(db, "ban_undone", user.id)
     _write(db, admin, user, "ban_undone", "banned", "active")
 
 
@@ -134,6 +140,7 @@ def remove(db: Session, admin: User, id: UUID, typed_name: str, reason: str) -> 
     user.removed_at, user.removed_by = func.now(), admin.id
     db.flush()
     accounts.cut_off(db, user.id)
+    markers.keep(db, "removed", user.id)
     _write(db, admin, user, "removed", old, "removed", reason)
 
 
@@ -146,6 +153,7 @@ def undo_remove(db: Session, admin: User, id: UUID) -> None:
     user.status = "banned" if user.banned_at else "active"
     user.removed_at = user.removed_by = None
     db.flush()
+    markers.keep(db, "remove_undone", user.id)
     _write(db, admin, user, "remove_undone", "removed", user.status)
 
 
@@ -162,6 +170,8 @@ def set_admin(db: Session, owner: User, id: UUID, admin: bool) -> None:
         )
     user.is_admin = admin
     db.flush()
+    if not admin:  # Making someone an admin is never repeated by itself.
+        markers.keep(db, "admin_ended", user.id)
     _write(db, owner, user, "admin_added" if admin else "admin_ended", not admin, admin)
 
 
