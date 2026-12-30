@@ -430,7 +430,7 @@ test('@alone tips, a message to everyone, and help', async ({ browser: _ }, info
   await page.getByRole('button', { name: 'Add a tip' }).click();
   await page.getByRole('button', { name: 'Save tip' }).click();
   await expect(problem(page).first()).toContainText('Write the tip in English.');
-  await expect(page.getByLabel('Place in the list')).toHaveValue('10');
+  await expect(page.getByLabel('Place in the list')).toHaveValue('11');
   await page.getByLabel('Tip in English').fill('Drink water while you write.');
   await bothSizes(page, 'tip', (f) => info.outputPath(f));
   await page.getByRole('button', { name: 'Save tip' }).click();
