@@ -8,7 +8,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 
 MOST_COLUMNS = 63  # The most that Word allows.
 MOST_CELLS = 50_000
-NEVER_SEEN = re.compile("[\x01-\x08\x0c\x0e-\x1f\ufffe\uffff]")
+NEVER_SEEN = re.compile("[\x00-\x08\x0c\x0e-\x1f\ufffe\uffff]")
 """Control characters that some PDFs hold. Nobody sees them, and a Word file may not have them."""
 
 

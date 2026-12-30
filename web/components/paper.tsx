@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
-import { type Block, pictureAt, type Run } from '@/lib/blocks';
+import { type Block, pictureAt } from '@/lib/blocks';
+import type { MarkedRun } from '@/lib/word-diff';
 import { words } from '@/lib/words';
 
 const w = words.paper;
@@ -11,6 +12,7 @@ export function Blocks({
   page: before = null,
   pages = false,
   differs,
+  note = w.different,
   after,
 }: {
   blocks: Block[];
@@ -19,6 +21,8 @@ export function Blocks({
   page?: number | null;
   pages?: boolean;
   differs?: (block: Block) => boolean;
+  /** What stands above a block that differs. */
+  note?: string;
   after?: (block: Block, at: number) => ReactNode;
 }) {
   let page = before;
@@ -32,7 +36,7 @@ export function Blocks({
         {turned && block.page && <PageMark page={block.page} />}
         {differs?.(block) ? (
           <div className="differs">
-            <span className="note">{w.different}</span>
+            <span className="note">{note}</span>
             {shown}
           </div>
         ) : (
@@ -108,17 +112,24 @@ function One({ block, project }: { block: Block; project: string }) {
   }
 }
 
-function Words({ run }: { run: Run }) {
+/** Marked by a line as well as a colour, and named for a screen reader. */
+const CHANGED = { gone: 'del', new: 'ins' } as const;
+
+function Words({ run }: { run: MarkedRun }) {
   let shown: ReactNode = run.text;
   if (run.bold) shown = <strong>{shown}</strong>;
   if (run.italic) shown = <em>{shown}</em>;
   if (run.underline) shown = <u>{shown}</u>;
   if (run.raised) shown = <sup>{shown}</sup>;
   if (run.lowered) shown = <sub>{shown}</sub>;
-  if (!run.unsure) return shown;
-  return (
-    <mark data-unsure="" title={words.unsure}>
-      {shown}
-    </mark>
-  );
+  if (run.unsure) {
+    shown = (
+      <mark data-unsure="" title={words.unsure}>
+        {shown}
+      </mark>
+    );
+  }
+  if (!run.mark) return shown;
+  const Tag = CHANGED[run.mark];
+  return <Tag>{shown}</Tag>;
 }

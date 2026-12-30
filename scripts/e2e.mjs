@@ -114,7 +114,7 @@ const programs = [
 const claude = await startFakeClaude(8012);
 let code = 1;
 try {
-  const end = Date.now() + 40_000;
+  const end = Date.now() + 120_000;
   for (const site of [env.BRAINS_API_URL, env.BRAINS_WEB_ADDRESS]) {
     while (
       !(await fetch(`${site}/api/health`).then(

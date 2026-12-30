@@ -149,6 +149,7 @@ def gaps(parts: Sequence[ComponentShown], joined: Sequence[LinkShown]) -> list[G
     """Worked out from the facts, with no AI."""
     kinds = {p.id: p.kind for p in parts}
     into = {(link.to_id, kinds[link.from_id]) for link in joined}
+    sure = {(x.from_id, kinds[x.to_id]) for x in joined if x.status == "confirmed"}
     out: list[Gap] = []
     if not parts:
         return out
@@ -165,10 +166,14 @@ def gaps(parts: Sequence[ComponentShown], joined: Sequence[LinkShown]) -> list[G
                 out.append(Gap(component_id=p.id, kind="objective_without_question"))
             if (p.id, "analysis_note") not in into:
                 out.append(Gap(component_id=p.id, kind="objective_without_analysis"))
-        elif p.kind == "question" and not p.details.get("objective_id"):
+        elif p.kind == "question" and not (
+            p.details.get("objective_id") or (p.id, "objective") in sure
+        ):
             out.append(Gap(component_id=p.id, kind="question_without_objective"))
         elif p.kind == "hypothesis" and not (
-            p.details.get("question_id") or p.details.get("objective_id")
+            p.details.get("question_id")
+            or p.details.get("objective_id")
+            or {(p.id, "question"), (p.id, "objective")} & sure
         ):
             out.append(Gap(component_id=p.id, kind="hypothesis_without_question"))
         elif p.kind == "variable" and not p.details.get("operational_definition"):
@@ -184,15 +189,16 @@ def _marks(db: Session, project: UUID, parts: Sequence[ComponentShown]) -> list[
     rows: list[StaleMark] = stale.every(db, project)
     names = {p.id: p.label or _short(p.content) for p in parts}
     ids = [r.target_id for r in rows if r.target_kind == "section"]
-    names |= {
-        id: s.heading or "The first pages"
-        for id, s in documents.find_sections(db, project, ids).items()
-    }
+    sections = documents.find_sections(db, project, ids)
+    names |= {id: s.heading or "The first pages" for id, s in sections.items()}
     return [
         MarkShown.model_validate(
             {
                 "target_kind": r.target_kind,
                 "target_id": r.target_id,
+                "document_id": sections[r.target_id].document_id
+                if r.target_id in sections
+                else None,
                 "name": names[r.target_id],
                 "cause_id": r.cause_id,
                 "cause_name": names.get(r.cause_id, ""),
@@ -575,15 +581,20 @@ def _keep_links(
         if typed and name in typed[1].model_fields:
             row = db.get(typed[0], a)
             fits = name != "general_objective_id" or (b in general and a not in general)
-            if row and fits and getattr(row, name) is None:
+            if not row or not fits or getattr(row, name) is not None:
+                continue
+            if parts[a].status != "confirmed":
                 setattr(row, name, b)
-            continue
+                continue
+            # The researcher has confirmed this part, so it is only a suggestion beside it.
+            link = link.model_copy(update={"relation": POINTERS[name][1]})
         new = {"id": new_id(), "project_id": project, "created_by": user}
         new |= {"from_component_id": a, "to_component_id": b, "relation": link.relation}
         db.execute(insert(Link).values(new).on_conflict_do_nothing())
     if len(general) == 1:
         for row in db.scalars(select(Objective).filter_by(project_id=project, scope="specific")):
-            row.general_objective_id = row.general_objective_id or general[0]
+            if row.id in parts and parts[row.id].status != "confirmed":
+                row.general_objective_id = row.general_objective_id or general[0]
 
 
 # As a target of a solution

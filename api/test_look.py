@@ -43,7 +43,7 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
     """One of everything that can be looked at: the value for each part of an address."""
     at, document, section = test_exports.written(client)
     package = test_exports.ask(client, document)["id"]
-    client.post(f"{at}/orders", json={"items": [{"comment": "Say more."}]})
+    orders = client.post(f"{at}/orders", json={"items": [{"comment": "Say more."}]}).json()
     made = client.post(f"{document}/responses").json()["id"]
     aim = {"kind": "objective", "content": "To find out why."}
     part = client.post(f"{at}/research", json=aim).json()["id"]
@@ -60,6 +60,7 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
         "export_id": package,
         "response_id": made,
         "part_id": part,
+        "comment_id": orders["items"][0]["id"],
         "solution_id": str(solution),
         "which": "table",
         "type": "pdf",

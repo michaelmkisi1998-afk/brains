@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/button';
+import { Button, Titled } from '@/components/button';
 import { Choice, type Errors, Field, Problems, useSend } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { Refusal } from '@/lib/api';
@@ -203,7 +203,9 @@ function Desk({ project, user }: { project: string; user: string }) {
       )}
       {!cut && elsewhere.length > 0 && (
         <section className="mb-6 bg-panel p-4">
-          <h2>{w.elsewhere}</h2>
+          <h2>
+            <Titled of={w.elsewhere} />
+          </h2>
           <p className="text-small text-dust">{w.elsewhereHint}</p>
           <ul>
             {elsewhere.map((one) => (

@@ -12,12 +12,18 @@ REFERENCES = re.compile(
     r"^[\W\d]*(list of )?(references|bibliography|works cited|marejeo)\W*$", re.I
 )
 ABSTRACT = re.compile(r"^[\W\d]*(abstract|ikisiri)\W*$", re.I)
-_NAME = r"[A-Z][\w'\u2019\-]+"
-_WHO = rf"{_NAME}(?: (?:[A-Z][\w'\u2019\-]+|of|for|the|and|de|van|von|der))*?"
-_MORE = rf"(?:,? et al\.?|(?:, {_NAME})*,? (?:&|and) {_NAME})"
+# Every repeat has an end, and a name starts only where a word starts. Without both, a page of
+# "A-A-A-A" would keep the worker busy for hours.
+_NAME = r"(?<![\w'\u2019\-])[A-Z][\w'\u2019\-]{1,40}"
+_WHO = rf"{_NAME}(?: (?:{_NAME}|of|for|the|and|de|van|von|der)){{0,12}}?"
+_MORE = rf"(?:,? et al\.?|(?:, {_NAME}){{0,10}},? (?:&|and) {_NAME})"
 _YEAR = r"((?:19|20)\d\d)[a-z]?"
 _IN_BRACKETS = re.compile(rf"^(?:see |e\.g\.,? |cf\. )?({_WHO})(?:{_MORE})?,? {_YEAR}")
-_IN_TEXT = re.compile(rf"\b({_NAME})(?:{_MORE}) \({_YEAR}")
+_IN_TEXT = re.compile(rf"({_NAME})(?:{_MORE}) \({_YEAR}")
+MOST_CITED = 3000
+"""Different sources that are looked for in the reference list."""
+MOST_OF_A_LINE = 2000
+"""Letters of one entry that are read. Its authors and year are at the start."""
 NOT_NAMES = {
     *("january", "february", "march", "april", "may", "june", "july", "august", "september"),
     *("october", "november", "december", "table", "figure", "chapter", "section", "appendix"),
@@ -43,23 +49,31 @@ def cited(text: str) -> list[tuple[str, str]]:
     return [(who, year) for who, year in found if who.split()[0].lower() not in NOT_NAMES]
 
 
-def _listed(who: str, year: str, lines: Iterable[str]) -> bool:
-    first = plain(who.split()[0])
+def _authors(lines: Iterable[str], years: set[str]) -> dict[str, tuple[set[str], str]]:
+    """For each year, the words that stand before it in the list, and their first letters."""
+    words: dict[str, set[str]] = {}
+    initials: dict[str, list[str]] = {}
     for line in lines:
-        if year not in line:
-            continue
-        authors = line.split(year)[0]
-        initials = "".join(w[0] for w in re.findall(_NAME, authors))
-        if re.search(rf"\b{re.escape(first)}\b", plain(authors)) or who in initials:
-            return True
-    return False
+        entry = line[:MOST_OF_A_LINE]
+        for year in set(re.findall(r"(?=((?:19|20)\d\d))", entry)) & years:
+            before = entry.partition(year)[0]
+            for word in re.findall(r"[\w'\-]+", plain(before)):
+                words.setdefault(year, set()).update((word.strip("'-"), *re.split("['-]", word)))
+            letters = "".join(w[0] for w in re.findall(_NAME, before))
+            initials.setdefault(year, []).append(letters)
+    return {year: (words.get(year, set()), " ".join(some)) for year, some in initials.items()}
 
 
 def unlisted(text: str, reference_lines: Sequence[str]) -> list[str]:
     """Citations that the reference list does not have."""
-    return [
-        f"{who}, {year}" for who, year in cited(text) if not _listed(who, year, reference_lines)
-    ]
+    named = cited(text)[:MOST_CITED]
+    listed = _authors(reference_lines, {year for _, year in named})
+    out: list[str] = []
+    for who, year in named:
+        words, initials = listed.get(year, (set[str](), ""))
+        if plain(who.split()[0]) not in words and who not in initials:
+            out.append(f"{who}, {year}")
+    return out
 
 
 def lines_of(sections: Sequence[tuple[str, int, Sequence[object]]]) -> list[str]:

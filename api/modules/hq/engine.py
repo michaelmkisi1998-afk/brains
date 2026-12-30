@@ -71,6 +71,7 @@ def summary(db: Session) -> Summary:
             select(func.count()).select_from(SupportRequest).where(SupportRequest.status == "open")
         ),
         ai_spent_usd=float(budget.spent(db)),
+        ai_near_limit=budget.near_limit(db),
         ai_limit_usd=float(budget.limit(db, "app")),
     )
 

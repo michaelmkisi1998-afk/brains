@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { linkLook, TwoLines } from '@/components/button';
+import { linkLook, Titled, TwoLines } from '@/components/button';
 import { Fault, Loading } from '@/components/states';
 import { checkPath, type DocumentShown, editorPath, everyDocument } from '@/lib/documents';
 import { isLook } from '@/lib/look';
@@ -19,7 +19,19 @@ const stateOf = (d: DocumentShown) =>
       : 'ready';
 
 /** The documents of this project, and the ways to add one. */
-export function Dossier({ project, user }: { project: string; user: string }) {
+export function Dossier({
+  project,
+  user,
+  alone = false,
+  quiet = false,
+}: {
+  project: string;
+  user: string;
+  /** It is the whole page, which has its own title. */
+  alone?: boolean;
+  /** Something else on the page is the main action. */
+  quiet?: boolean;
+}) {
   const looking = isLook(project);
   const { data, error, refetch } = useQuery({
     queryKey: ['projects', project, 'documents'],
@@ -36,13 +48,15 @@ export function Dossier({ project, user }: { project: string; user: string }) {
   });
   const add = `/projects/${project}/chapters/new`;
   return (
-    <section className="mt-10 border-t border-raised pt-6">
-      <h2>
-        {w.title[0]}
-        <span className="block font-sans text-small font-normal text-dust normal-case">
-          {w.title[1]}
-        </span>
-      </h2>
+    <section
+      aria-label={w.title.join(', ')}
+      className={alone ? '' : 'mt-10 border-t border-raised pt-6'}
+    >
+      {!alone && (
+        <h2>
+          <Titled of={w.title} />
+        </h2>
+      )}
       {error ? <Fault error={error} again={refetch} /> : !data && <Loading />}
       {data?.length === 0 && <p className="mt-2">{looking ? w.noneThere : w.none}</p>}
       {!!data?.length && (
@@ -74,7 +88,7 @@ export function Dossier({ project, user }: { project: string; user: string }) {
       ))}
       {!looking && (
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={add} className={linkLook()}>
+          <Link href={add} className={linkLook(quiet ? 'quiet' : 'main')}>
             <TwoLines of={w.bring} />
           </Link>
           <Link href={`/projects/${project}/chapters/empty`} className={linkLook('quiet')}>

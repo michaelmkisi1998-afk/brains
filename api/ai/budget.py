@@ -14,6 +14,8 @@ from ai.models import AiBudget, AiCall
 from core import jobs, mail, switches
 from core.database import new_id, transaction
 from core.models import Job, User
+from core.problems import Problem
+from core.queue import count
 
 THIS_MONTH = AiCall.created_at >= func.date_trunc("month", func.now(), "UTC")
 NEAR = Decimal("0.8")
@@ -57,6 +59,36 @@ def reserve(db: Session, row: dict[str, Any], most: Decimal) -> UUID | Literal["
     return full or call.id
 
 
+JOBS = ("audit", "issue_solution", "comment_solution", "mock_exam")
+"""The jobs that a researcher starts and that ask Claude."""
+MOST_WAITING = 5
+"""For each person, so that nobody fills the queue that everyone shares."""
+MOST_A_DAY = 100
+
+
+def may_start(db: Session, user: UUID) -> None:
+    """Before a new AI job. It is refused when this person has too many already."""
+    waiting = select(func.count()).select_from(Job).where(Job.user_id == user, Job.kind.in_(JOBS))
+    if (db.scalar(waiting.where(Job.status.in_(("queued", "running")))) or 0) >= MOST_WAITING:
+        raise Problem(
+            429,
+            "ai_waiting",
+            "Your other AI checks are not finished yet",
+            f"BRAINS works on {MOST_WAITING} at a time for each person.",
+            "Wait for one of them, then try again.",
+            wait=60,
+        )
+    if count(f"ai:{user}", 86400) > MOST_A_DAY:
+        raise Problem(
+            429,
+            "too_many_ai",
+            "Too many AI checks today",
+            f"You can start {MOST_A_DAY} a day.",
+            "Try again tomorrow.",
+            wait=86400,
+        )
+
+
 class Amount(BaseModel):
     usd: float
     calls: int
@@ -83,6 +115,10 @@ class AiUse(BaseModel):
 
 def _near(now: Decimal, most: Decimal) -> bool:
     return most > 0 and now >= most * NEAR
+
+
+def near_limit(db: Session) -> bool:
+    return _near(spent(db), limit(db, "app"))
 
 
 def warn(db: Session) -> None:
@@ -136,5 +172,5 @@ def mine(db: Session, user: UUID) -> MyAi:
     app, own = limit(db, "app"), limit(db, "account", user)
     if not switches.now(db).ai or not app or not own:
         return MyAi(ready=False, used_percent=0)
-    part = max(spent(db) / app, spent(db, user) / own)
-    return MyAi(ready=part < 1, used_percent=min(100, int(part * 100)))
+    part = spent(db, user) / own
+    return MyAi(ready=part < 1 and spent(db) < app, used_percent=min(100, int(part * 100)))

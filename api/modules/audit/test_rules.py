@@ -1,3 +1,5 @@
+from time import perf_counter
+
 import pytest
 
 from modules.audit import rules
@@ -69,3 +71,13 @@ def test_a_weak_point_must_match_the_text(other: dict[str, object], good: bool) 
 
 def test_numbers_that_a_solution_brings_in_are_named() -> None:
     assert rules.new_numbers("We need 384 people from 12 villages.", "In 12 villages.") == ["384"]
+
+
+@pytest.mark.parametrize("piece", ["A-", "Aa, ", "Aa and ", "(Aa ", "(Aa, 2019) ", "Aa Aa "])
+def test_hostile_text_takes_no_longer_than_other_text(piece: str) -> None:
+    long = piece * (900_000 // len(piece))
+    began = perf_counter()
+    rules.cited(long)
+    names = " ".join(f"(Na{chr(97 + n % 26)}{chr(97 + n // 26 % 26)}, 2019)" for n in range(9000))
+    rules.unlisted(names, [f"{long[:2000]} 2019"] * 5000)
+    assert perf_counter() - began < 20

@@ -1,6 +1,7 @@
 """Switches, invitations, tips, announcements, help and the engine room."""
 
 import pytest
+from httpx2 import Response
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import ProgrammingError
 
@@ -266,3 +267,31 @@ def test_every_function_with_the_owners_rights_names_its_schemas(owner: Engine) 
 def test_the_app_itself_cannot_change_what_an_announcement_said(boss: Boss) -> None:
     with pytest.raises(ProgrammingError, match="permission denied"), transaction() as db:
         db.execute(text("UPDATE announcements SET text = 'x'"))
+
+
+def test_only_the_owner_sets_the_ai_limits(
+    boss: Boss, owner: Engine, researcher: Researcher
+) -> None:
+    def limit(who: Boss, usd: float, code: str, scope: str = "app") -> Response:
+        body = {"scope": scope, "usd": usd, "code": code}
+        return who.client.put(f"{HQ}/ai/limit", json=body)
+
+    try:
+        assert limit(boss, 40, boss.code()).status_code < 300
+        assert limit(boss, 5, boss.code(), "account").status_code < 300
+        now = boss.client.get(f"{HQ}/ai").json()
+        assert (now["app_limit_usd"], now["account_limit_usd"]) == (40, 5)
+        line = boss.client.get(f"{HQ}/logbook", params={"limit": 1}).json()["items"][0]
+        assert line["action"] == "hq.ai_limit.account"
+        assert line["details"]["new"] == 5
+
+        assert limit(boss, 50, "000000x").json()["type"] == "wrong_code"
+        assert limit(boss, -1, boss.code()).status_code == 422
+        helper = Boss(researcher("ai-helper@example.com"), owner)
+        boss.do(helper.id, "admin", admin=True)
+        assert limit(helper, 900, helper.code()).json()["type"] == "owner_only"
+        assert researcher("ai-nobody@example.com").get(f"{HQ}/ai").status_code == 404
+        assert boss.client.get(f"{HQ}/ai").json()["app_limit_usd"] == 40, "Nothing else took hold"
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM ai_budgets"))

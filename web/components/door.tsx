@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, ask } from '@/lib/api';
 import { words } from '@/lib/words';
-import { Button } from './button';
+import { Button, Titled } from './button';
 import { CodeField } from './code-field';
 import { type Errors, Problems, useSend } from './form';
 
@@ -26,7 +26,9 @@ export function Door() {
       <h1>{w.title}</h1>
       <p className="mb-8 text-dust">{w.line}</p>
       <form noValidate onSubmit={form.submit} className="max-w-sm">
-        <h2 className="mb-4">{w.code[1]}</h2>
+        <h2 className="mb-4">
+          <Titled of={w.code} />
+        </h2>
         <Problems form={form} />
         <CodeField
           value={code}

@@ -42,9 +42,19 @@ export async function screenIsSound(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const found = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .disableRules('target-size')
     .analyze();
+  // Sizes are measured with the whole page in view. Else a button that is just scrolling
+  // under the bar at the bottom of a phone counts as a small one. Twice the height, because
+  // some parts of the page grow with the window.
+  const size = page.viewportSize();
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  if (size) await page.setViewportSize({ ...size, height: 2 * height });
+  const small = await new AxeBuilder({ page }).withRules('target-size').analyze();
+  if (size) await page.setViewportSize(size);
   await page.emulateMedia({ reducedMotion: null });
-  expect(found.violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+  const wrong = [...found.violations, ...small.violations];
+  expect(wrong.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
   const tooWide = () =>
     page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -92,4 +102,25 @@ export async function newDocument(page: Page, project: string, ...headings: stri
     sections.push(after as string);
   }
   return { place, sections, editor: `/projects/${project}/chapters/${id}` };
+}
+
+/** Puts these paragraphs into one section, in place of what it had. */
+export async function write(page: Page, place: string, section: string, ...paragraphs: string[]) {
+  const at = `${place}/sections/${section}`;
+  const { heading, level, row_version } = await api(page, 'GET', at);
+  const blocks = paragraphs.map((text) => ({ kind: 'paragraph', runs: [{ text }] }));
+  await api(page, 'PUT', at, { heading, level, blocks }, row_version);
+}
+
+export const documentOf = (place: string) => place.split('/').at(-1) ?? '';
+
+/** Runs Recon through the API and waits until it is over. Gives the weak points. */
+export async function runRecon(page: Page, place: string) {
+  await api(page, 'POST', `${place}/recon`);
+  let found = await api(page, 'GET', `${place}/recon`);
+  await expect(async () => {
+    found = await api(page, 'GET', `${place}/recon`);
+    expect(found.audit.status).toBe('succeeded');
+  }).toPass({ timeout: 60_000 });
+  return found.issues;
 }

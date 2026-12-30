@@ -146,6 +146,8 @@ class Gap(BaseModel):
 class MarkShown(BaseModel):
     target_kind: Literal["section", "component"]
     target_id: UUID
+    document_id: UUID | None
+    """Where the section is. Nothing for a part of the study."""
     name: str
     cause_id: UUID
     cause_name: str

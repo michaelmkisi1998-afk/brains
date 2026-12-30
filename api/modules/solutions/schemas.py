@@ -12,11 +12,14 @@ Status = Literal["preparing", "ready", "applied", "rejected", "failed", "out_of_
 
 
 class NewChange(BaseModel):
-    """One change, before the researcher has seen it. What is there now is read by the engine."""
+    """One change, before the researcher has seen it."""
 
     target_kind: TargetKind
     target_id: UUID
     operation: Literal["replace"] = "replace"
+    before: dict[str, Any]
+    """What it was made from, read before the AI was asked. If the researcher has written
+    something else since, the solution is out of date."""
     after: dict[str, Any]
 
 
@@ -66,6 +69,8 @@ class ProposalShown(ProposalLine):
     reject_reason: str | None
     error: str | None = None
     """Why it could not be prepared."""
+    document_id: UUID | None = None
+    """The document that it is about, for the way back and for preparing it again."""
     changes: list[ChangeShown]
 
 

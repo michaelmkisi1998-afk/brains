@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { words } from '@/lib/words';
 
@@ -18,9 +19,46 @@ export function TwoLines({ of: [title, plain] }: { of: Pair }) {
     <>
       <span className="font-label text-label font-semibold uppercase">
         {title}
-        <span className="sr-only">, </span>
+        <span className="sr-only">,</span>{' '}
       </span>
       <span className="text-small">{plain}</span>
+    </>
+  );
+}
+
+/** Two lines, or on a phone an icon with the plain word. Screen readers hear both words there too. */
+export function MenuLabel({
+  of,
+  short,
+  icon: Icon,
+}: {
+  of: Pair;
+  short: string;
+  icon?: LucideIcon;
+}) {
+  return (
+    <>
+      <span className="hidden sm:contents">
+        <TwoLines of={of} />
+      </span>
+      <span className="flex flex-col items-center sm:hidden">
+        {Icon && <Icon aria-hidden="true" className="size-5" />}
+        <span className="text-small">
+          {of[0] !== short && <span className="sr-only">{of[0]}, </span>}
+          {short}
+        </span>
+      </span>
+    </>
+  );
+}
+
+/** The same for a heading: the plain line stands under it. */
+export function Titled({ of: [title, plain] }: { of: Pair }) {
+  return (
+    <>
+      {title}
+      <span className="sr-only">,</span>{' '}
+      <span className="block font-sans text-small font-normal text-dust normal-case">{plain}</span>
     </>
   );
 }

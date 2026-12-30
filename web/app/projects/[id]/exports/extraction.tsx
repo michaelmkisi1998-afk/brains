@@ -3,7 +3,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Button, linkLook } from '@/components/button';
+import { Brief } from '@/components/area-head';
+import { Button, linkLook, Titled } from '@/components/button';
 import { Choice } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { Fault, isMissing, Loading, Missing } from '@/components/states';
@@ -41,7 +42,7 @@ function Choose({ project, first }: { project: string; first?: string }) {
       </p>
       <h1>{w.title}</h1>
       <p className="text-dust">{w.line}</p>
-      {!isLook(project) && <p className="my-4 max-w-prose">{w.help}</p>}
+      {!isLook(project) && <Brief>{w.help}</Brief>}
       {document ? (
         <>
           {written.length > 1 && (
@@ -146,7 +147,9 @@ function Desk({ project, document }: { project: string; document: DocumentShown 
       </div>
       {earlier.length > 0 && (
         <section className="mt-8">
-          <h2>{w.earlier}</h2>
+          <h2>
+            <Titled of={w.earlier} />
+          </h2>
           <ul className="mt-2 border-t border-raised">
             {earlier.map((each) => (
               <li key={each.id} className="border-b border-raised">

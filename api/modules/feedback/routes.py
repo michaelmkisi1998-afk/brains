@@ -8,6 +8,7 @@ from modules.feedback import rules, service
 from modules.feedback.schemas import (
     CommentShown,
     CommentText,
+    CommentWithChanges,
     NewComments,
     Orders,
     Pasted,
@@ -23,6 +24,13 @@ router = APIRouter(prefix="/api/v1/projects/{project_id}")
 @router.get("/orders")
 def every(project: InProject, db: Database) -> Orders:
     return service.orders(db, project.id)
+
+
+@router.get("/orders/{comment_id}")
+def show(comment_id: UUID, project: InProject, db: Database) -> CommentWithChanges:
+    """One comment, with what was changed for it."""
+    comment = service.one(db, project.id, comment_id)
+    return service.with_changes(db, project.id, [comment])[0]
 
 
 @router.post("/orders/separate")

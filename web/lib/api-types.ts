@@ -1195,6 +1195,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/orders/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show
+         * @description One comment, with what was changed for it.
+         */
+        get: operations["show_api_v1_projects__project_id__orders__comment_id__get"];
+        /** Change */
+        put: operations["change_api_v1_projects__project_id__orders__comment_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/orders/separate": {
         parameters: {
             query?: never;
@@ -1209,23 +1230,6 @@ export interface paths {
          * @description Takes pasted comments apart, for the researcher to check. Nothing is saved.
          */
         post: operations["separate_api_v1_projects__project_id__orders_separate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project_id}/orders/{comment_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Change */
-        put: operations["change_api_v1_projects__project_id__orders__comment_id__put"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2127,8 +2131,6 @@ export interface components {
             resolved_at: string | null;
             /** Row Version */
             row_version: number;
-            /** Changes */
-            changes: components["schemas"]["Changed"][];
             /** Like Number */
             like_number: number | null;
         };
@@ -2142,6 +2144,39 @@ export interface components {
             received_on: string | null;
             /** Reply */
             reply: string | null;
+        };
+        /** CommentWithChanges */
+        CommentWithChanges: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Comment */
+            comment: string;
+            /** Section Id */
+            section_id: string | null;
+            /** Section Name */
+            section_name: string | null;
+            /** Received On */
+            received_on: string | null;
+            /** Reply */
+            reply: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "resolved";
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Row Version */
+            row_version: number;
+            /** Like Number */
+            like_number: number | null;
+            /** Changes */
+            changes: components["schemas"]["Changed"][];
         };
         /** ComponentShown */
         ComponentShown: {
@@ -2640,6 +2675,8 @@ export interface components {
              * Format: uuid
              */
             target_id: string;
+            /** Document Id */
+            document_id: string | null;
             /** Name */
             name: string;
             /**
@@ -3156,6 +3193,8 @@ export interface components {
             reject_reason: string | null;
             /** Error */
             error?: string | null;
+            /** Document Id */
+            document_id?: string | null;
             /** Changes */
             changes: components["schemas"]["ChangeShown"][];
         };
@@ -3615,6 +3654,8 @@ export interface components {
             open_requests: number;
             /** Ai Spent Usd */
             ai_spent_usd: number;
+            /** Ai Near Limit */
+            ai_near_limit: boolean;
             /** Ai Limit Usd */
             ai_limit_usd: number;
         };
@@ -6556,20 +6597,17 @@ export interface operations {
             };
         };
     };
-    separate_api_v1_projects__project_id__orders_separate_post: {
+    show_api_v1_projects__project_id__orders__comment_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                comment_id: string;
                 project_id: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Pasted"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -6577,7 +6615,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Separated"];
+                    "application/json": components["schemas"]["CommentWithChanges"];
                 };
             };
             /** @description Validation Error */
@@ -6616,6 +6654,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommentShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    separate_api_v1_projects__project_id__orders_separate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Pasted"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Separated"];
                 };
             };
             /** @description Validation Error */

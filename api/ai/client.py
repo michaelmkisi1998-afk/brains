@@ -8,13 +8,15 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-import anthropic
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from core.settings import ENV_FILE
+
+if TYPE_CHECKING:
+    from anthropic import Anthropic
 
 LOOK_EVERY = 3
 """Seconds between checks that nobody has stopped all AI."""
@@ -65,7 +67,9 @@ class Stopped(Exception):
 
 
 @lru_cache
-def _claude() -> anthropic.Anthropic:
+def _claude() -> "Anthropic":
+    import anthropic
+
     return anthropic.Anthropic(api_key=settings().ai_key.get_secret_value(), timeout=300)
 
 
@@ -81,6 +85,8 @@ def call(
     may_go_on: Callable[[], bool],
 ) -> Reply:
     """`shared` comes first and is remembered for a few minutes, as several questions use it."""
+    import anthropic
+
     started = False
     try:
         with _claude().beta.messages.stream(

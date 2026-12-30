@@ -18,6 +18,7 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from ai import budget
 from ai.gateway import AiUnavailable, Asked, For, Piece, Task
 from core import jobs, switches
 from core.activity import write_down
@@ -136,6 +137,7 @@ def start(db: Session, project: UUID, user: UUID, document: UUID) -> Audit:
     last = _newest(db, project, document, lock=True)
     if last and last.status in ("queued", "running"):
         return last
+    budget.may_start(db, user)
     audit = Audit(
         id=new_id(),
         project_id=project,
@@ -308,8 +310,8 @@ def _check(job: Job, project: UUID, user: UUID, id: UUID) -> None:
     if not any(t.blocks for t in texts):
         return _fail(project, id, "This document is empty. Write something first.")
     if "parts" not in done:
-        parts = _read_parts(db_project=project, who=who, texts=texts)
         exact = _exact(texts, limits.get("abstract_words"))
+        parts = _read_parts(db_project=project, who=who, texts=texts)
 
         def keep(db: Session, audit: Audit) -> None:
             research.keep_found(db, project, user, parts)
@@ -320,13 +322,13 @@ def _check(job: Job, project: UUID, user: UUID, id: UUID) -> None:
             return
     with transaction(project=project) as db:
         study = research.every(db, project)
-    asked = Asked(who, pieces(texts, study))
+    asked = Asked(who, [*pieces(texts, study), *settled])
     here = {str(t.id): (f"{t.heading}\n{t.body}", len(t.blocks)) for t in texts}
     known = {str(p.id) for p in study}
     for area, about in _steps(found):
         if area in done:
             continue
-        points = _ask_area(asked, about, KINDS[found], settled, here, known)
+        points = _ask_area(asked, about, KINDS[found], bool(settled), here, known)
 
         def keep_area(
             db: Session, audit: Audit, area: str = area, points: list[Finding] = points
@@ -345,9 +347,11 @@ def _check(job: Job, project: UUID, user: UUID, id: UUID) -> None:
     _update(project, id, finish)
 
 
-def _settled(db: Session, project: UUID, document: UUID) -> str:
-    lines = [f"  - {i.title}" for i in issues(db, project, document, None)][:60]
-    return tasks.SETTLED.format(lines="\n".join(lines)) if lines else ""
+def _settled(db: Session, project: UUID, document: UUID) -> list[Piece]:
+    return [
+        Piece("issue", i.id, tasks.SETTLED_TITLE, i.title)
+        for i in issues(db, project, document, None)[:60]
+    ]
 
 
 def _read_parts(*, db_project: UUID, who: For, texts: Sequence[Text]) -> FoundParts:
@@ -383,7 +387,7 @@ def _ask_area(
     asked: Asked,
     about: str,
     what: str,
-    settled: str,
+    settled: bool,
     here: dict[str, tuple[str, int]],
     known: set[str],
 ) -> list[Finding]:
@@ -396,7 +400,9 @@ def _ask_area(
             return []
         return [f for point in found.weak_points for f in rules.faults(point, here, known)]
 
-    question = tasks.AUDIT_QUESTION.format(what=what, area=about, settled=settled)
+    question = tasks.AUDIT_QUESTION.format(
+        what=what, area=about, settled=tasks.SETTLED if settled else ""
+    )
     found = asked.ask(tasks.AUDIT, question, check)
     good = [p for p in found.weak_points if not rules.faults(p, here, known)]
     if dropped := len(found.weak_points) - len(good):
@@ -479,20 +485,27 @@ def solve(db: Session, project: UUID, user: UUID, id: UUID) -> UUID:
     for line in solutions.every(db, project, issue=id):
         if line.status in ("preparing", "ready"):
             return line.id
+    budget.may_start(db, user)
+    try:
+        document = _document_of(db, project, issue)
+    except jobs.CannotFinish as error:
+        raise Problem(409, "target_gone", "This part is not there any more", str(error)) from None
     made = solutions.start(db, project, user, "text_fix", issue.title, issue=id)
-    data = {"solution": str(made.id), "issue": str(id)}
+    data = {"solution": str(made.id), "issue": str(id), "document": str(document)}
     name = f"solution:{made.id}"
     made.job_id = jobs.start(db, "issue_solution", data, user=user, project=project, dedupe=name)
     db.flush()
     return made.id
 
 
-def _described(issue: Issue) -> str:
-    return (
+def _described(issue: Issue) -> tuple[str, Piece]:
+    """Where it is, for the question. Its words came from a document, so they are material."""
+    where = f"Section: {issue.section_id or 'missing'}, paragraph: {issue.paragraph or 'not one'}"
+    words = (
         f"Weak point: {issue.title}\nWhat is wrong: {issue.explanation}\n"
-        f"Why it matters: {issue.why_it_matters}\nAdvice: {issue.recommendation}\n"
-        f"Section: {issue.section_id or 'missing'}, paragraph: {issue.paragraph or 'not one'}"
+        f"Why it matters: {issue.why_it_matters}\nAdvice: {issue.recommendation}"
     )
+    return f"It is the issue {issue.id}. {where}", Piece("issue", issue.id, "Weak point", words)
 
 
 def _document_of(db: Session, project: UUID, issue: Issue) -> UUID:
@@ -519,7 +532,7 @@ def _solve(job: Job) -> None:
         touched = _touched(db, project, issue.id)
         refused = solutions.turned_down(db, project, issue=issue.id)
     who = For(project, job.user_id, job.id)
-    prepared, _ = work_out(who, document, about, first, touched, refused, tasks.SOLVE)
+    prepared, _ = work_out(who, document, *about, first, touched, refused, tasks.SOLVE)
     with transaction(project=project) as db:
         solutions.fill(db, project, id, prepared)
 
@@ -533,6 +546,7 @@ def work_out[S: Solution](
     who: For,
     document: UUID,
     problem: str,
+    stated: Piece,
     sections: set[UUID],
     parts: set[UUID],
     refused: Sequence[tuple[str, str]],
@@ -540,7 +554,8 @@ def work_out[S: Solution](
     *,
     may_change_nothing: bool = False,
 ) -> tuple[Prepared, S]:
-    """Asks for a whole solution and checks it against the document. Saves nothing."""
+    """Asks for a whole solution and checks it against the document. Saves nothing. `stated` is
+    the weak point or comment in its own words."""
     project = who.project
     with transaction(project=project) as db:
         study = research.every(db, project)
@@ -558,17 +573,21 @@ def work_out[S: Solution](
                 raise ValueError("A section_id is not in the material")
             text = by_id[one.section_id]
             blocks = documents.apply_edits(documents.blocks_of(text.blocks), one.edits)
-            after = {"heading": text.heading, "level": text.level}
-            content = after | {"blocks": [b.model_dump(mode="json") for b in blocks]}
-            if content["blocks"] != text.blocks:
-                out.append(NewChange(target_kind="section", target_id=text.id, after=content))
+            head = {"heading": text.heading, "level": text.level}
+            before = head | {"blocks": text.blocks}
+            after = head | {"blocks": [b.model_dump(mode="json") for b in blocks]}
+            if after != before:
+                kind = {"target_kind": "section", "target_id": text.id}
+                out.append(NewChange.model_validate({**kind, "before": before, "after": after}))
         for part in answer.parts:
             if part.component_id not in known:
                 raise ValueError("A component_id is not in the material")
             old = known[part.component_id]
             if part.content.strip() and part.content.strip() != old.content:
-                after = {"content": part.content.strip(), "details": old.details}
-                out.append(NewChange(target_kind="component", target_id=old.id, after=after))
+                before = {"content": old.content, "details": old.details}
+                after = before | {"content": part.content.strip()}
+                kind = {"target_kind": "component", "target_id": old.id}
+                out.append(NewChange.model_validate({**kind, "before": before, "after": after}))
         return out
 
     def check(answer: S) -> list[str]:
@@ -588,7 +607,7 @@ def work_out[S: Solution](
             out.append(f"These sources are not in the material: {', '.join(made_up)}")
         return out
 
-    asked = Asked(who, pieces(chosen, study))
+    asked = Asked(who, [*pieces(chosen, study), stated])
     lines = "\n".join(f"  - {what}" + (f" ({why})" if why else "") for what, why in refused)
     question = tasks.SOLVE_QUESTION.format(
         problem=problem,
@@ -671,9 +690,10 @@ def _recheck(job: Job) -> None:
         study, texts = research.every(db, project), current_texts(db, project, document)
         first = {issue.section_id} if issue.section_id else set[UUID]()
         chosen = _nearest(texts, study, first, _touched(db, project, id))
-        about = _described(issue)
+        about, stated = _described(issue)
     try:
-        asked = Asked(For(project, job.user_id, job.id), pieces(chosen, study))
+        who = For(project, job.user_id, job.id)
+        asked = Asked(who, [*pieces(chosen, study), stated])
         verdict = asked.ask(tasks.RECHECK, tasks.RECHECK_QUESTION.format(problem=about))
         result = Recheck(status="done", gone=verdict.gone, why=verdict.why)
     except AiUnavailable as error:

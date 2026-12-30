@@ -2,6 +2,8 @@
 Claude is replaced by answers that are written here."""
 
 import re
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -9,10 +11,11 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
 import study_for_tests
+from ai.budget import MOST_WAITING
 from ai.client import Unreachable
 from conftest import Boss, Researcher
 from core.test_files import project
-from modules.audit.schemas import Verdict, WeakPoints
+from modules.audit.schemas import Solution, Verdict, WeakPoints
 from modules.audit.tasks import AREAS
 from study_for_tests import AIM, ASKS, NOTHING, PROBLEM, Study, fix, weak
 
@@ -71,6 +74,7 @@ def test_a_solution_changes_the_text_only_after_approval(study: Study) -> None:
     new = "Many wells in Dodoma are dry, and nobody has counted them."
     ready = study.solution(issue, fix(study.problem, new))
     assert ready["status"] == "ready"
+    assert ready["document_id"] == study.document.split("/")[-1]
     assert study.words(study.problem) == [PROBLEM], "Nothing is changed yet"
     [change] = ready["changes"]
     assert (change["name"], change["before"]["blocks"][0]["runs"][0]["text"]) == (
@@ -139,6 +143,70 @@ def test_a_solution_for_older_text_is_refused(study: Study) -> None:
     assert fresh["status"] == "ready"
 
 
+def test_the_same_solution_approved_twice_at_once_is_applied_once(study: Study) -> None:
+    [issue] = study.check(weak(study.problem))["issues"]
+    ready = study.solution(issue, fix(study.problem, "New words."))
+    study.claude.answers = [Verdict(gone=True, why="Good.")]
+    with ThreadPoolExecutor(4) as pool:
+        replies = list(pool.map(lambda _: study.decide(ready["id"], "approve"), range(4)))
+    assert sorted(r.status_code for r in replies) == [200, 409, 409, 409]
+    assert {r.json()["type"] for r in replies if r.status_code == 409} == {"already_decided"}
+    assert study.words(study.problem) == ["New words."]
+
+
+def test_two_solutions_for_one_section_at_once_never_mix(study: Study) -> None:
+    other = weak(study.problem, title="The wells are not placed")
+    issues = study.check(weak(study.problem), other)["issues"]
+    texts = ["Words of the first.", "Words of the second."]
+    ready = [
+        study.solution(i, fix(study.problem, t))["id"] for i, t in zip(issues, texts, strict=True)
+    ]
+    study.claude.answers = [Verdict(gone=True, why="Good.")]
+    with ThreadPoolExecutor(2) as pool:
+        replies = list(pool.map(lambda id: study.decide(id, "approve"), ready))
+    assert sorted(r.status_code for r in replies) == [200, 409]
+    [won] = [n for n, r in enumerate(replies) if r.status_code == 200]
+    assert replies[1 - won].json()["type"] == "out_of_date"
+    assert study.words(study.problem) == [texts[won]]
+
+
+def test_text_typed_while_the_ai_works_is_never_lost(study: Study) -> None:
+    [issue] = study.check(weak(study.problem))["issues"]
+
+    def meanwhile(_: dict[str, Any]) -> Solution:
+        study.write(study.problem, PROBLEM, "Typed while the AI worked.")
+        return fix(study.problem, "New words.")
+
+    ready = study.solution(issue, meanwhile)
+    assert ready["status"] == "out_of_date"
+    assert study.decide(ready["id"], "approve").json()["type"] == "out_of_date"
+    assert study.words(study.problem) == [PROBLEM, "Typed while the AI worked."]
+
+
+def test_nobody_fills_the_queue(study: Study) -> None:
+    many = [weak(study.problem, title=f"Weak point {n}") for n in range(MOST_WAITING + 1)]
+    issues = study.check(*many)["issues"]
+    ask = [study.client.post(f"{study.at}/issues/{i['id']}/solution") for i in issues]
+    assert [r.status_code for r in ask] == [202] * MOST_WAITING + [429]
+    assert ask[-1].json()["type"] == "ai_waiting"
+
+
+def test_a_confirmed_part_gets_only_a_suggested_link(study: Study) -> None:
+    mine = {"kind": "question", "content": ASKS}
+    question = study.client.post(f"{study.at}/research", json=mine).json()
+    assert question["status"] == "confirmed"
+    study.check()
+    seen, aim = study.map(), study.part("To count dry wells.")
+    assert study.part(ASKS)["details"]["objective_id"] is None, "It was not changed"
+    [link] = [x for x in seen["links"] if x["from_id"] == question["id"]]
+    assert (link["to_id"], link["relation"], link["status"]) == (aim["id"], "answers", "suggested")
+    gap = {"component_id": question["id"], "kind": "question_without_objective"}
+    assert gap in seen["gaps"]
+    body = {"from_id": question["id"], "to_id": aim["id"], "relation": "answers"}
+    study.client.post(f"{study.at}/research/links", json=body)
+    assert gap not in study.map()["gaps"]
+
+
 def test_a_rejected_solution_is_not_offered_again(study: Study) -> None:
     [issue] = study.check(weak(study.problem))["issues"]
     first = study.solution(issue, fix(study.problem, "New words."))
@@ -159,6 +227,7 @@ def test_a_solution_may_not_invent_a_source_or_hide_a_number(study: Study) -> No
     assert "451" in ready["remaining_weakness"]
     failed = study.solution(study.check(weak(study.problem))["issues"][0], invented, invented)
     assert failed["status"] == "failed"
+    assert failed["document_id"] == study.document.split("/")[-1], "The way back is still known"
     assert failed["error"]
 
 
@@ -177,6 +246,8 @@ def test_a_new_objective_marks_all_that_stands_on_it(study: Study) -> None:
     seen = study.map()
     assert study.part("To map dry wells.")["status"] == "confirmed"
     marks = {(m["target_kind"], m["name"]) for m in seen["out_of_date"]}
+    places = {m["target_kind"]: m["document_id"] for m in seen["out_of_date"]}
+    assert places == {"component": None, "section": study.document.split("/")[-1]}
     assert marks == {("component", ASKS), ("section", "Objectives")}, "Not what it just rewrote"
     looked = {"target_kind": "component", "target_id": question["id"]}
     left = study.client.post(f"{study.at}/research/looked", json=looked).json()["out_of_date"]
@@ -203,7 +274,8 @@ def test_the_newest_check_replaces_the_old_list(study: Study) -> None:
     study.client.post(f"{study.at}/issues/{old[0]['id']}/resolve")
     new = study.check(weak(study.problem, title="A third one"))["issues"]
     assert {i["title"] for i in new} == {old[0]["title"], "A third one"}
-    assert old[0]["title"] in study.claude.asked[-1]["question"], "Settled ones are named"
+    assert old[0]["title"] in study.claude.asked[-1]["shared"], "Settled ones are named"
+    assert old[0]["title"] not in study.claude.asked[-1]["question"], "But only as material"
     assert len(study.map()["components"]) == 4, "The parts are not listed twice"
 
 

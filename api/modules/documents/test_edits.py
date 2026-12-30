@@ -1,3 +1,5 @@
+from time import perf_counter
+
 import pytest
 
 from modules.documents.edits import Edit, apply_edits, numbered, text_of
@@ -67,3 +69,17 @@ def test_places_are_counted_before_any_change() -> None:
 def test_an_edit_that_does_not_fit_is_refused(bad: list[Edit], why: str) -> None:
     with pytest.raises(ValueError, match=why):
         apply_edits(BLOCKS, bad)
+
+
+def test_a_paragraph_of_equal_words_does_not_hold_up_the_worker() -> None:
+    old = para(Run(text="a " * 5000), Run(text="end", bold=True))
+    began = perf_counter()
+    [new] = apply_edits([old], [edit(1, "replace", "b " + "a " * 4000 + "c end")])
+    assert perf_counter() - began < 5
+    assert isinstance(new, Paragraph)
+    assert (new.runs[-1].text, new.runs[-1].bold) == ("end", True)
+
+
+def test_a_letter_that_cannot_be_saved_is_left_out() -> None:
+    [new] = apply_edits([FIRST], [edit(1, "replace", "Wells\x00 are dry.")])
+    assert words([new]) == ["Wells are dry."]

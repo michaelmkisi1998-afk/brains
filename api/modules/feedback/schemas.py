@@ -59,9 +59,12 @@ class CommentShown(BaseModel):
     status: Literal["open", "resolved"]
     resolved_at: datetime | None
     row_version: int
-    changes: list[Changed]
     like_number: int | None
     """An older comment, already resolved, that says nearly the same."""
+
+
+class CommentWithChanges(CommentShown):
+    changes: list[Changed]
 
 
 class Orders(BaseModel):

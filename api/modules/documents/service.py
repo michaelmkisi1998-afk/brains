@@ -329,6 +329,14 @@ def _write(row: Section, blocks: Sequence[SavedBlock]) -> None:
     row.draft_text = words(blocks)
 
 
+def hold(db: Session, project: UUID, ids: Iterable[UUID]) -> None:
+    """Nobody else can change these sections until the transaction ends. Every change to a section
+    first takes its document, so taking that is enough."""
+    inside = select(Section.document_id).where(Section.project_id == project, Section.id.in_(ids))
+    held = select(Document.id).where(Document.project_id == project, Document.id.in_(inside))
+    db.execute(held.order_by(Document.id).with_for_update())
+
+
 def _open(db: Session, project: UUID, document: UUID) -> Document:
     """For a change to the order or number of sections. One at a time for each document."""
     found = _find(db, project, document, lock=True)

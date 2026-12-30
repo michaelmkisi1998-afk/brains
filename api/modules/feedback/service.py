@@ -4,7 +4,7 @@ There is no account for a supervisor. The researcher answers each comment, and t
 shows what was changed for it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -12,7 +12,8 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ai.gateway import For, Task
+from ai import budget
+from ai.gateway import For, Piece, Task
 from core import jobs, switches
 from core.activity import write_down
 from core.database import new_id, transaction
@@ -27,6 +28,7 @@ from modules.feedback.schemas import (
     Changed,
     CommentShown,
     CommentText,
+    CommentWithChanges,
     NewComments,
     Orders,
     SolutionWithReply,
@@ -36,11 +38,10 @@ from modules.solutions.schemas import NewChange, ProposalShown
 from modules.solutions.service import Now, Wanted
 
 MOST = 1000
-ANSWER = Task("answer_comment", "1", SolutionWithReply, most_tokens=16_000)
-ABOUT = """This is a comment from the researcher's supervisor, word for word:
-"{comment}"
+ANSWER = Task("answer_comment", "2", SolutionWithReply, most_tokens=16_000)
+ABOUT = """It is the comment {id} in the material: the words of the researcher's supervisor.
 It is about: {place}
-Work out what the supervisor asks for, and answer all of it."""
+Work out what the supervisor wants to be better in the document, and answer all of that."""
 
 
 # Showing
@@ -60,10 +61,10 @@ def _find(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> Feedba
     raise not_found()
 
 
-def every(db: Session, project: UUID) -> list[CommentShown]:
+def every(db: Session, project: UUID, only: UUID | None = None) -> list[CommentShown]:
     rows = _rows(db, project)
     numbers = {r.id: r.number for r in rows}
-    applied = _applied(db, project)
+    rows = [r for r in rows if only in (None, r.id)]
     places = {r.section_id for r in rows if r.section_id}
     here = documents.find_sections(db, project, places)
     out: list[CommentShown] = []
@@ -75,7 +76,6 @@ def every(db: Session, project: UUID) -> list[CommentShown]:
         }
         shown |= {
             "section_name": (section.heading or "The first pages") if section else None,
-            "changes": _changes(db, project, row, applied.get(row.id, [])),
             "like_number": like,
         }
         out.append(CommentShown.model_validate(shown))
@@ -88,16 +88,30 @@ def orders(db: Session, project: UUID) -> Orders:
 
 def one(db: Session, project: UUID, id: UUID) -> CommentShown:
     _find(db, project, id)
-    return next(c for c in every(db, project) if c.id == id)
+    return every(db, project, id)[0]
 
 
-def _applied(db: Session, project: UUID) -> dict[UUID, list[ProposalShown]]:
-    """The solutions that stand for each comment, oldest first. An undone one does not count."""
-    out: dict[UUID, list[ProposalShown]] = {}
-    for line in reversed(solutions.every(db, project)):
-        if line.feedback_item_id and line.can_undo:
-            out.setdefault(line.feedback_item_id, []).append(solutions.show(db, project, line.id))
+def with_changes(
+    db: Session,
+    project: UUID,
+    comments: Sequence[CommentShown],
+    now: Mapping[UUID, tuple[str, list[str]]] | None = None,
+) -> list[CommentWithChanges]:
+    """Also what was changed for each one. This compares whole sections, so many comments at once
+    are for the worker. `now` has the sections as they are in one saved version."""
+    rows = {r.id: r for r in _rows(db, project)}
+    out: list[CommentWithChanges] = []
+    for comment in comments:
+        row = rows.get(comment.id)
+        changes = _changes(db, project, row, now or {}) if row else []
+        out.append(CommentWithChanges(**comment.model_dump(), changes=changes))
     return out
+
+
+def _applied(db: Session, project: UUID, id: UUID) -> list[ProposalShown]:
+    """The solutions that stand for a comment, oldest first. An undone one does not count."""
+    lines = reversed(solutions.every(db, project, feedback=id))
+    return [solutions.show(db, project, line.id) for line in lines if line.can_undo]
 
 
 def _lines(content: Any) -> list[str]:
@@ -105,11 +119,11 @@ def _lines(content: Any) -> list[str]:
 
 
 def _changes(
-    db: Session, project: UUID, row: FeedbackItem, applied: Sequence[ProposalShown]
+    db: Session, project: UUID, row: FeedbackItem, saved: Mapping[UUID, tuple[str, list[str]]]
 ) -> list[Changed]:
     first: dict[UUID, tuple[str, list[str]]] = {}
     last: dict[UUID, tuple[str, list[str]]] = {}
-    for proposal in applied:
+    for proposal in _applied(db, project, row.id):
         for change in proposal.changes:
             if change.target_kind == "section" and change.before:
                 old, new = change.before, change.edited_after or change.after
@@ -125,6 +139,8 @@ def _changes(
         if row.after_version_id:
             new = documents.section_version(db, project, row.after_version_id)
             last[row.section_id] = (new.heading, _lines(new.content))
+        elif row.section_id in saved:
+            last[row.section_id] = saved[row.section_id]
         elif now := here.get(row.section_id):
             last[row.section_id] = (now.heading, _lines(now.draft_content))
     out: list[Changed] = []
@@ -148,6 +164,12 @@ def _changes(
 # Changing
 
 
+def _hold(db: Session, project: UUID, sections: set[UUID | None]) -> None:
+    """The document before the comment, in the same order as an approval takes them. The other way
+    round, the two could wait for each other for ever."""
+    documents.hold(db, project, [id for id in sections if id])
+
+
 def _saved(db: Session, project: UUID, user: UUID, section: UUID, label: str) -> UUID:
     """The saved version of this section as it is now."""
     found = documents.find_sections(db, project, [section]).get(section)
@@ -168,13 +190,15 @@ def add(
     rows = _rows(db, project)
     if len(rows) + len(body.items) > MOST:
         raise Problem(409, "too_many_comments", "This project has too many comments")
-    settled = {r.number: r.comment for r in rows if r.status == "resolved"}
+    settled = {r.number: rules.words_of(r.comment) for r in rows if r.status == "resolved"}
     ids = {r.number: r.id for r in rows}
     number = max(ids, default=0)
+    label = "Before a supervisor's comment"
+    places = dict.fromkeys(item.section_id for item in body.items if item.section_id)
+    before = {place: _saved(db, project, user, place, label) for place in places}
     for item in body.items:
         number += 1
         like = rules.alike(item.comment, settled)
-        before = "Before a supervisor's comment"
         row = FeedbackItem(
             id=new_id(),
             project_id=project,
@@ -182,9 +206,7 @@ def add(
             comment=item.comment,
             section_id=item.section_id,
             received_on=item.received_on,
-            before_version_id=_saved(db, project, user, item.section_id, before)
-            if item.section_id
-            else None,
+            before_version_id=before[item.section_id] if item.section_id else None,
             similar_to_id=ids[like] if like else None,
             created_by=user,
         )
@@ -197,6 +219,7 @@ def add(
 def change(
     db: Session, project: UUID, user: UUID, id: UUID, body: CommentText, version: int
 ) -> CommentShown:
+    _hold(db, project, {_find(db, project, id).section_id, body.section_id})
     row = _find(db, project, id, lock=True)
     if row.row_version != version:
         raise changed_elsewhere()
@@ -226,6 +249,7 @@ def _needs_reply() -> Problem:
 
 
 def settle(db: Session, project: UUID, user: UUID, id: UUID, *, resolved: bool) -> CommentShown:
+    _hold(db, project, {_find(db, project, id).section_id})
     row = _find(db, project, id, lock=True)
     if (row.status == "resolved") != resolved:
         if resolved and not row.reply:
@@ -257,6 +281,7 @@ def solve(db: Session, project: UUID, user: UUID, id: UUID, document: UUID) -> U
     for line in solutions.every(db, project, feedback=id):
         if line.status in ("preparing", "ready"):
             return line.id
+    budget.may_start(db, user)
     problem = f"Comment {row.number}: {row.comment}"[:1000]
     made = solutions.start(db, project, user, "feedback_reply", problem, feedback=id)
     data = {"solution": str(made.id), "comment": str(id), "document": str(document)}
@@ -276,14 +301,17 @@ def _solve(job: Job) -> None:
         row = _find(db, project, id)
         sections = {row.section_id} if row.section_id else set[UUID]()
         found = documents.find_sections(db, project, sections)
-        place = next((f"section {s}, {r.heading}" for s, r in found.items()), "no named section")
-        about = ABOUT.format(comment=row.comment, place=place)
+        place = next((f"section {s}" for s in found), "no named section")
+        about = ABOUT.format(id=id, place=place)
+        stated = Piece("comment", id, "Supervisor's comment", row.comment)
+        before = {"reply": row.reply or ""}
         refused = solutions.turned_down(db, project, feedback=id)
     who = For(project, job.user_id, job.id)
     prepared, answer = audit.work_out(
-        who, document, about, sections, set(), refused, ANSWER, may_change_nothing=True
+        who, document, about, stated, sections, set(), refused, ANSWER, may_change_nothing=True
     )
-    reply = NewChange(target_kind="feedback_item", target_id=id, after={"reply": answer.reply})
+    after = {"reply": answer.reply}
+    reply = NewChange(target_kind="feedback_item", target_id=id, before=before, after=after)
     prepared.changes.append(reply)
     with transaction(project=project) as db:
         solutions.fill(db, project, UUID(job.input["solution"]), prepared)

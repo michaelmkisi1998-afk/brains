@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 
 from modules.documents.schemas import Contents, Paragraph, Run, SavedBlock, SavedFigure, Table
 
+MOST_PAIRS = 1_000_000
+"""Words before times words after, where they differ. Above this, the new words are plain."""
 MOST_TABLE = 6000
 """Letters of one table that are shown to the AI."""
 
@@ -51,6 +53,23 @@ def _pieces(text: str) -> list[str]:
     return re.findall(r"\s+|\w+|[^\w\s]", text)
 
 
+def _staying(before: Sequence[str], after: Sequence[str]) -> dict[int, int]:
+    """For each word of `after` that was there already, its place in `before`."""
+    start, end = 0, 0
+    most = min(len(before), len(after))
+    while start < most and before[start] == after[start]:
+        start += 1
+    while end < most - start and before[-1 - end] == after[-1 - end]:
+        end += 1
+    out = {n: n for n in range(start)}
+    out |= {len(after) - n: len(before) - n for n in range(1, end + 1)}
+    old, new = before[start : len(before) - end], after[start : len(after) - end]
+    if len(old) * len(new) <= MOST_PAIRS:
+        for a, b, size in SequenceMatcher(None, old, new, autojunk=False).get_matching_blocks():
+            out |= {start + b + n: start + a + n for n in range(size)}
+    return out
+
+
 def reword(old: Paragraph, text: str) -> Paragraph:
     """New words in an old paragraph. What stays the same keeps its bold, italics and so on."""
     styles = [run for run in old.runs for _ in run.text]
@@ -61,11 +80,11 @@ def reword(old: Paragraph, text: str) -> Paragraph:
         starts.append(at)
         at += len(piece)
     plain = Run(text="")
+    stays = _staying(before, after)
     letters: list[tuple[str, Run]] = []
-    for tag, a, _, c, d in SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
-        for n, piece in enumerate(after[c:d]):
-            for k, letter in enumerate(piece):
-                letters.append((letter, styles[starts[a + n] + k] if tag == "equal" else plain))
+    for n, piece in enumerate(after):
+        for k, letter in enumerate(piece):
+            letters.append((letter, styles[starts[stays[n]] + k] if n in stays else plain))
 
     def look(pair: tuple[str, Run]) -> dict[str, object]:
         return pair[1].model_dump(exclude={"text", "unsure"})

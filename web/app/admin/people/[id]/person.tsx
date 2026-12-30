@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Button, linkLook } from '@/components/button';
+import { Button, linkLook, Titled } from '@/components/button';
 import { useMe } from '@/components/frame';
 import { Fault, isMissing, Loading, Missing } from '@/components/states';
 import { api, ask } from '@/lib/api';
@@ -36,7 +36,9 @@ export function OnePerson({ id }: { id: string }) {
       <Actions person={data} me={me} />
       {me.is_owner && <Projects id={id} />}
       <section className="mt-10 border-t border-raised pt-6">
-        <h2 className="mb-3">{w.logins}</h2>
+        <h2 className="mb-3">
+          <Titled of={w.logins} />
+        </h2>
         <Logins person={id} />
       </section>
     </>
@@ -88,7 +90,9 @@ function Projects({ id }: { id: string }) {
   const { data, error, refetch } = useProjects(id, asked);
   return (
     <section className="mt-10 border-t border-raised pt-6">
-      <h2>{w.projects}</h2>
+      <h2>
+        <Titled of={w.projects} />
+      </h2>
       <p className="text-dust">{w.projectsLine}</p>
       {!asked && !data && (
         <Button

@@ -4,7 +4,7 @@ from ai.gateway import Task
 from modules.audit.schemas import Solution, Verdict, WeakPoints
 from modules.research.schemas import FoundParts
 
-VERSION = "1"
+VERSION = "2"
 READ = Task("read_parts", VERSION, FoundParts, most_tokens=24_000)
 AUDIT = Task("audit", VERSION, WeakPoints, most_tokens=20_000)
 SOLVE = Task("solve", VERSION, Solution, most_tokens=16_000)
@@ -104,9 +104,9 @@ An empty list is a valid answer.
 those itself.
 {settled}"""
 
-SETTLED = """- The researcher has already settled these. Raise one again only if the text still \
-has a definite error:
-{lines}"""
+SETTLED_TITLE = "Settled by the researcher"
+SETTLED = f"""- The researcher has already settled the issues in the material that are titled \
+"{SETTLED_TITLE}". Raise one again only if the text still has a definite error."""
 
 SOLVE_QUESTION = """Prepare the whole solution for this weak point. The researcher will approve, \
 edit or reject it.

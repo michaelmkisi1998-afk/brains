@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ai import budget
 from ai.gateway import Asked, For, Piece, Task
 from core import jobs, switches
 from core.activity import write_down
@@ -76,6 +77,9 @@ def start(db: Session, project: UUID, user: UUID, document: UUID) -> None:
             "Run Recon on this document, then come back.",
         )
     version, _ = documents.snapshot(db, project, user, document, "Before a practice score")
+    if jobs.look(db, _name(document)):
+        return  # It is being made already.
+    budget.may_start(db, user)
     score = new_id()
     data = {"score": str(score), "document": str(document), "version": str(version.id)}
     name = _name(document)

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button } from '@/components/button';
+import { Button, Titled } from '@/components/button';
 import { type Errors, Field } from '@/components/form';
 import { api, ask, type Me, Refusal } from '@/lib/api';
 import { HQ, type Person } from '@/lib/hq';
@@ -79,7 +79,9 @@ export function Actions({ person, me }: { person: Person; me: Me }) {
   const shared = { person, say, close: () => setAsked(undefined) };
   return (
     <section className="mt-8 border-t border-raised pt-6">
-      <h2 className="mb-3">{w.actions}</h2>
+      <h2 className="mb-3">
+        <Titled of={w.actions} />
+      </h2>
       {shown}
       {fixed ? <p>{fixed}</p> : <div className="flex flex-wrap gap-2">{buttons}</div>}
       {asked === 'ban' && <AskBan {...shared} />}

@@ -69,7 +69,7 @@ class PartThere(BaseModel):
 
 class LostMark(BaseModel):
     part: str
-    marks: float = Field(description="In steps of 0.5")
+    marks: float = Field(description="In steps of 0.5", allow_inf_nan=False)
     reason: str = Field(description="1 or 2 sentences: what is wrong at that place")
     issue_id: str | None = Field(description="The weak point in the material that explains it")
     weak_point: WeakPoint | None = Field(description="Only if no weak point in the material fits")

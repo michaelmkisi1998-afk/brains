@@ -1,13 +1,16 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import {
   api,
+  documentOf,
   enlist,
   newDocument,
   newEmail,
   newProject,
   PASSWORD,
   problem,
+  runRecon,
   screenIsSound,
+  write,
 } from './help';
 import { becomeOwner, freshCode, givePassword, sql } from './hq-help';
 
@@ -91,6 +94,7 @@ test('@alone every part of HQ is sound, by keyboard too', async ({ browser: _ },
     '/tips': 'Tips',
     '/announcements': 'Broadcast',
     '/support': 'Support',
+    '/supply': 'Supply',
     '/engine': 'Engine room',
     '/logbook': 'Logbook',
   };
@@ -276,16 +280,29 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
 }, info) => {
   test.setTimeout(300_000);
   const email = newEmail('looked-at');
+  let [document_, solution] = ['', ''];
   await visitor(async (theirs) => {
     await enlist(theirs, email, 'Neema Mfano');
     const project = await newProject(theirs, 'Rain in Kondoa');
     const { place, sections } = await newDocument(theirs, project, 'Introduction', 'Methods');
     const at = `${place}/sections/${sections[0]}`;
     const { row_version } = await api(theirs, 'GET', at);
-    const blocks = [{ kind: 'paragraph', runs: [{ text: 'Rain fills the invented wells.' }] }];
+    const blocks = [
+      'Rain fills the invented wells.',
+      'To describe water use in the invented villages.',
+    ].map((text) => ({ kind: 'paragraph', runs: [{ text }] }));
     await api(theirs, 'PUT', at, { heading: 'Introduction', level: 1, blocks }, row_version);
     await api(theirs, 'POST', `${place}/versions`, { label: 'For the supervisor' });
     await api(theirs, 'POST', `${place}/exports`);
+    document_ = documentOf(place);
+    const [issue] = await runRecon(theirs, place);
+    solution = (await api(theirs, 'POST', `/${project}/issues/${issue.id}/solution`)).id;
+    await api(theirs, 'POST', `/${project}/orders`, { items: [{ comment: 'Count the wells.' }] });
+    await api(theirs, 'POST', `${place}/inspection`);
+    await expect(async () => {
+      expect((await api(theirs, 'GET', `${place}/inspection`)).score).not.toBeNull();
+      expect((await api(theirs, 'GET', `/${project}/solutions/${solution}`)).status).toBe('ready');
+    }).toPass({ timeout: 60_000 });
     await expect(async () => {
       const [made] = (await api(theirs, 'GET', `${place}/exports`)).items;
       expect(made.status).toBe('ready');
@@ -347,6 +364,26 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await look('rules');
 
+  // Everything that was checked can be read, and nothing can be decided.
+  const root = check.replace(/\/chapters.*/, '');
+  const parts = {
+    [`audit?document=${document_}`]: 'What is wrong',
+    [`solutions/${solution}?document=${document_}`]: 'Why this works',
+    'mock-exam': 'Practice score, not a university mark',
+    feedback: 'Count the wells.',
+    structure: 'Gaps',
+  };
+  const change =
+    /recon|check|solution|resolve|reopen|approve|adjust|reject|undo|edit|add|remove|prepare|extract|start|mark|save|right/i;
+  for (const [path, says] of Object.entries(parts)) {
+    await page.goto(`${root}/${path}`);
+    const about = page.locator('main').getByText(says).first();
+    await expect(about).toBeAttached();
+    await expect(page.locator('main').getByRole('button', { name: change })).toHaveCount(0);
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await look(path.replace(/\W.*/, ''));
+  }
+
   await page.goto(check);
   await page.getByRole('button', { name: /Introduction/ }).click();
   await expect(page.locator('main').getByRole('button')).toHaveCount(2);
@@ -386,7 +423,7 @@ test('@alone tips, a message to everyone, and help', async ({ browser: _ }, info
   await page.getByRole('button', { name: 'Add a tip' }).click();
   await page.getByRole('button', { name: 'Save tip' }).click();
   await expect(problem(page).first()).toContainText('Write the tip in English.');
-  await expect(page.getByLabel('Place in the list')).toHaveValue('6');
+  await expect(page.getByLabel('Place in the list')).toHaveValue('10');
   await page.getByLabel('Tip in English').fill('Drink water while you write.');
   await bothSizes(page, 'tip', (f) => info.outputPath(f));
   await page.getByRole('button', { name: 'Save tip' }).click();
@@ -443,6 +480,61 @@ test('@alone tips, a message to everyone, and help', async ({ browser: _ }, info
   await open('/announcements', 'Broadcast');
   await page.getByRole('button', { name: /^End:/ }).click();
   await expect(page.getByText('The message is no longer shown.')).toBeFocused();
+});
+
+test('@alone Supply shows the spending, and only a fresh code changes a limit', async ({
+  browser: _,
+}, info) => {
+  await visitor(async (theirs) => {
+    await enlist(theirs, newEmail('spender'), 'Asha Mfano');
+    const project = await newProject(theirs);
+    const { place, sections } = await newDocument(theirs, project, 'Introduction');
+    await write(theirs, place, sections[0] as string, 'Dirty water is common here.');
+    await runRecon(theirs, place);
+
+    await open('/supply', 'Supply');
+    await expect(page.getByText(/of \$500\.00$/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'By feature' })).toContainText('Recon');
+    await expect(page.getByRole('region', { name: 'By day' }).getByRole('row')).not.toHaveCount(0);
+    await bothSizes(page, 'supply', (f) => info.outputPath(f));
+
+    const change = async (usd: string) => {
+      await page.getByRole('button', { name: 'Change: For the whole app' }).click();
+      await box().getByLabel('US dollars a month').fill(usd);
+    };
+    await change('a lot');
+    await box().getByRole('button', { name: 'Change the limit' }).click();
+    await expect(box().getByRole('alert')).toContainText('Enter an amount from 0 to 100,000');
+    await bothSizes(page, 'supply-limit', (f) => info.outputPath(f));
+    await box().getByLabel('US dollars a month').fill('0.01');
+    await confirm('Change the limit');
+    await expect(page.getByText('The limit is changed.')).toBeFocused();
+    await expect(page.getByText('The limit for the whole app is reached.')).toBeVisible();
+
+    await theirs.goto(`/projects/${project}/audit`);
+    // It was everyone's limit, so this person is not told that they used it up.
+    await expect(theirs.getByText('not available just now').first()).toBeVisible();
+    await open('/supply', 'Supply');
+    await change('1,000');
+    await confirm('Change the limit');
+    await expect(page.getByText(/of \$1,000\.00$/)).toBeVisible();
+
+    // The one switch for all AI is on the Switchboard.
+    await page.getByRole('link', { name: 'Go to the switch' }).click();
+    await page.getByRole('button', { name: /^Switch off: All AI/ }).click();
+    await confirm('Switch off');
+    await theirs.reload();
+    await expect(theirs.getByText('not available just now').first()).toBeVisible();
+    await open('/supply', 'Supply');
+    await expect(page.getByText('AI is switched off for everyone.')).toBeVisible();
+    await open('/switches', 'Switchboard');
+    await page.getByRole('button', { name: /^Switch on: All AI/ }).click();
+    await confirm('Switch on');
+  });
+  await open('', 'Sitrep');
+  await expect(page.getByText('AI spending this month')).toBeVisible();
+  await open('/logbook', 'Logbook');
+  await expect(page.getByText('Changed the AI limit for the whole app').first()).toBeVisible();
 });
 
 test('@alone switches work for everyone, and say what they do', async ({ browser: _ }, info) => {

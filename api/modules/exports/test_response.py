@@ -22,13 +22,15 @@ from modules.exports.builder import Extra, build_docx
 from modules.exports.response import HEADER, places, table
 from modules.exports.test_builder import rules as rules
 from modules.exports.test_exports import change, written
-from modules.feedback.schemas import Changed, CommentShown
+from modules.feedback.schemas import Changed, CommentWithChanges
 from modules.rule_pack.schemas import FormatRules
 
 ONE, TWO = uuid4(), uuid4()
 
 
-def comment(number: int, *changes: tuple[UUID, list[str], list[str]], **other: Any) -> CommentShown:
+def comment(
+    number: int, *changes: tuple[UUID, list[str], list[str]], **other: Any
+) -> CommentWithChanges:
     base: dict[str, Any] = {
         "id": uuid4(),
         "number": number,
@@ -46,7 +48,7 @@ def comment(number: int, *changes: tuple[UUID, list[str], list[str]], **other: A
         Changed(section_id=s, document_id=uuid4(), section_name="Aims", before=a, after=b)
         for s, a, b in changes
     ]
-    return CommentShown.model_validate(base | {"changes": made} | other)
+    return CommentWithChanges.model_validate(base | {"changes": made} | other)
 
 
 def test_each_comment_finds_the_paragraphs_that_were_changed_for_it() -> None:

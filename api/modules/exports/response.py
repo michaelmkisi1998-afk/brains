@@ -35,7 +35,7 @@ from modules.exports.models import Package
 from modules.exports.render import export
 from modules.exports.schemas import ResponseShown
 from modules.feedback import service as feedback
-from modules.feedback.schemas import CommentShown
+from modules.feedback.schemas import CommentShown, CommentWithChanges
 from modules.rule_pack import service as rule_pack
 from modules.rule_pack.schemas import FormatRules, Kind
 
@@ -130,7 +130,7 @@ Saved = Sequence[tuple[UUID, str, Sequence[str]]]
 
 
 def places(
-    comments: Sequence[CommentShown], saved: Saved
+    comments: Sequence[CommentWithChanges], saved: Saved
 ) -> tuple[dict[int, str], dict[int, set[str]]]:
     """Which blocks to colour, and which of them belong to which comment number."""
     changed: dict[int, str] = {}
@@ -156,7 +156,7 @@ def _clip(lines: Sequence[str]) -> str:
     return text if len(text) <= CLIP else text[:CLIP].rsplit(" ", 1)[0] + " …"
 
 
-def _what(comment: CommentShown) -> str:
+def _what(comment: CommentWithChanges) -> str:
     out: list[str] = []
     for change in comment.changes:
         parts = [f"In {change.section_name}."]
@@ -168,7 +168,7 @@ def _what(comment: CommentShown) -> str:
 
 
 def table(
-    name: str, number: int, comments: Sequence[CommentShown], pages: Mapping[int, str]
+    name: str, number: int, comments: Sequence[CommentWithChanges], pages: Mapping[int, str]
 ) -> tuple[DocumentContent, Extra]:
     def words(text: str) -> Paragraph:
         return Paragraph(runs=[Run(text=text)], sideways=True)
@@ -212,10 +212,12 @@ def _make(job: Job) -> None:
             )
             for v in inside
         ]
+        now = {section: (heading, blocks) for section, heading, blocks in saved}
+        items = [CommentShown.model_validate(c) for c in options["comments"]]
+        comments = feedback.with_changes(db, project, items, now)
     content = service.saved_content(project, UUID(options["document"]), version)
     if isinstance(content, str):
         return service.fail(project, id, content)
-    comments = [CommentShown.model_validate(c) for c in options["comments"]]
     rules = FormatRules.model_validate(options["format"])
     changed, of = places(comments, saved)
     try:

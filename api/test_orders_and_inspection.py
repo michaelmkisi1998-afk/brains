@@ -103,6 +103,10 @@ def add(study: Study, *items: dict[str, Any]) -> list[dict[str, Any]]:
     return made.json()["items"]
 
 
+def changes(study: Study, item: dict[str, Any]) -> list[dict[str, Any]]:
+    return study.client.get(f"{study.at}/orders/{item['id']}").json()["changes"]
+
+
 def change(study: Study, item: dict[str, Any], **other: Any) -> dict[str, Any]:
     names = ("comment", "section_id", "received_on", "reply")
     body = {n: item[n] for n in names} | other
@@ -123,11 +127,12 @@ def test_comments_are_only_open_or_resolved(study: Study) -> None:
     study.write(study.problem, PROBLEM, "In all, 12 of 15 are dry.")
     done = study.client.post(f"{study.at}/orders/{first['id']}/resolve").json()
     assert done["status"] == "resolved"
-    assert done["changes"][0]["after"] == ["In all, 12 of 15 are dry."]
+    made = changes(study, done)
+    assert made[0]["after"] == ["In all, 12 of 15 are dry."]
     study.write(study.problem, "Something else.")
     items = study.client.get(f"{study.at}/orders").json()["items"]
     assert [i["number"] for i in items] == [2, 1], "Open ones stay at the top"
-    assert items[1]["changes"] == done["changes"], "As it was when it was resolved"
+    assert changes(study, items[1]) == made, "As it was when it was resolved"
     late = {"If-Match": str(first["row_version"])}
     body = {"comment": "x", "section_id": None, "received_on": None, "reply": "y"}
     assert (
@@ -157,12 +162,12 @@ def test_a_comment_is_answered_after_approval(study: Study) -> None:
     assert study.decide(ready["id"], "approve").json()["status"] == "applied"
     [item] = study.client.get(f"{study.at}/orders").json()["items"]
     assert (item["reply"], item["status"]) == (answer.reply, "open")
-    [changed] = item["changes"]
+    [changed] = changes(study, item)
     assert (changed["before"], changed["after"]) == ([PROBLEM], [new])
     study.client.post(f"{study.at}/orders/{item['id']}/resolve")
     assert study.decide(ready["id"], "undo").status_code == 200
     [item] = study.client.get(f"{study.at}/orders").json()["items"]
-    assert (item["reply"], item["status"], item["changes"]) == (None, "open", [])
+    assert (item["reply"], item["status"], changes(study, item)) == (None, "open", [])
     assert study.words(study.problem) == [PROBLEM]
 
 

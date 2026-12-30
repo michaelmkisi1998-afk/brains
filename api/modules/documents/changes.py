@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from modules.documents import service
-from modules.documents.models import Document, Section
+from modules.documents.models import Section
 from modules.documents.section_schemas import SectionText
 from modules.solutions import service as solutions
 from modules.solutions.service import Now, Wanted
@@ -22,19 +22,14 @@ def _rows(db: Session, project: UUID, ids: Sequence[UUID], lock: bool) -> list[S
     query = select(Section).where(Section.project_id == project, Section.id.in_(ids))
     query = query.where(Section.removed_at.is_(None))
     if lock:
-        # Every change to a section first takes its document, so taking it holds them all still.
-        inside = select(Section.document_id).where(
-            Section.project_id == project, Section.id.in_(ids)
-        )
-        held = select(Document.id).where(Document.project_id == project, Document.id.in_(inside))
-        db.execute(held.order_by(Document.id).with_for_update())
+        service.hold(db, project, ids)
         query = query.execution_options(populate_existing=True)
     return list(db.scalars(query))
 
 
 def read(db: Session, project: UUID, ids: Sequence[UUID], lock: bool) -> dict[UUID, Now]:
     return {
-        row.id: Now(row.heading, row.row_version, content(row))
+        row.id: Now(row.heading, row.row_version, content(row), row.document_id)
         for row in _rows(db, project, ids, lock)
     }
 

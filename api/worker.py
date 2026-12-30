@@ -12,6 +12,7 @@ from modules.documents import service as service  # Registers its job.
 from modules.exports import response as response  # Registers its job.
 from modules.exports.service import make as make  # Registers its job.
 from modules.hq import purge as purge  # Registers its job.
+from modules.mock_exam.service import start as start  # Registers its job.
 from modules.projects import models as models  # Files and jobs link to its table.
 from modules.rule_pack.models import School as School  # A project links to its table.
 

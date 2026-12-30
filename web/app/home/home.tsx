@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { Button, linkLook, TwoLines } from '@/components/button';
+import { Button, linkLook, Titled, TwoLines } from '@/components/button';
 import { Frame } from '@/components/frame';
 import { Fault, Loading } from '@/components/states';
 import { api, ask } from '@/lib/api';
@@ -50,10 +50,7 @@ function Operations({ name }: { name: string }) {
           <p className="mb-8 text-dust">{words.home.back}</p>
           <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
             <h2>
-              {words.home.operations[0]}
-              <span className="block font-sans text-small font-normal text-dust normal-case">
-                {words.home.operations[1]}
-              </span>
+              <Titled of={words.home.operations} />
             </h2>
             <Link href="/projects/new" className={linkLook()}>
               <TwoLines of={words.home.launch} />

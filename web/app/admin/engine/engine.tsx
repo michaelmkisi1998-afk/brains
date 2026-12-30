@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/button';
+import { Button, Titled } from '@/components/button';
 import { Fault, Loading } from '@/components/states';
 import { api, ask } from '@/lib/api';
 import { HQ, type Job, showSize } from '@/lib/hq';
@@ -38,7 +38,9 @@ export function EngineRoom() {
       <Head of="/admin/engine" />
       {shown}
       <section>
-        <h2>{w.backups}</h2>
+        <h2>
+          <Titled of={w.backups} />
+        </h2>
         <p className="mt-1">
           <span aria-hidden="true" className={data.last_backup_at ? 'text-clear' : 'text-alert'}>
             {data.last_backup_at ? '✓' : '▲'}{' '}
@@ -47,7 +49,9 @@ export function EngineRoom() {
         </p>
       </section>
       <section className="mt-8">
-        <h2>{w.jobs}</h2>
+        <h2>
+          <Titled of={w.jobs} />
+        </h2>
         <dl className="mt-2 max-w-xl border-t border-raised">
           {numbers.map(([name, n, bad]) => (
             <div key={name} className="flex justify-between gap-6 border-b border-raised px-3 py-2">
@@ -71,7 +75,9 @@ export function EngineRoom() {
         </ul>
       </section>
       <section className="mt-8">
-        <h2>{w.faults}</h2>
+        <h2>
+          <Titled of={w.faults} />
+        </h2>
         {data.faults.length === 0 && <p className="mt-1">{w.noFaults}</p>}
         <ul className="mt-2">
           {data.faults.map((fault) => (

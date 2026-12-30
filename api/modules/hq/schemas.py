@@ -237,6 +237,7 @@ class Summary(BaseModel):
     stuck_jobs: int
     open_requests: int
     ai_spent_usd: float
+    ai_near_limit: bool
     ai_limit_usd: float
 
 

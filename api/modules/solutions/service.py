@@ -44,6 +44,8 @@ class Now:
     name: str
     version: int
     content: dict[str, Any]
+    document: UUID | None = None
+    """Where it is, if it is part of a document."""
 
 
 @dataclass(frozen=True)
@@ -123,15 +125,16 @@ def fill(db: Session, project: UUID, id: UUID, done: Prepared, *, origin: str = 
     proposal = _find(db, project, id, lock=True)
     if proposal.status != "preparing":
         return False
-    position = 0
+    position, late = 0, False
     for kind, wanted in _by_kind(done.changes).items():
         now = _handlers[kind].read(db, project, [w.target_id for w in wanted], False)
         for change in wanted:
             here = now.get(change.target_id)
             if not here:
-                raise ValueError(f"There is no such {kind}")
-            if here.content == change.after:
+                raise jobs.CannotFinish("A part that this would change is not there any more.")
+            if change.before == change.after:
                 continue  # It would change nothing.
+            late = late or here.content != change.before
             db.add(
                 Change(
                     project_id=project,
@@ -141,14 +144,14 @@ def fill(db: Session, project: UUID, id: UUID, done: Prepared, *, origin: str = 
                     target_kind=kind,
                     target_id=change.target_id,
                     base_version=here.version,
-                    before=here.content,
+                    before=change.before,
                     after=change.after,
                 )
             )
             position += 1
     if not position:
         raise ValueError("A solution must change something")
-    proposal.origin, proposal.status = origin, "ready"
+    proposal.origin, proposal.status = origin, "out_of_date" if late else "ready"
     proposal.solution, proposal.rationale = done.solution, done.rationale
     proposal.remaining_weakness, proposal.alternatives = done.remaining_weakness, done.alternatives
     db.flush()
@@ -227,9 +230,13 @@ def show(db: Session, project: UUID, id: UUID) -> ProposalShown:
                 db.refresh(proposal)
     changes = _changes(db, project, id)
     names: dict[UUID, str] = {}
+    # Before there is a change, only the job knows which document it is about.
+    place = job.input.get("document") if job else None
+    document = UUID(place) if place else None
     for kind, some in _by_kind(changes).items():
         now = _handlers[kind].read(db, project, [c.target_id for c in some], False)
         names |= {target: here.name for target, here in now.items()}
+        document = next((here.document for here in now.values() if here.document), document)
     line = _line(proposal, _undone(db, project, [id]))
     shown = [
         ChangeShown(
@@ -250,6 +257,7 @@ def show(db: Session, project: UUID, id: UUID) -> ProposalShown:
         alternatives=proposal.alternatives,
         reject_reason=proposal.reject_reason,
         error=error,
+        document_id=document,
         changes=shown,
     )
 
