@@ -2,6 +2,7 @@
 
 Safe to repeat. It uses the database owner's connection, because the running app can only read
 them. Changed rules need a new version, so that older projects keep the ones they started with.
+A new version from here replaces what was published from HQ, so copy those changes into the file.
 """
 
 import json

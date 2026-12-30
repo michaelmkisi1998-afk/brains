@@ -3,6 +3,7 @@ import { served } from './look';
 
 type S = components['schemas'];
 export type Run = S['Run'];
+export type Cite = S['Cite'];
 export type Cell = S['Cell'];
 export type Paragraph = S['Paragraph'];
 export type Table = S['Table'];
@@ -30,6 +31,9 @@ const LEFT_OUT: Bag = {
   raised: false,
   lowered: false,
   header_rows: 1,
+  cite: null,
+  narrative: false,
+  locator: '',
 };
 
 /** The same value without the fields that hold what the API would fill in, keys in order. */

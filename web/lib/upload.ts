@@ -1,6 +1,7 @@
 import { api, ask, MEANT, Refusal } from './api';
 import { drop, keep, mine, type Upload } from './device-store';
 import { type DocumentShown, everyDocument, type Kind, makeDocument } from './documents';
+import { sourcesApi } from './sources';
 import { words } from './words';
 
 export const MOST_MB = 50;
@@ -30,6 +31,13 @@ export const titleFrom = (name: string) =>
     .replace(/\.[^.]+$/, '')
     .replaceAll('_', ' ')
     .trim();
+
+const isPdf = (file: { name: string }) => typeOf(file.name) === 'pdf';
+
+/** The same for the PDF of a source. */
+export function pdfFaultIn(file: { name: string; size: number }): Fault | undefined {
+  return isPdf(file) ? faultIn(file) : 'wrongType';
+}
 
 /** What can be known before sending. The server checks everything again. */
 export function faultIn(file: { name: string; size: number }): Fault | undefined {
@@ -103,9 +111,13 @@ function put(url: string, file: File, sent: (bytes: number) => void, signal: Abo
 type Plan = { user: string; project: string; title: string; kind: Kind };
 type Watch = { show: (more: Partial<Progress>) => void; signal: AbortSignal };
 
-/** Sends a file, waits for the check, and starts the reading. */
-export async function upload(file: File, plan: Plan, { show, signal }: Watch): Promise<Ending> {
-  const { project } = plan;
+/** Sends the bytes, unless the project has them already. `began` is told its name before that. */
+async function send(
+  file: File,
+  project: string,
+  { show, signal }: Watch,
+  began: (id: string) => Promise<void> = async () => {},
+) {
   const type = typeOf(file.name) as 'docx' | 'pdf';
   show({ step: 'sending', sent: 0, all: file.size, twice: false });
   const body = { name: file.name, type, bytes: file.size, sha256: await digest(file) };
@@ -114,7 +126,7 @@ export async function upload(file: File, plan: Plan, { show, signal }: Watch): P
     async () => {
       const got = await ask(api.POST('/api/v1/projects/{project_id}/files', { params, body }));
       if (!got.upload) return { id: got.file.id, twice: got.file.status !== 'waiting' };
-      await remember({ ...record(got.file.id, file.name, plan), sent: false });
+      await began(got.file.id);
       await put(got.upload.url, file, (sent) => show({ sent, waiting: false }), signal);
       return { id: got.file.id, twice: false };
     },
@@ -122,9 +134,28 @@ export async function upload(file: File, plan: Plan, { show, signal }: Watch): P
     signal,
   );
   show({ twice: asked.twice, sent: file.size });
-  const thing = { ...record(asked.id, file.name, plan), sent: true };
+  return asked.id;
+}
+
+/** Sends the PDF of a source and waits for the check. It never becomes a document. */
+export async function sendPdf(
+  file: File,
+  project: string,
+  watch: Watch,
+): Promise<{ id: string } | { refused: string }> {
+  const id = await send(file, project, watch);
+  const checked = await sweep(project, id, true, watch);
+  return checked?.status === 'clean' ? { id } : { refused: checked?.reason ?? '' };
+}
+
+/** Sends a file, waits for the check, and starts the reading. */
+export async function upload(file: File, plan: Plan, watch: Watch): Promise<Ending> {
+  const id = await send(file, plan.project, watch, (began) =>
+    remember({ ...record(began, file.name, plan), sent: false }),
+  );
+  const thing = { ...record(id, file.name, plan), sent: true };
   await remember(thing);
-  return finish(thing, { show, signal });
+  return finish(thing, watch);
 }
 
 const record = (id: string, name: string, { user, project, title, kind }: Plan) => ({
@@ -134,15 +165,14 @@ const record = (id: string, name: string, { user, project, title, kind }: Plan) 
 /** Only for finding it again after closing the page, so a full disk must not stop the upload. */
 const remember = (thing: Upload) => keep('uploads', thing).catch(() => {});
 
-/** Goes on from wherever an upload is, also after the page was closed. */
-export async function finish(thing: Upload, { show, signal }: Watch): Promise<Ending> {
-  const { project, key, title, kind } = thing;
-  const params = { path: { project_id: project, file_id: key } };
+/** Waits until the check for viruses is over. Nothing if the file never arrived in full. */
+async function sweep(project: string, id: string, sent: boolean, { show, signal }: Watch) {
+  const params = { path: { project_id: project, file_id: id } };
   const FILE = '/api/v1/projects/{project_id}/files/{file_id}' as const;
   const patient = <T>(work: () => Promise<T>) => through(work, show, signal);
 
   let file = await patient(() => ask(api.GET(FILE, { params })));
-  if (file.status === 'waiting' && !thing.sent) return { cut: true };
+  if (file.status === 'waiting' && !sent) return undefined;
   // Safe to repeat. It also starts the check again if that was lost.
   if (file.status === 'waiting' || file.status === 'scanning') {
     show({ step: 'checking' });
@@ -152,12 +182,21 @@ export async function finish(thing: Upload, { show, signal }: Watch): Promise<En
     await pause(wait, signal);
     file = await patient(() => ask(api.GET(FILE, { params })));
   }
+  return file;
+}
+
+/** Goes on from wherever an upload is, also after the page was closed. */
+export async function finish(thing: Upload, watch: Watch): Promise<Ending> {
+  const { project, key, title, kind } = thing;
+  const file = await sweep(project, key, thing.sent, watch);
+  if (!file) return { cut: true };
   if (file.status !== 'clean') {
     await drop('uploads', key).catch(() => {});
     return { refused: file.reason ?? '' };
   }
-  show({ step: 'reading' });
-  const document = await patient(() => makeDocument(project, kind as Kind, title, key));
+  watch.show({ step: 'reading' });
+  const make = () => makeDocument(project, kind as Kind, title, key);
+  const document = await through(make, watch.show, watch.signal);
   await drop('uploads', key).catch(() => {});
   return { document };
 }
@@ -172,7 +211,17 @@ export async function unfinished(project: string, user: string) {
   ]).catch(() => undefined);
   if (!got) return { here, elsewhere: [] }; // What this browser knows is enough to go on.
   const [files, documents] = got;
-  const known = new Set([...documents.map((d) => d.source_file_id), ...here.map((u) => u.key)]);
+  // The PDF of a source is no chapter that waits to be brought in.
+  const held = files.items.length
+    ? await sourcesApi(project)
+        .every()
+        .catch(() => undefined)
+    : undefined;
+  const known = new Set([
+    ...documents.map((d) => d.source_file_id),
+    ...here.map((u) => u.key),
+    ...(held?.items.map((one) => one.file_id) ?? []),
+  ]);
   const elsewhere = files.items
     .filter((file) => ['waiting', 'scanning', 'clean'].includes(file.status) && !known.has(file.id))
     .map((file): Upload => {

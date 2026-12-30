@@ -1,5 +1,6 @@
 import { api, ask } from './api';
 import type { components } from './api-types';
+import { numberFrom } from './plans';
 import { words } from './words';
 
 type S = components['schemas'];
@@ -53,6 +54,17 @@ export function showValue(key: string, value: unknown): string {
     unit,
   ];
   return unit ? `${number} ${value === 1 ? one : many}` : number;
+}
+
+/** What was typed or chosen for a rule. Nothing if it is no value yet. */
+export function readValue(key: string, text: string, marks: Mark[]): unknown {
+  if (key === 'mark_sheet') {
+    const whole = marks.every((m) => m.part.trim() && Number.isInteger(m.marks) && m.marks > 0);
+    return whole ? marks.map((m) => ({ ...m, part: m.part.trim() })) : undefined;
+  }
+  if (w.choices[key]) return text === 'true' ? true : text === 'false' ? false : text || undefined;
+  const number = numberFrom(text);
+  return Number.isFinite(number) ? number : undefined;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

@@ -28,7 +28,9 @@ from core.sandbox import SandboxError
 from modules.documents.edits import Edit as Edit
 from modules.documents.edits import apply_edits as apply_edits
 from modules.documents.edits import numbered as numbered
-from modules.documents.importer import CannotRead, read
+from modules.documents.edits import reword as reword
+from modules.documents.importer import CannotRead as CannotRead
+from modules.documents.importer import read
 from modules.documents.models import (
     Document,
     DocumentVersion,
@@ -37,6 +39,7 @@ from modules.documents.models import (
     SectionVersion,
 )
 from modules.documents.schemas import (
+    Contents,
     DocumentContent,
     Figure,
     Heading,
@@ -246,6 +249,26 @@ def _read(job: Job) -> None:
             project=project,
             target=("document", id),
         )
+
+
+def pages_of(data: bytes) -> list[tuple[int | None, str]]:
+    """The words of a PDF that is no document of the project, such as a source, page by page."""
+    out: list[tuple[int | None, str]] = []
+    for part in read(data, "pdf").sections:
+        for block in part.blocks:
+            text = block.text if isinstance(block, Heading) else _words_of(block)
+            page = block.page or (out[-1][0] if out else None)
+            if out and out[-1][0] == page:
+                out[-1] = (page, f"{out[-1][1]}\n{text}")
+            else:
+                out.append((page, text))
+    return out
+
+
+def _words_of(block: Paragraph | Table | Figure | Contents) -> str:
+    if isinstance(block, Figure):
+        return block.caption or ""
+    return words([block])
 
 
 def _fail(project: UUID, id: UUID, why: str) -> None:

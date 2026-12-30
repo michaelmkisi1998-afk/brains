@@ -12,6 +12,7 @@ import { usePrepare } from '@/components/solutions';
 import { Fault, isMissing, Loading, Missing } from '@/components/states';
 import { Refusal } from '@/lib/api';
 import { areaPath } from '@/lib/areas';
+import { editorPath } from '@/lib/documents';
 import { isLook } from '@/lib/look';
 import { issuePath, reconKey, showRecon } from '@/lib/recon';
 import {
@@ -75,11 +76,20 @@ function Review({ project, id }: { project: string; id: string }) {
   }
   const state = stateOf(data);
   const issue = recon.data?.issues.find((one) => one.id === data.issue_id);
-  const about = data.issue_id ? 'issue' : data.feedback_item_id ? 'comment' : 'other';
+  const draft = data.kind === 'draft' && document;
+  const about = data.issue_id
+    ? 'issue'
+    : data.feedback_item_id
+      ? 'comment'
+      : draft
+        ? 'draft'
+        : 'other';
   const back =
     data.issue_id && document
       ? issuePath(project, document, data.issue_id)
-      : areaPath(project, data.feedback_item_id ? 'orders' : 'recon', document);
+      : draft
+        ? `${editorPath(project, draft)}#${data.changes[0]?.target_id ?? ''}`
+        : areaPath(project, data.feedback_item_id ? 'orders' : 'recon', document);
 
   async function approve() {
     await act.mutateAsync(calls.approve);
@@ -165,6 +175,7 @@ function Review({ project, id }: { project: string; id: string }) {
           <Reasons data={data} />
           {!looking && data.status === 'ready' && !editing && (
             <Decide
+              again={about !== 'draft'}
               busy={act.isPending}
               approve={() => quietly(approve())}
               adjust={() => {

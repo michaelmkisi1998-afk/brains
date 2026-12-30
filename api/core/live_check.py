@@ -166,6 +166,10 @@ NEEDS: dict[Service, dict[str, Test]] = {
 """If one service is broken into, it must not hold the keys of the others. So any other BRAINS_ name
 is refused, which also catches a spelling mistake."""
 
+LIBRARIES = {"OPENALEX_KEY", "SEMANTIC_SCHOLAR_KEY", "CROSSREF_CONTACT"}
+MAY: dict[Service, set[str]] = {"api": LIBRARIES, "slow": LIBRARIES}
+"""Settings that may also be empty. These two services ask the libraries of sources."""
+
 STRAY = {
     "DATABASE_URL",
     "REDIS_URL",
@@ -185,7 +189,8 @@ def faults(service: Service, env: Mapping[str, str]) -> list[str]:
         value = env.get(f"BRAINS_{name}", "")
         if wrong := test(value) if value else "is missing":
             found.append(f"BRAINS_{name} {wrong}")
-    known = {"BRAINS_ENVIRONMENT", *(f"BRAINS_{name}" for name in NEEDS[service])}
+    may = {*NEEDS[service], *MAY.get(service, set())}
+    known = {"BRAINS_ENVIRONMENT", *(f"BRAINS_{name}" for name in may)}
     if "FILES_URL" in NEEDS[service]:
         known.add("BRAINS_FILES_PUBLIC_URL")
         if env.get("BRAINS_FILES_PUBLIC_URL"):

@@ -59,7 +59,7 @@ def reserve(db: Session, row: dict[str, Any], most: Decimal) -> UUID | Literal["
     return full or call.id
 
 
-JOBS = ("audit", "issue_solution", "comment_solution", "mock_exam")
+JOBS = ("audit", "issue_solution", "comment_solution", "mock_exam", "claim_check", "draft")
 """The jobs that a researcher starts and that ask Claude."""
 MOST_WAITING = 5
 """For each person, so that nobody fills the queue that everyone shares."""

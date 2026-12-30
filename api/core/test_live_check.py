@@ -152,6 +152,13 @@ def test_whatever_a_service_does_not_know_is_refused(service: Service) -> None:
         assert found == [f"{name} does not belong to this service. Remove it here"]
 
 
+@pytest.mark.parametrize("service", SERVICES)
+def test_only_who_asks_the_libraries_may_hold_their_keys(service: Service) -> None:
+    for name in ("OPENALEX_KEY", "SEMANTIC_SCHOLAR_KEY", "CROSSREF_CONTACT"):
+        found = faults(service, live(service, **{name: MARK}))
+        assert (found == []) == (service in ("api", "slow"))
+
+
 def test_who_may_hold_the_sharpest_keys() -> None:
     def holders(name: str) -> list[Service]:
         return [s for s in SERVICES if name in NEEDS[s]]

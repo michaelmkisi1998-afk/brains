@@ -30,6 +30,38 @@ const NONE = {
 };
 /** The new words of a solution. A test can look for them. */
 export const BETTER = 'It touches many families, and nobody has counted them yet.';
+/** The words of a draft. Its source follows them. */
+export const DRAFTED = 'Earlier work on these wells is small, and it points the same way';
+
+/** A claim is supported if the source has a sentence with most of its longer words. */
+function verdicts(all) {
+  const source = all.find((p) => p.kind === 'source');
+  const claims = all.find((p) => p.kind === 'claims');
+  const long = (words) => words.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  // The numbers of its lines and pages are ours, and not words of the source.
+  const own = source.text.replace(/\[(?:page )?\d+\]/g, ' ').replace(/\s+/g, ' ');
+  const sentences = own.match(/[^.]+\./g) ?? [];
+  return [...claims.text.matchAll(/^(?:\[\d+\] )?(C\d+): (.+)$/gm)].map(([, claim_id, claim]) => {
+    const wanted = long(claim);
+    const carries = sentences.find((s) => {
+      const here = new Set(long(s));
+      return wanted.filter((w) => here.has(w)).length > wanted.length / 2;
+    });
+    return carries
+      ? {
+          claim_id,
+          verdict: 'supported',
+          quote: carries.trim(),
+          explanation: 'The source counted this itself.',
+        }
+      : {
+          claim_id,
+          verdict: 'not_supported',
+          quote: null,
+          explanation: 'The source does not speak of this.',
+        };
+  });
+}
 
 function parts(sections) {
   const found = [];
@@ -83,6 +115,15 @@ function answer(fields, shared, question) {
     const quote = words.split(' ').slice(0, 4).join(' ');
     const place = { section_id: here.id, paragraph: n, quote, component_ids: [] };
     return { weak_points: [{ ...FIRST, ...place }] };
+  }
+  if (fields.includes('verdicts')) return { verdicts: verdicts(all) };
+  if (fields.includes('missing')) {
+    const source = all.find((p) => p.kind === 'source');
+    const cited = source ? ` [[ref:${source.id}]]` : '';
+    return {
+      paragraphs: [`${DRAFTED}${cited}.`],
+      missing: ['A newer study from the same place would help.'],
+    };
   }
   if (fields.includes('gone')) return { gone: true, why: 'The text now says it plainly.' };
   if (fields.includes('lost')) {

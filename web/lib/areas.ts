@@ -2,8 +2,12 @@
 const PATHS = {
   briefing: '',
   structure: '/structure',
+  plan: '/analysis-plan',
+  size: '/sample-size',
   rules: '/rules',
   dossier: '/chapters',
+  sources: '/references',
+  claims: '/claims',
   recon: '/audit',
   inspection: '/mock-exam',
   orders: '/feedback',
@@ -14,14 +18,14 @@ export type Area = keyof typeof PATHS;
 /** The first area of a tab is the one that the tab opens. */
 type Tab = [Area, ...Area[]];
 export const TABS: [Tab, ...Tab[]] = [
-  ['briefing', 'structure', 'rules'],
-  ['dossier'],
+  ['briefing', 'structure', 'plan', 'size', 'rules'],
+  ['dossier', 'sources', 'claims'],
   ['recon', 'inspection', 'orders'],
   ['extraction'],
 ];
 
 /** These work on one document at a time, so the choice goes along from one to the next. */
-const ONE_DOCUMENT: Area[] = ['recon', 'inspection', 'orders', 'extraction'];
+const ONE_DOCUMENT: Area[] = ['claims', 'recon', 'inspection', 'orders', 'extraction'];
 
 export const areaPath = (project: string, area: Area, document?: string | null) =>
   `/projects/${project}${PATHS[area]}${document && ONE_DOCUMENT.includes(area) ? `?document=${document}` : ''}`;

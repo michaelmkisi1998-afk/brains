@@ -252,3 +252,7 @@ class Summary(BaseModel):
 class AiLimit(Code):
     usd: Annotated[float, Field(ge=0, le=100_000)]
     scope: Literal["app", "account"]
+
+
+class PublishRules(Code):
+    draft_id: UUID

@@ -110,14 +110,25 @@ export function retype(runs: Run[], text: string): Run[] {
       return some ? [{ ...run, text: some }] : [];
     });
   };
-  const [head, tail] = [cut(0, start), cut(old.length - end, old.length)];
+  // A citation stays only whole, as on the server. What is left of one is ordinary words.
+  const sides = [...cut(0, start), null, ...cut(old.length - end, old.length)];
+  const wordsOf = (some: (Run | null)[], id: string) =>
+    some.map((run) => (run?.cite?.id === id ? run.text : '')).join('');
+  const whole = (run: Run) =>
+    !run.cite || wordsOf(sides, run.cite.id) === wordsOf(runs, run.cite.id)
+      ? run
+      : { ...run, cite: null };
+  const [head, tail] = [cut(0, start).map(whole), cut(old.length - end, old.length).map(whole)];
   const middle = text.slice(start, text.length - end);
   if (!middle) return joined([...head, ...tail]);
   const last = head.at(-1);
+  // What is typed beside a citation is never a part of it, or it would go with the next new look.
+  if (last?.cite) return joined([...head, { ...last, text: middle, cite: null }, ...tail]);
   if (last) return joined([...head.slice(0, -1), { ...last, text: last.text + middle }, ...tail]);
   const [first, ...rest] = tail;
+  if (first?.cite) return [{ ...first, text: middle, cite: null }, ...tail];
   if (first) return [{ ...first, text: middle + first.text }, ...rest];
-  return [{ ...runs[0], text: middle } as Run];
+  return [{ ...runs[0], text: middle, ...(runs[0]?.cite ? { cite: null } : {}) } as Run];
 }
 
 /** The whole content again, with other words in some paragraphs. An emptied one is taken out. */

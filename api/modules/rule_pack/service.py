@@ -13,12 +13,21 @@ from modules.projects.schemas import Level
 from modules.projects.service import settings_of
 from modules.rule_pack import rules
 from modules.rule_pack.models import OwnRule, Rule, RulePack, School
+from modules.rule_pack.publishing import add_school as add_school
+from modules.rule_pack.publishing import book as book
+from modules.rule_pack.publishing import books as books
+from modules.rule_pack.publishing import drop_draft as drop_draft
+from modules.rule_pack.publishing import publish as publish
+from modules.rule_pack.publishing import save_draft as save_draft
+from modules.rule_pack.publishing import version as version
 from modules.rule_pack.rules import Marks as Marks
 from modules.rule_pack.schemas import FormatRules, Kind, NewOwnRule, RulesShown, SchoolShown
 
 
 def schools(db: Session) -> list[School]:
-    return list(db.scalars(select(School).order_by(School.name)))
+    """Those whose rules are published. One that is still being prepared is only in HQ."""
+    ready = select(RulePack.institution_id).where(RulePack.status == "active")
+    return list(db.scalars(select(School).where(School.id.in_(ready)).order_by(School.name)))
 
 
 def _pack(db: Session, school: UUID | None, at: datetime | None = None) -> RulePack | None:
@@ -27,8 +36,8 @@ def _pack(db: Session, school: UUID | None, at: datetime | None = None) -> RuleP
         RulePack.institution_id.is_not_distinct_from(school), RulePack.status != "draft"
     )
     if at:
-        query = query.where(RulePack.created_at <= at)
-    return db.scalar(query.order_by(RulePack.created_at.desc()).limit(1))
+        query = query.where(RulePack.published_at <= at)
+    return db.scalar(query.order_by(RulePack.published_at.desc()).limit(1))
 
 
 def _rules(db: Session, pack: RulePack | None) -> list[Rule]:
@@ -78,7 +87,7 @@ def format_for(db: Session, project_id: UUID, kind: Kind) -> FormatRules:
 
 def choose_school(db: Session, project_id: UUID, user: UUID, school_id: UUID | None) -> None:
     """Also moves the project to the newest rules, as a school's first ones may be new."""
-    if school_id and not db.get(School, school_id):
+    if school_id and not _pack(db, school_id):
         raise not_found()
     chosen = settings_of(db, project_id, lock=True)
     if chosen.institution_id == school_id:

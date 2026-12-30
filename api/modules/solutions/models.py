@@ -39,6 +39,8 @@ class Proposal(ChangingRow):
     issue_id: Mapped[UUID | None]
     feedback_item_id: Mapped[UUID | None]
     problem: Mapped[str]
+    asked: Mapped[str | None]
+    """What the researcher wants it to keep in mind."""
     solution: Mapped[str | None]
     rationale: Mapped[str | None]
     remaining_weakness: Mapped[str | None]

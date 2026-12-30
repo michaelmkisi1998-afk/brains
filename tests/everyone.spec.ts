@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { problem, screenIsSound } from './help';
 
 const TIP =
-  /Already have a proposal|Save a version|Start anywhere|Choose your university|Check your exported|Run Recon before|A broken line|Nothing in your work|Paste your supervisor/;
+  /Already have a proposal|Save a version|Start anywhere|Choose your university|Check your exported|Run Recon before|A broken line|Nothing in your work|Paste your supervisor|Every claim needs/;
 
 test('tips pass on the gate, and the privacy notice says who can see what', async ({
   page,

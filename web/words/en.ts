@@ -4,9 +4,12 @@ import { everyone } from './en-everyone';
 import { headquarters } from './en-hq';
 import { missions } from './en-missions';
 import { orders } from './en-orders';
+import { plans } from './en-plan';
 import { checks } from './en-recon';
 import { research } from './en-research';
+import { rulebook } from './en-rulebook';
 import { rulesAndExports } from './en-rules';
+import { cites, claims, sources } from './en-sources';
 
 /** Every word on screen. Another language is another file with the same shape. */
 export const en = {
@@ -15,7 +18,12 @@ export const en = {
   ...everyone,
   ...headquarters,
   ...checks,
+  ...plans,
+  rulebook,
   orders,
+  sources,
+  cites,
+  claims,
   research,
   missions,
   credits,

@@ -5,6 +5,7 @@ date. Nothing else is changed: the researcher looks at each and decides.
 """
 
 from collections.abc import Iterable, Sequence
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -112,6 +113,13 @@ def every(db: Session, project: UUID) -> list[ComponentShown]:
         )
         for c in _all(db, project).values()
     ]
+
+
+def changed_since(db: Session, project: UUID, ids: Iterable[UUID], moment: datetime) -> set[UUID]:
+    """Those of these parts whose words or details were changed after this moment."""
+    query = select(ComponentVersion.component_id).where(ComponentVersion.project_id == project)
+    query = query.where(ComponentVersion.component_id.in_(list(ids)))
+    return set(db.scalars(query.where(ComponentVersion.created_at > moment)))
 
 
 def links(db: Session, project: UUID, parts: Sequence[ComponentShown]) -> list[LinkShown]:

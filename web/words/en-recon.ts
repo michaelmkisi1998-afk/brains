@@ -11,8 +11,12 @@ export const checks = {
     names: {
       briefing: ['Briefing', 'Overview', 'Overview'],
       structure: ['Battle plan', 'Research structure', 'Structure'],
+      plan: ['Op order', 'Analysis plan', 'Plan'],
+      size: ['Head count', 'Sample size', 'Sample'],
       rules: ['Rules of engagement', 'University rules', 'Rules'],
       dossier: ['Dossier', 'Chapters', 'Writing'],
+      sources: ['Intel sources', 'References', 'Sources'],
+      claims: ['Verify intel', 'Check my claims', 'Claims'],
       recon: ['Recon', 'Check my research', 'Checks'],
       inspection: ['Inspection', 'Practice marking', 'Marking'],
       orders: ['Orders', 'Supervisor comments', 'Comments'],
@@ -98,8 +102,17 @@ export const checks = {
   solution: {
     title: 'Solution',
     line: 'Before and after, for you to decide',
-    for: { issue: 'Weak point', comment: 'Supervisor’s comment', other: 'Change' },
-    back: { issue: 'Back to the weak point', comment: 'Back to the comments' },
+    for: {
+      issue: 'Weak point',
+      comment: 'Supervisor’s comment',
+      draft: 'First draft',
+      other: 'Change',
+    },
+    back: {
+      issue: 'Back to the weak point',
+      comment: 'Back to the comments',
+      draft: 'Back to the chapter',
+    },
     status: {
       preparing: 'Stand by, being prepared',
       ready: 'Waiting for your green light or your edits',
