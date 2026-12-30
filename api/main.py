@@ -18,6 +18,7 @@ from modules.hq.control_routes import router as control_routes
 from modules.hq.look import look_app
 from modules.hq.routes import router as hq_routes
 from modules.hq.rulebook_routes import router as rulebook_routes
+from modules.instruments.routes import router as instrument_routes
 from modules.missions.routes import mine as service_routes
 from modules.missions.routes import router as mission_routes
 from modules.mock_exam.routes import router as inspection_routes
@@ -43,7 +44,7 @@ requests.install(app)
 PROJECT = [
     *(project_routes, file_routes, document_routes, rule_routes, export_routes, mission_routes),
     *(research_routes, solution_routes, audit_routes, inspection_routes, feedback_routes),
-    *(analysis_routes, reference_routes, claim_routes, report_routes),
+    *(analysis_routes, reference_routes, claim_routes, report_routes, instrument_routes),
 ]
 for router in (
     core_routes,

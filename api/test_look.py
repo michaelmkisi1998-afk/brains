@@ -64,6 +64,13 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
     body = {"heading": now["heading"], "level": 1, "blocks": [{"kind": "paragraph", "runs": runs}]}
     done = client.put(section, json=body, headers={"If-Match": str(now["row_version"])})
     assert done.status_code == 200, done.text
+    forms = f"{at}/instruments"
+    guide = {"kind": "observation_checklist", "title": "The wells", "starter": True}
+    form = client.post(forms, json=guide).json()["id"]
+    match = {"If-Match": "1"}
+    done = client.post(f"{forms}/{form}/versions/1/publish", headers=match)
+    assert done.status_code == 200, done.text
+    assert client.post(f"{forms}/{form}/draft").status_code == 201
     post.deliver()
     versions = client.get(f"{document}/versions").json()["items"]
     found = {
@@ -75,6 +82,8 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
         "response_id": made,
         "part_id": part,
         "plan_id": plan,
+        "instrument_id": form,
+        "number": "1",
         "reference_id": source,
         "comment_id": orders["items"][0]["id"],
         "solution_id": str(solution),

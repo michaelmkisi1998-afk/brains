@@ -12,6 +12,7 @@ from modules.audit import models as audit_models
 from modules.documents import models as document_models
 from modules.exports import models as export_models
 from modules.feedback import models as feedback_models
+from modules.instruments import models as instrument_models
 from modules.missions import models as mission_models
 from modules.mock_exam import models as exam_models
 from modules.projects import models as project_models
@@ -24,7 +25,7 @@ TABLES = (
     *(ai_models, core_models, project_models, document_models),
     *(rule_models, export_models, mission_models),
     *(research_models, solution_models, audit_models, exam_models, feedback_models),
-    *(reference_models, analysis_models),
+    *(reference_models, analysis_models, instrument_models),
 )
 
 url = OwnerSettings().migration_url.get_secret_value()  # pyright: ignore[reportCallIssue]

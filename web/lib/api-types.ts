@@ -1680,6 +1680,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/instruments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every */
+        get: operations["every_api_v1_projects__project_id__instruments_get"];
+        put?: never;
+        /** Make */
+        post: operations["make_api_v1_projects__project_id__instruments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/instruments/{instrument_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show */
+        get: operations["show_api_v1_projects__project_id__instruments__instrument_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/instruments/{instrument_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save
+         * @description Saves the whole draft. `If-Match` is the draft's `row_version`.
+         */
+        put: operations["save_api_v1_projects__project_id__instruments__instrument_id__draft_put"];
+        /**
+         * Start Again
+         * @description A new draft, copied from the newest published version.
+         */
+        post: operations["start_again_api_v1_projects__project_id__instruments__instrument_id__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/instruments/{instrument_id}/draft/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Look Over */
+        get: operations["look_over_api_v1_projects__project_id__instruments__instrument_id__draft_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/instruments/{instrument_id}/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published */
+        get: operations["published_api_v1_projects__project_id__instruments__instrument_id__versions__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/instruments/{instrument_id}/versions/{number}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Final. `If-Match` is the draft's `row_version`. Sent twice, it publishes once.
+         */
+        post: operations["publish_api_v1_projects__project_id__instruments__instrument_id__versions__number__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/instruments/{instrument_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive */
+        post: operations["archive_api_v1_projects__project_id__instruments__instrument_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/instruments/{instrument_id}/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring Back */
+        post: operations["bring_back_api_v1_projects__project_id__instruments__instrument_id__bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hq/logins": {
         parameters: {
             query?: never;
@@ -3049,6 +3196,25 @@ export interface components {
             /** Unplaced */
             unplaced: number;
         };
+        /** Covered */
+        Covered: {
+            /**
+             * Component Id
+             * Format: uuid
+             */
+            component_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "objective" | "question" | "hypothesis" | "variable";
+            /** Name */
+            name: string;
+            /** Questions */
+            questions: string[];
+            /** Served */
+            served: boolean;
+        };
         /** DayUse */
         DayUse: {
             /** Usd */
@@ -3261,6 +3427,19 @@ export interface components {
             /** Faults */
             faults: string[];
         };
+        /** DraftText */
+        DraftText: {
+            /** Title */
+            title: string;
+            definition: components["schemas"]["FormDefinition"];
+            /**
+             * Serves
+             * @default {}
+             */
+            serves: {
+                [key: string]: string[];
+            };
+        };
         /** Edited */
         Edited: {
             /** After */
@@ -3397,6 +3576,139 @@ export interface components {
              */
             created_at: string;
         };
+        /** Finding */
+        Finding: {
+            /** Code */
+            code: string;
+            /** Stops */
+            stops: boolean;
+            /** Text */
+            text: string;
+            /** Key */
+            key?: string | null;
+            /** Section */
+            section?: number | null;
+            /** Component Id */
+            component_id?: string | null;
+        };
+        /** FormCheck */
+        FormCheck: {
+            /** Number */
+            number: number;
+            /** Row Version */
+            row_version: number;
+            /** Can Publish */
+            can_publish: boolean;
+            /** Problems */
+            problems: components["schemas"]["Finding"][];
+            /** Advice */
+            advice: components["schemas"]["Finding"][];
+            /** Coverage */
+            coverage: components["schemas"]["Covered"][];
+        };
+        /** FormDefinition */
+        FormDefinition: {
+            /**
+             * Languages
+             * @default [
+             *       "en"
+             *     ]
+             */
+            languages: string[];
+            /** Requires Consent */
+            requires_consent?: boolean;
+            /** Consent Text */
+            consent_text?: {
+                [key: string]: string;
+            } | null;
+            /** Gps Enabled */
+            gps_enabled?: boolean;
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["FormSectionText"][];
+        };
+        /** FormDraft */
+        FormDraft: {
+            /** Number */
+            number: number;
+            /** Row Version */
+            row_version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            definition: components["schemas"]["FormDefinition"];
+            /** Serves */
+            serves: {
+                [key: string]: string[];
+            };
+        };
+        /** FormOption */
+        FormOption: {
+            /** Value */
+            value: string;
+            /**
+             * Label
+             * @default {}
+             */
+            label: {
+                [key: string]: string;
+            };
+        };
+        /** FormQuestionText */
+        FormQuestionText: {
+            /** Key */
+            key: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "short_text" | "long_text" | "integer" | "decimal" | "date" | "time" | "single_select" | "multiple_select" | "yes_no" | "rating" | "location" | "image" | "audio" | "file" | "consent" | "calculated" | "repeat_group";
+            /**
+             * Label
+             * @default {}
+             */
+            label: {
+                [key: string]: string;
+            };
+            /** Hint */
+            hint?: {
+                [key: string]: string;
+            } | null;
+            /** Required */
+            required?: boolean;
+            constraints?: components["schemas"]["Limits"] | null;
+            /** Relevance */
+            relevance?: (components["schemas"]["WhenAll"] | components["schemas"]["WhenAny"] | components["schemas"]["WhenNot"] | components["schemas"]["WhenAnswer"]) | null;
+            /** Calculation */
+            calculation?: (components["schemas"]["SumNumber"] | components["schemas"]["SumToday"] | components["schemas"]["SumAnswer"] | components["schemas"]["SumCount"] | components["schemas"]["SumRows"] | components["schemas"]["SumRound"] | components["schemas"]["SumYears"] | components["schemas"]["SumAdd"] | components["schemas"]["SumSubtract"] | components["schemas"]["SumMultiply"] | components["schemas"]["SumDivide"]) | null;
+            /** Options */
+            options?: components["schemas"]["FormOption"][];
+            /** Questions */
+            questions?: components["schemas"]["FormQuestionText"][];
+            /** Identifier */
+            identifier?: boolean;
+        };
+        /** FormSectionText */
+        FormSectionText: {
+            /**
+             * Title
+             * @default {}
+             */
+            title: {
+                [key: string]: string;
+            };
+            /** Relevance */
+            relevance?: (components["schemas"]["WhenAll"] | components["schemas"]["WhenAny"] | components["schemas"]["WhenNot"] | components["schemas"]["WhenAnswer"]) | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["FormQuestionText"][];
+        };
         /** Found */
         Found: {
             /** Works */
@@ -3467,6 +3779,52 @@ export interface components {
             score: components["schemas"]["ScoreShown"] | null;
             /** Older */
             older: components["schemas"]["OlderScore"][];
+        };
+        /** InstrumentLine */
+        InstrumentLine: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "questionnaire" | "observation_checklist" | "record_extraction" | "interview_guide" | "focus_group_guide";
+            /** Title */
+            title: string;
+            /** Archived At */
+            archived_at: string | null;
+            /** Draft Number */
+            draft_number: number | null;
+            /** Published Number */
+            published_number: number | null;
+        };
+        /** InstrumentShown */
+        InstrumentShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "questionnaire" | "observation_checklist" | "record_extraction" | "interview_guide" | "focus_group_guide";
+            /** Title */
+            title: string;
+            /** Archived At */
+            archived_at: string | null;
+            draft: components["schemas"]["FormDraft"] | null;
+            /** Published */
+            published: components["schemas"]["PublishedLine"][];
+        };
+        /** Instruments */
+        Instruments: {
+            /** Items */
+            items: components["schemas"]["InstrumentLine"][];
         };
         /** Invited */
         Invited: {
@@ -3577,6 +3935,21 @@ export interface components {
             items: components["schemas"]["ReferenceShown"][];
             /** Coverage */
             coverage: components["schemas"]["Coverage"][];
+        };
+        /** Limits */
+        Limits: {
+            /** Min */
+            min?: number | string | null;
+            /** Max */
+            max?: number | string | null;
+            /** Not Future */
+            not_future?: boolean;
+            /** Min Length */
+            min_length?: number | null;
+            /** Max Length */
+            max_length?: number | null;
+            /** Format */
+            format?: ("digits" | "letters_digits" | "phone") | null;
         };
         /** Lock */
         Lock: {
@@ -3832,6 +4205,21 @@ export interface components {
             bytes: number;
             /** Sha256 */
             sha256: string;
+        };
+        /** NewInstrument */
+        NewInstrument: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "questionnaire" | "observation_checklist" | "record_extraction" | "interview_guide" | "focus_group_guide";
+            /** Title */
+            title: string;
+            /**
+             * Starter
+             * @default false
+             */
+            starter: boolean;
         };
         /** NewLink */
         NewLink: {
@@ -4429,6 +4817,39 @@ export interface components {
              * Format: uuid
              */
             draft_id: string;
+        };
+        /** PublishedLine */
+        PublishedLine: {
+            /** Number */
+            number: number;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Retired At */
+            retired_at: string | null;
+            /** Checksum */
+            checksum: string;
+        };
+        /** PublishedShown */
+        PublishedShown: {
+            /** Number */
+            number: number;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Retired At */
+            retired_at: string | null;
+            /** Checksum */
+            checksum: string;
+            definition: components["schemas"]["FormDefinition"];
+            /** Serves */
+            serves: {
+                [key: string]: string[];
+            };
         };
         /** PublishedVersion */
         PublishedVersion: {
@@ -5243,6 +5664,73 @@ export interface components {
             /** Assumptions */
             assumptions: string[];
         };
+        /** SumAdd */
+        SumAdd: {
+            /** Add */
+            add: (components["schemas"]["SumNumber"] | components["schemas"]["SumToday"] | components["schemas"]["SumAnswer"] | components["schemas"]["SumCount"] | components["schemas"]["SumRows"] | components["schemas"]["SumRound"] | components["schemas"]["SumYears"] | components["schemas"]["SumAdd"] | components["schemas"]["SumSubtract"] | components["schemas"]["SumMultiply"] | components["schemas"]["SumDivide"])[];
+        };
+        /** SumAnswer */
+        SumAnswer: {
+            /** Answer */
+            answer: string;
+        };
+        /** SumCount */
+        SumCount: {
+            /** Count Of */
+            count_of: string;
+        };
+        /** SumDivide */
+        SumDivide: {
+            /** Divide */
+            divide: (components["schemas"]["SumNumber"] | components["schemas"]["SumToday"] | components["schemas"]["SumAnswer"] | components["schemas"]["SumCount"] | components["schemas"]["SumRows"] | components["schemas"]["SumRound"] | components["schemas"]["SumYears"] | components["schemas"]["SumAdd"] | components["schemas"]["SumSubtract"] | components["schemas"]["SumMultiply"] | components["schemas"]["SumDivide"])[];
+        };
+        /** SumMultiply */
+        SumMultiply: {
+            /** Multiply */
+            multiply: (components["schemas"]["SumNumber"] | components["schemas"]["SumToday"] | components["schemas"]["SumAnswer"] | components["schemas"]["SumCount"] | components["schemas"]["SumRows"] | components["schemas"]["SumRound"] | components["schemas"]["SumYears"] | components["schemas"]["SumAdd"] | components["schemas"]["SumSubtract"] | components["schemas"]["SumMultiply"] | components["schemas"]["SumDivide"])[];
+        };
+        /** SumNumber */
+        SumNumber: {
+            /** Number */
+            number: number;
+        };
+        /** SumRound */
+        SumRound: {
+            /** Round */
+            round: [
+                components["schemas"]["SumNumber"] | components["schemas"]["SumToday"] | components["schemas"]["SumAnswer"] | components["schemas"]["SumCount"] | components["schemas"]["SumRows"] | components["schemas"]["SumRound"] | components["schemas"]["SumYears"] | components["schemas"]["SumAdd"] | components["schemas"]["SumSubtract"] | components["schemas"]["SumMultiply"] | components["schemas"]["SumDivide"],
+                number
+            ];
+        };
+        /** SumRows */
+        SumRows: {
+            /** Sum Of */
+            sum_of: [
+                string,
+                string
+            ];
+        };
+        /** SumSubtract */
+        SumSubtract: {
+            /** Subtract */
+            subtract: (components["schemas"]["SumNumber"] | components["schemas"]["SumToday"] | components["schemas"]["SumAnswer"] | components["schemas"]["SumCount"] | components["schemas"]["SumRows"] | components["schemas"]["SumRound"] | components["schemas"]["SumYears"] | components["schemas"]["SumAdd"] | components["schemas"]["SumSubtract"] | components["schemas"]["SumMultiply"] | components["schemas"]["SumDivide"])[];
+        };
+        /** SumToday */
+        SumToday: {
+            /**
+             * Today
+             * @constant
+             */
+            today: true;
+        };
+        /** SumYears */
+        SumYears: {
+            /** Years Between */
+            years_between: [
+                components["schemas"]["SumNumber"] | components["schemas"]["SumToday"] | components["schemas"]["SumAnswer"] | components["schemas"]["SumCount"] | components["schemas"]["SumRows"] | components["schemas"]["SumRound"] | components["schemas"]["SumYears"] | components["schemas"]["SumAdd"] | components["schemas"]["SumSubtract"] | components["schemas"]["SumMultiply"] | components["schemas"]["SumDivide"],
+                components["schemas"]["SumNumber"] | components["schemas"]["SumToday"] | components["schemas"]["SumAnswer"] | components["schemas"]["SumCount"] | components["schemas"]["SumRows"] | components["schemas"]["SumRound"] | components["schemas"]["SumYears"] | components["schemas"]["SumAdd"] | components["schemas"]["SumSubtract"] | components["schemas"]["SumMultiply"] | components["schemas"]["SumDivide"]
+            ];
+        };
         /** Summary */
         Summary: {
             /** Researchers */
@@ -5548,6 +6036,33 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** WhenAll */
+        WhenAll: {
+            /** All */
+            all: (components["schemas"]["WhenAll"] | components["schemas"]["WhenAny"] | components["schemas"]["WhenNot"] | components["schemas"]["WhenAnswer"])[];
+        };
+        /** WhenAnswer */
+        WhenAnswer: {
+            /** Question */
+            question: string;
+            /**
+             * Is
+             * @enum {string}
+             */
+            is: "answered" | "not_answered" | "equals" | "not_equals" | "includes" | "above" | "at_least" | "below" | "at_most";
+            /** Value */
+            value?: boolean | number | string | null;
+        };
+        /** WhenAny */
+        WhenAny: {
+            /** Any */
+            any: (components["schemas"]["WhenAll"] | components["schemas"]["WhenAny"] | components["schemas"]["WhenNot"] | components["schemas"]["WhenAnswer"])[];
+        };
+        /** WhenNot */
+        WhenNot: {
+            /** Not */
+            not: components["schemas"]["WhenAll"] | components["schemas"]["WhenAny"] | components["schemas"]["WhenNot"] | components["schemas"]["WhenAnswer"];
         };
         Words: string;
         /**
@@ -9675,6 +10190,342 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_api_v1_projects__project_id__instruments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instruments"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_api_v1_projects__project_id__instruments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInstrument"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_api_v1_projects__project_id__instruments__instrument_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_v1_projects__project_id__instruments__instrument_id__draft_put: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": number;
+            };
+            path: {
+                instrument_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_again_api_v1_projects__project_id__instruments__instrument_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                instrument_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_over_api_v1_projects__project_id__instruments__instrument_id__draft_check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    published_api_v1_projects__project_id__instruments__instrument_id__versions__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_projects__project_id__instruments__instrument_id__versions__number__publish_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": number;
+            };
+            path: {
+                instrument_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_api_v1_projects__project_id__instruments__instrument_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_api_v1_projects__project_id__instruments__instrument_id__bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentShown"];
                 };
             };
             /** @description Validation Error */
