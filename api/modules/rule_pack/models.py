@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -6,7 +6,7 @@ from sqlalchemy import ForeignKey, Index, SmallInteger, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from core.models import ChangingRow, Row
+from core.models import ChangingRow, Moment, Row
 
 
 class School(Row):
@@ -42,6 +42,8 @@ class RulePack(Row):
     institution_id: Mapped[UUID | None] = mapped_column(ForeignKey("institutions.id"))
     version: Mapped[str]
     status: Mapped[str] = mapped_column(server_default="draft")
+    published_at: Mapped[datetime | None] = mapped_column(Moment)
+    """Set by the database when the pack stops being a draft."""
 
 
 class Rule(Row):

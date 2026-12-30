@@ -55,3 +55,22 @@ test('an approval that was undone says so', () => {
   expect(stateOf({ ...line, can_undo: false })).toBe('undone');
   expect(stateOf({ ...line, can_undo: false, kind: 'undo' })).toBe('applied');
 });
+
+test('a citation stays whole or becomes words, and nothing typed beside it is part of it', () => {
+  const cite = { id: 'c1', sources: [{ reference_id: 'r', locator: '' }], narrative: false };
+  const cited = { ...run('(Komba, 2020)'), cite };
+  const words = (text: string) => ({ ...run(text), cite: null });
+  expect(retype([run('Dry '), cited], 'Very dry (Komba, 2020)')).toEqual([run('Very dry '), cited]);
+  expect(retype([run('Dry '), cited], 'Dry (Komba, 2020) here')).toEqual([
+    run('Dry '),
+    cited,
+    words(' here'),
+  ]);
+  expect(retype([cited, run('.')], 'So (Komba, 2020).')).toEqual([words('So '), cited, run('.')]);
+  expect(retype([run('Dry '), cited, run('.')], 'Dry (Komba, 2021).')).toEqual([
+    run('Dry '),
+    words('(Komba, 2021)'),
+    run('.'),
+  ]);
+  expect(retype([cited], 'new')).toEqual([words('new')]);
+});

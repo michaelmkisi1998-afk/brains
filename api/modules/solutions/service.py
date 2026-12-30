@@ -101,6 +101,7 @@ def start(
     job: UUID | None = None,
     issue: UUID | None = None,
     feedback: UUID | None = None,
+    asked: str | None = None,
 ) -> Proposal:
     made = Proposal(
         id=new_id(),
@@ -111,6 +112,7 @@ def start(
         job_id=job,
         issue_id=issue,
         feedback_item_id=feedback,
+        asked=asked,
         created_by=user,
     )
     db.add(made)
@@ -272,6 +274,10 @@ def _looking(db: Session) -> bool:
 def is_preparing(db: Session, project: UUID, id: UUID) -> bool:
     """False once it was filled, failed or decided. Asking again would be for nothing."""
     return _find(db, project, id).status == "preparing"
+
+
+def asked(db: Session, project: UUID, id: UUID) -> str:
+    return _find(db, project, id).asked or ""
 
 
 def _undecided(db: Session, project: UUID, id: UUID) -> Proposal:

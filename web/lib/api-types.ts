@@ -1287,6 +1287,382 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analysis-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Methods */
+        get: operations["methods_api_v1_projects__project_id__analysis_methods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analysis-methods/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest
+         * @description Which method fits these variables, and why. Nothing is saved.
+         */
+        post: operations["suggest_api_v1_projects__project_id__analysis_methods_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analysis-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every */
+        get: operations["every_api_v1_projects__project_id__analysis_plans_get"];
+        put?: never;
+        /** Make */
+        post: operations["make_api_v1_projects__project_id__analysis_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analysis-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show */
+        get: operations["show_api_v1_projects__project_id__analysis_plans__plan_id__get"];
+        /** Write */
+        put: operations["write_api_v1_projects__project_id__analysis_plans__plan_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analysis-plans/{plan_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Step */
+        post: operations["add_step_api_v1_projects__project_id__analysis_plans__plan_id__steps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analysis-plans/{plan_id}/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Step */
+        put: operations["change_step_api_v1_projects__project_id__analysis_plans__plan_id__steps__step_id__put"];
+        post?: never;
+        /** Remove Step */
+        delete: operations["remove_step_api_v1_projects__project_id__analysis_plans__plan_id__steps__step_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analysis-plans/{plan_id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock */
+        post: operations["lock_api_v1_projects__project_id__analysis_plans__plan_id__lock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/sample-size": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sizes Kept */
+        get: operations["sizes_kept_api_v1_projects__project_id__sample_size_get"];
+        put?: never;
+        /** Keep Size */
+        post: operations["keep_size_api_v1_projects__project_id__sample_size_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/sample-size/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calculate
+         * @description Shows the whole working. Nothing is saved.
+         */
+        post: operations["calculate_api_v1_projects__project_id__sample_size_calculate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every */
+        get: operations["every_api_v1_projects__project_id__references_get"];
+        put?: never;
+        /** Add */
+        post: operations["add_api_v1_projects__project_id__references_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/references/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search
+         * @description Asks every supplier at once, and names those that did not answer. Nothing is saved.
+         */
+        post: operations["search_api_v1_projects__project_id__references_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/references/written": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Written */
+        post: operations["add_written_api_v1_projects__project_id__references_written_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/references/{reference_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show */
+        get: operations["show_api_v1_projects__project_id__references__reference_id__get"];
+        /** Change */
+        put: operations["change_api_v1_projects__project_id__references__reference_id__put"];
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_v1_projects__project_id__references__reference_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/references/{reference_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_v1_projects__project_id__references__reference_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/references/{reference_id}/take-real": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take Real */
+        post: operations["take_real_api_v1_projects__project_id__references__reference_id__take_real_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/references/{reference_id}/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have It */
+        post: operations["have_it_api_v1_projects__project_id__references__reference_id__held_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{document_id}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Claim */
+        get: operations["every_claim_api_v1_projects__project_id__documents__document_id__claims_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{document_id}/sections/{section_id}/citations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look Of */
+        post: operations["look_of_api_v1_projects__project_id__documents__document_id__sections__section_id__citations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{document_id}/claims/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Claims */
+        post: operations["check_claims_api_v1_projects__project_id__documents__document_id__claims_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Parts
+         * @description What can be drafted now, and what the study has to say first.
+         */
+        get: operations["parts_api_v1_projects__project_id__drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{document_id}/sections/{section_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft */
+        post: operations["draft_api_v1_projects__project_id__documents__document_id__sections__section_id__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hq/logins": {
         parameters: {
             query?: never;
@@ -1839,6 +2215,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hq/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Book */
+        get: operations["every_book_api_v1_hq_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rules/{whose}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One Book */
+        get: operations["one_book_api_v1_hq_rules__whose__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rule-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One Version */
+        get: operations["one_version_api_v1_hq_rule_versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/schools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add School */
+        post: operations["add_school_api_v1_hq_schools_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rules/{whose}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Draft */
+        put: operations["save_draft_api_v1_hq_rules__whose__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rules/{whose}/draft/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Drop Draft */
+        delete: operations["drop_draft_api_v1_hq_rules__whose__draft__draft_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rules/{whose}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_api_v1_hq_rules__whose__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1954,6 +2449,26 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** AskedFor */
+        AskedFor: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "background" | "problem_statement" | "significance" | "scope" | "limitations" | "definitions" | "theoretical_review" | "empirical_review" | "conceptual_framework" | "research_gap" | "design" | "study_area" | "population" | "sample_size" | "sampling" | "data_collection" | "validity" | "analysis" | "ethics";
+            /** Objective Id */
+            objective_id?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Keep
+             * @default false
+             */
+            keep: boolean;
+        };
         /** AuditShown */
         AuditShown: {
             /**
@@ -1989,6 +2504,31 @@ export interface components {
             /** Changed Since */
             changed_since: boolean;
         };
+        /** Author */
+        Author: {
+            /** Family */
+            family: string;
+            /**
+             * Given
+             * @default
+             */
+            given: string;
+            /**
+             * Suffix
+             * @default
+             */
+            suffix: string;
+            /**
+             * Organisation
+             * @default false
+             */
+            organisation: boolean;
+            /**
+             * Unsure
+             * @default false
+             */
+            unsure: boolean;
+        };
         /** Ban */
         Ban: {
             /** Code */
@@ -2000,6 +2540,66 @@ export interface components {
              * @default false
              */
             show_reason: boolean;
+        };
+        /** Calculation */
+        Calculation: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "one_proportion" | "one_mean" | "two_proportions" | "two_means" | "case_control" | "cohort" | "survival";
+            /** Formula */
+            formula: string;
+            /** Inputs */
+            inputs: components["schemas"]["Input"][];
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            /** Groups */
+            groups: components["schemas"]["Group"][];
+            /** Total */
+            total: number;
+            /** Events */
+            events?: number | null;
+            /** Cautions */
+            cautions: string[];
+        };
+        /** CaseControl */
+        CaseControl: {
+            /**
+             * Confidence
+             * @default 0.95
+             */
+            confidence: number;
+            /** Design Effect */
+            design_effect?: number | null;
+            /** Cluster Size */
+            cluster_size?: number | null;
+            /** Cluster Likeness */
+            cluster_likeness?: number | null;
+            /**
+             * Non Response
+             * @default 0
+             */
+            non_response: number;
+            /**
+             * Power
+             * @default 0.8
+             */
+            power: number;
+            /**
+             * Ratio
+             * @default 1
+             */
+            ratio: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "case_control";
+            /** Exposed Controls */
+            exposed_controls: number;
+            /** Odds Ratio */
+            odds_ratio: number;
         };
         /** Cell */
         Cell: {
@@ -2098,10 +2698,119 @@ export interface components {
             /** School Id */
             school_id: string | null;
         };
+        /**
+         * Cite
+         * @description A citation from the reference library. It holds which source is meant, and the words of the
+         *     run are only how that looks in the university's style.
+         */
+        Cite: {
+            /** Id */
+            id: string;
+            /** Sources */
+            sources: components["schemas"]["CitedSource"][];
+            /**
+             * Narrative
+             * @default false
+             */
+            narrative: boolean;
+        };
+        /** CiteShown */
+        CiteShown: {
+            /** Id */
+            id: string;
+            /** Runs */
+            runs: components["schemas"]["Run"][];
+        };
+        /** CitedSource */
+        CitedSource: {
+            /**
+             * Reference Id
+             * Format: uuid
+             */
+            reference_id: string;
+            /**
+             * Locator
+             * @default
+             */
+            locator: string;
+        };
+        /** CitesShown */
+        CitesShown: {
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "apa" | "vancouver";
+            /** Cites */
+            cites: components["schemas"]["CiteShown"][];
+        };
+        /** ClaimShown */
+        ClaimShown: {
+            /**
+             * Section Id
+             * Format: uuid
+             */
+            section_id: string;
+            /** Section Name */
+            section_name: string;
+            /** Cite Id */
+            cite_id: string;
+            /** Claim */
+            claim: string;
+            /** Sources */
+            sources: components["schemas"]["SourceSays"][];
+        };
+        /** Claims */
+        Claims: {
+            /** Claims */
+            claims: components["schemas"]["ClaimShown"][];
+            /** Checking */
+            checking: boolean;
+            /** Failed */
+            failed: string | null;
+        };
         /** Code */
         Code: {
             /** Code */
             code: string;
+        };
+        /** Cohort */
+        Cohort: {
+            /**
+             * Confidence
+             * @default 0.95
+             */
+            confidence: number;
+            /** Design Effect */
+            design_effect?: number | null;
+            /** Cluster Size */
+            cluster_size?: number | null;
+            /** Cluster Likeness */
+            cluster_likeness?: number | null;
+            /**
+             * Non Response
+             * @default 0
+             */
+            non_response: number;
+            /**
+             * Power
+             * @default 0.8
+             */
+            power: number;
+            /**
+             * Ratio
+             * @default 1
+             */
+            ratio: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "cohort";
+            /** Risk Unexposed */
+            risk_unexposed: number;
+            /** Risk Ratio */
+            risk_ratio: number;
         };
         /** CommentShown */
         CommentShown: {
@@ -2233,7 +2942,7 @@ export interface components {
         };
         /**
          * Contents
-         * @description A list that BRAINS fills in: contents, tables or figures.
+         * @description A list that BRAINS fills in: contents, tables, figures, or the sources that are cited.
          */
         Contents: {
             /** Page */
@@ -2252,7 +2961,30 @@ export interface components {
              * Of
              * @enum {string}
              */
-            of: "headings" | "tables" | "figures";
+            of: "headings" | "tables" | "figures" | "references";
+        };
+        /**
+         * Coverage
+         * @description What the literature on one objective has, from the whole world down to Tanzania.
+         */
+        Coverage: {
+            /**
+             * Objective Id
+             * Format: uuid
+             */
+            objective_id: string;
+            /** Objective */
+            objective: string;
+            /** Sources */
+            sources: number;
+            /** Worldwide */
+            worldwide: number;
+            /** Regional */
+            regional: number;
+            /** Tanzanian */
+            tanzanian: number;
+            /** Unplaced */
+            unplaced: number;
         };
         /** DayUse */
         DayUse: {
@@ -2265,6 +2997,124 @@ export interface components {
              * Format: date
              */
             day: string;
+        };
+        /**
+         * Details
+         * @description Everything that a reference list may need. What is not known stays empty.
+         */
+        Details: {
+            /**
+             * Type
+             * @default article
+             * @enum {string}
+             */
+            type: "article" | "book" | "chapter" | "thesis" | "report" | "web" | "conference" | "dataset" | "other";
+            /** Title */
+            title: string;
+            /**
+             * Authors
+             * @default []
+             */
+            authors: components["schemas"]["Author"][];
+            /**
+             * Editors
+             * @default []
+             */
+            editors: components["schemas"]["Author"][];
+            /** Year */
+            year?: number | null;
+            /** Month */
+            month?: number | null;
+            /** Day */
+            day?: number | null;
+            /** Last Day */
+            last_day?: number | null;
+            /**
+             * Venue
+             * @default
+             */
+            venue: string;
+            /**
+             * Venue Short
+             * @default
+             */
+            venue_short: string;
+            /**
+             * Volume
+             * @default
+             */
+            volume: string;
+            /**
+             * Issue
+             * @default
+             */
+            issue: string;
+            /**
+             * Pages
+             * @default
+             */
+            pages: string;
+            /**
+             * Article Number
+             * @default
+             */
+            article_number: string;
+            /** Edition */
+            edition?: number | null;
+            /**
+             * Publisher
+             * @default
+             */
+            publisher: string;
+            /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
+             * Number
+             * @default
+             */
+            number: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Event
+             * @default
+             */
+            event: string;
+            /**
+             * Event Place
+             * @default
+             */
+            event_place: string;
+            /**
+             * Doi
+             * @default
+             */
+            doi: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /** Accessed */
+            accessed?: string | null;
+        };
+        /** Difference */
+        Difference: {
+            /**
+             * Fact
+             * @enum {string}
+             */
+            fact: "title" | "authors" | "year" | "doi" | "journal" | "volume" | "issue" | "pages";
+            /** Yours */
+            yours: string;
+            /** Theirs */
+            theirs: string;
         };
         /** DocumentChanges */
         DocumentChanges: {
@@ -2319,6 +3169,34 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** DraftPartShown */
+        DraftPartShown: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "background" | "problem_statement" | "significance" | "scope" | "limitations" | "definitions" | "theoretical_review" | "empirical_review" | "conceptual_framework" | "research_gap" | "design" | "study_area" | "population" | "sample_size" | "sampling" | "data_collection" | "validity" | "analysis" | "ethics";
+            /** Name */
+            name: string;
+            /** Ready */
+            ready: boolean;
+            /** Needs */
+            needs: string[];
+        };
+        /** DraftShown */
+        DraftShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rules */
+            rules: components["schemas"]["WrittenRule"][];
+            /** Changes */
+            changes: components["schemas"]["RuleChange"][];
+            /** Faults */
+            faults: string[];
         };
         /** Edited */
         Edited: {
@@ -2456,6 +3334,13 @@ export interface components {
              */
             created_at: string;
         };
+        /** Found */
+        Found: {
+            /** Works */
+            works: components["schemas"]["Work"][];
+            /** Missing */
+            missing: components["schemas"]["NoReply"][];
+        };
         /**
          * Gap
          * @description Something that has nothing to stand on, or that nothing follows from.
@@ -2469,10 +3354,46 @@ export interface components {
              */
             kind: "no_general_objective" | "objective_without_question" | "objective_without_analysis" | "question_without_objective" | "hypothesis_without_question" | "variable_without_definition" | "no_problem" | "no_gap";
         };
+        /** Group */
+        Group: {
+            /** Name */
+            name: string;
+            /** People */
+            people: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Held */
+        Held: {
+            /** File Id */
+            file_id?: string | null;
+        };
+        /** Input */
+        Input: {
+            /** Name */
+            name: string;
+            /** Meaning */
+            meaning: string;
+            /** Value */
+            value: number;
+            /**
+             * Expected
+             * @default false
+             */
+            expected: boolean;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
         };
         /** Inspection */
         Inspection: {
@@ -2586,6 +3507,20 @@ export interface components {
             not_before: string | null;
             /** Finished At */
             finished_at: string | null;
+        };
+        /** Library */
+        Library: {
+            /** Items */
+            items: components["schemas"]["ReferenceShown"][];
+            /** Coverage */
+            coverage: components["schemas"]["Coverage"][];
+        };
+        /** Lock */
+        Lock: {
+            /** Reason */
+            reason?: string | null;
+            /** Data Already Seen */
+            data_already_seen: boolean;
         };
         /** Logbook */
         Logbook: {
@@ -2713,6 +3648,23 @@ export interface components {
         Message: {
             /** Message */
             message: string;
+        };
+        /** MethodShown */
+        MethodShown: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Does */
+            does: string;
+            /** Assumes */
+            assumes: string[];
+            /** Backup */
+            backup: string | null;
+            /** Roles */
+            roles: components["schemas"]["RoleNeeded"][];
+            /** Asks Groups */
+            asks_groups: boolean;
         };
         /** Missing */
         Missing: {
@@ -2872,6 +3824,27 @@ export interface components {
              */
             language: "en" | "sw";
         };
+        /** NewReference */
+        NewReference: {
+            details: components["schemas"]["Details"];
+            /**
+             * Objective Ids
+             * @default []
+             */
+            objective_ids: string[];
+        };
+        /** NewSchool */
+        NewSchool: {
+            /** Name */
+            name: string;
+            /** Short Name */
+            short_name: string;
+            /**
+             * Country
+             * @default TZ
+             */
+            country: string;
+        };
         /** NewSection */
         NewSection: {
             /** After */
@@ -2888,6 +3861,22 @@ export interface components {
         NewVersion: {
             /** Label */
             label?: string | null;
+        };
+        /**
+         * NoReply
+         * @description A supplier that could not answer, so that nobody takes its silence for a no.
+         */
+        NoReply: {
+            /**
+             * Supplier
+             * @enum {string}
+             */
+            supplier: "openalex" | "crossref" | "semantic_scholar";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "down" | "slow" | "busy" | "refused" | "unreadable";
         };
         /**
          * Notices
@@ -2920,6 +3909,66 @@ export interface components {
             version: number;
             /** Score */
             score: number;
+        };
+        /** OneMean */
+        OneMean: {
+            /**
+             * Confidence
+             * @default 0.95
+             */
+            confidence: number;
+            /** Design Effect */
+            design_effect?: number | null;
+            /** Cluster Size */
+            cluster_size?: number | null;
+            /** Cluster Likeness */
+            cluster_likeness?: number | null;
+            /**
+             * Non Response
+             * @default 0
+             */
+            non_response: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "one_mean";
+            /** Deviation */
+            deviation: number;
+            /** Margin */
+            margin: number;
+            /** Population */
+            population?: number | null;
+        };
+        /** OneProportion */
+        OneProportion: {
+            /**
+             * Confidence
+             * @default 0.95
+             */
+            confidence: number;
+            /** Design Effect */
+            design_effect?: number | null;
+            /** Cluster Size */
+            cluster_size?: number | null;
+            /** Cluster Likeness */
+            cluster_likeness?: number | null;
+            /**
+             * Non Response
+             * @default 0
+             */
+            non_response: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "one_proportion";
+            /** Expected */
+            expected: number;
+            /** Margin */
+            margin: number;
+            /** Population */
+            population?: number | null;
         };
         /** OperationMap */
         OperationMap: {
@@ -3062,6 +4111,116 @@ export interface components {
             /** Gone At */
             gone_at: string | null;
         };
+        /** PlanChangeShown */
+        PlanChangeShown: {
+            /** From Number */
+            from_number: number;
+            /** To Number */
+            to_number: number;
+            /** Reason */
+            reason: string;
+            /** Data Already Seen */
+            data_already_seen: boolean;
+            /** Changes */
+            changes: string[];
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+        };
+        /** PlanLine */
+        PlanLine: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "locked";
+            /** Locked At */
+            locked_at: string | null;
+            /** Replaced */
+            replaced: boolean;
+            /** Made After Data */
+            made_after_data: boolean;
+        };
+        /** PlanShown */
+        PlanShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "locked";
+            /** Locked At */
+            locked_at: string | null;
+            /** Replaced */
+            replaced: boolean;
+            /** Made After Data */
+            made_after_data: boolean;
+            /** Row Version */
+            row_version: number;
+            /** Significance Level */
+            significance_level: number;
+            /** Primary Outcome Id */
+            primary_outcome_id: string | null;
+            /** Subgroups */
+            subgroups: string[];
+            /** Missing Data Approach */
+            missing_data_approach: string | null;
+            /** Checksum */
+            checksum: string | null;
+            /** Steps */
+            steps: components["schemas"]["StepShown"][];
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+            /**
+             * Out Of Date
+             * @default []
+             */
+            out_of_date: string[];
+        };
+        /** PlanText */
+        PlanText: {
+            /**
+             * Significance Level
+             * @default 0.05
+             */
+            significance_level: number;
+            /** Primary Outcome Id */
+            primary_outcome_id?: string | null;
+            /**
+             * Subgroups
+             * @default []
+             */
+            subgroups: string[];
+            /** Missing Data Approach */
+            missing_data_approach?: string | null;
+        };
+        /** Plans */
+        Plans: {
+            /** Plans */
+            plans: components["schemas"]["PlanLine"][];
+            /** Changes */
+            changes: components["schemas"]["PlanChangeShown"][];
+            /** Data Seen */
+            data_seen: boolean;
+        };
         /** ProjectList */
         ProjectList: {
             /** Items */
@@ -3198,6 +4357,38 @@ export interface components {
             /** Changes */
             changes: components["schemas"]["ChangeShown"][];
         };
+        /** PublishRules */
+        PublishRules: {
+            /** Code */
+            code: string;
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+        };
+        /** PublishedVersion */
+        PublishedVersion: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+        };
+        /** Question */
+        Question: {
+            /** Variables */
+            variables: components["schemas"]["StepVariableIn"][];
+            /** Groups */
+            groups?: number | null;
+        };
         /** Recheck */
         Recheck: {
             /**
@@ -3229,6 +4420,61 @@ export interface components {
              * @description Shown once. Each code works once.
              */
             codes: string[];
+        };
+        /** ReferenceShown */
+        ReferenceShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Row Version */
+            row_version: number;
+            details: components["schemas"]["Details"];
+            /** Region */
+            region: ("global" | "africa" | "east_africa" | "tanzania") | null;
+            /**
+             * Verification
+             * @enum {string}
+             */
+            verification: "verified" | "different" | "not_found" | "user_provided" | "unverified";
+            /**
+             * Access Level
+             * @enum {string}
+             */
+            access_level: "metadata" | "abstract" | "full_text";
+            /** File Id */
+            file_id: string | null;
+            /** Objective Ids */
+            objective_ids: string[];
+            /** Checking */
+            checking: ("checking" | "failed") | null;
+            /** Checked At */
+            checked_at: string | null;
+            /** Explanation */
+            explanation: string | null;
+            /** Differences */
+            differences: components["schemas"]["Difference"][];
+            /** Missing */
+            missing: components["schemas"]["NoReply"][];
+            /** Retracted */
+            retracted: boolean | null;
+            real: components["schemas"]["Details"] | null;
+            /** Abstract */
+            abstract: string | null;
+            /** Open Copy */
+            open_copy: string | null;
+        };
+        /** ReferenceText */
+        ReferenceText: {
+            details: components["schemas"]["Details"];
+            /**
+             * Objective Ids
+             * @default []
+             */
+            objective_ids: string[];
+            /** Region */
+            region?: ("global" | "africa" | "east_africa" | "tanzania") | null;
         };
         /** Rejected */
         Rejected: {
@@ -3320,6 +4566,55 @@ export interface components {
              */
             created_at: string;
         };
+        /** RoleNeeded */
+        RoleNeeded: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "outcome" | "exposure" | "covariate" | "group" | "time" | "event";
+            /** Least */
+            least: number;
+            /** Most */
+            most: number;
+        };
+        /** RuleBook */
+        RuleBook: {
+            school: components["schemas"]["SchoolShown"] | null;
+            /** Version */
+            version: string | null;
+            /** Rules */
+            rules: components["schemas"]["WrittenRule"][];
+            draft: components["schemas"]["DraftShown"] | null;
+            /** Versions */
+            versions: components["schemas"]["PublishedVersion"][];
+            /** Projects */
+            projects: number;
+        };
+        /** RuleBookLine */
+        RuleBookLine: {
+            school: components["schemas"]["SchoolShown"] | null;
+            /** Version */
+            version: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Has Draft */
+            has_draft: boolean;
+        };
+        /** RuleBookList */
+        RuleBookList: {
+            /** Items */
+            items: components["schemas"]["RuleBookLine"][];
+        };
+        /** RuleChange */
+        RuleChange: {
+            /** Key */
+            key: string;
+            /** Applies To */
+            applies_to: string;
+            old: components["schemas"]["WrittenRule"] | null;
+            new: components["schemas"]["WrittenRule"] | null;
+        };
         /**
          * RuleShown
          * @description One rule in force, where it comes from, and what it took the place of.
@@ -3399,6 +4694,94 @@ export interface components {
              * @default false
              */
             unsure: boolean;
+            cite?: components["schemas"]["Cite"] | null;
+        };
+        /** SampleSizeAsked */
+        SampleSizeAsked: {
+            /** Ask */
+            ask: components["schemas"]["OneProportion"] | components["schemas"]["OneMean"] | components["schemas"]["TwoProportions"] | components["schemas"]["TwoMeans"] | components["schemas"]["CaseControl"] | components["schemas"]["Cohort"] | components["schemas"]["Survival"];
+        };
+        /** SampleSizeKept */
+        SampleSizeKept: {
+            /** Ask */
+            ask: components["schemas"]["OneProportion"] | components["schemas"]["OneMean"] | components["schemas"]["TwoProportions"] | components["schemas"]["TwoMeans"] | components["schemas"]["CaseControl"] | components["schemas"]["Cohort"] | components["schemas"]["Survival"];
+            /** Source */
+            source: string;
+            /** Reference Id */
+            reference_id?: string | null;
+            /**
+             * Reasons
+             * @default {}
+             */
+            reasons: {
+                [key: string]: string;
+            };
+        };
+        /** SampleSizeShown */
+        SampleSizeShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** Asked */
+            asked: {
+                [key: string]: unknown;
+            };
+            calculation: components["schemas"]["Calculation"];
+            /** Source */
+            source: string;
+            /** Reference Id */
+            reference_id: string | null;
+        };
+        /** SampleSizes */
+        SampleSizes: {
+            /** Items */
+            items: components["schemas"]["SampleSizeShown"][];
+            /** Saturation */
+            saturation: components["schemas"]["Saturation"][];
+        };
+        /**
+         * Saturation
+         * @description What studies found, for interviews and group talks. It is guidance and not a formula.
+         */
+        Saturation: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "interviews" | "focus_groups";
+            /** Least */
+            least: number;
+            /** Most */
+            most: number;
+            /**
+             * Advice
+             * @default These numbers come from studies of people who are much alike, with a narrow aim. Plan for more if yours differ, or for each group that you want to compare. Stop when new talks bring no new ideas, and write down how you saw that.
+             */
+            advice: string;
+            /**
+             * Source
+             * @default Hennink, M., & Kaiser, B. N. (2022). Sample sizes for saturation in qualitative research: A systematic review of empirical tests. Social Science & Medicine, 292, 114523.
+             */
+            source: string;
+            /**
+             * Doi
+             * @default 10.1016/j.socscimed.2021.114523
+             */
+            doi: string;
+        };
+        /** SaveDraft */
+        SaveDraft: {
+            /** Rules */
+            rules: components["schemas"]["WrittenRule"][];
+            /** Replaces */
+            replaces?: string | null;
         };
         /**
          * SavedFigure
@@ -3499,6 +4882,19 @@ export interface components {
             sheet_of: string | null;
             /** Changed Since */
             changed_since: boolean;
+        };
+        /** Search */
+        Search: {
+            /** About */
+            about: string;
+        };
+        /**
+         * SectionCites
+         * @description Every citation of one section, in order, as the person has it on the screen now.
+         */
+        SectionCites: {
+            /** Cites */
+            cites: components["schemas"]["Cite"][];
         };
         /**
          * SectionLine
@@ -3630,6 +5026,28 @@ export interface components {
              */
             locale: "en" | "sw";
         };
+        /** SourceSays */
+        SourceSays: {
+            /**
+             * Reference Id
+             * Format: uuid
+             */
+            reference_id: string;
+            /** Title */
+            title: string;
+            /** Verdict */
+            verdict: ("supported" | "partly_supported" | "not_supported" | "no_full_text") | null;
+            /** Explanation */
+            explanation: string | null;
+            /** Passage */
+            passage: string | null;
+            /** Page */
+            page: string | null;
+            /** Read From */
+            read_from: ("abstract" | "full_text") | null;
+            /** Warning */
+            warning: string | null;
+        };
         /**
          * Split
          * @description A paragraph that is really a heading. What follows it becomes the new section.
@@ -3639,6 +5057,128 @@ export interface components {
             at: number;
             /** Level */
             level: number;
+        };
+        /** Step */
+        Step: {
+            /** What */
+            what: string;
+            /** Working */
+            working: string;
+            /** Result */
+            result: number;
+        };
+        /** StepShown */
+        StepShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Row Version */
+            row_version: number;
+            /** Position */
+            position: number;
+            /**
+             * Objective Id
+             * Format: uuid
+             */
+            objective_id: string;
+            /** Question Id */
+            question_id: string | null;
+            /** Hypothesis Id */
+            hypothesis_id: string | null;
+            /** Method */
+            method: string;
+            /** Method Name */
+            method_name: string;
+            /** Backup Method */
+            backup_method: string | null;
+            /** Backup Name */
+            backup_name: string | null;
+            /** Groups */
+            groups: number | null;
+            /** Assumptions */
+            assumptions: string[];
+            /** Rationale */
+            rationale: string;
+            /** Is Exploratory */
+            is_exploratory: boolean;
+            /** Variables */
+            variables: components["schemas"]["StepVariableShown"][];
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+        };
+        /** StepText */
+        StepText: {
+            /**
+             * Objective Id
+             * Format: uuid
+             */
+            objective_id: string;
+            /** Question Id */
+            question_id?: string | null;
+            /** Hypothesis Id */
+            hypothesis_id?: string | null;
+            /** Method */
+            method: string;
+            /** Backup Method */
+            backup_method?: string | null;
+            /** Groups */
+            groups?: number | null;
+            /** Rationale */
+            rationale: string;
+            /**
+             * Variables
+             * @default []
+             */
+            variables: components["schemas"]["StepVariableIn"][];
+        };
+        /** StepVariableIn */
+        StepVariableIn: {
+            /**
+             * Variable Id
+             * Format: uuid
+             */
+            variable_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "outcome" | "exposure" | "covariate" | "group" | "time" | "event";
+        };
+        /** StepVariableShown */
+        StepVariableShown: {
+            /**
+             * Variable Id
+             * Format: uuid
+             */
+            variable_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "outcome" | "exposure" | "covariate" | "group" | "time" | "event";
+        };
+        /**
+         * Suggested
+         * @description Nothing in `method` if the variables do not say enough yet.
+         */
+        Suggested: {
+            /** Method */
+            method: string | null;
+            /** Method Name */
+            method_name: string | null;
+            /** Why */
+            why: string;
+            /** Backup Method */
+            backup_method: string | null;
+            /** Assumptions */
+            assumptions: string[];
         };
         /** Summary */
         Summary: {
@@ -3658,6 +5198,44 @@ export interface components {
             ai_near_limit: boolean;
             /** Ai Limit Usd */
             ai_limit_usd: number;
+        };
+        /** Survival */
+        Survival: {
+            /**
+             * Confidence
+             * @default 0.95
+             */
+            confidence: number;
+            /** Design Effect */
+            design_effect?: number | null;
+            /** Cluster Size */
+            cluster_size?: number | null;
+            /** Cluster Likeness */
+            cluster_likeness?: number | null;
+            /**
+             * Non Response
+             * @default 0
+             */
+            non_response: number;
+            /**
+             * Power
+             * @default 0.8
+             */
+            power: number;
+            /**
+             * Ratio
+             * @default 1
+             */
+            ratio: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "survival";
+            /** Hazard Ratio */
+            hazard_ratio: number;
+            /** Event Part */
+            event_part: number;
         };
         /**
          * Switches
@@ -3774,6 +5352,84 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** TwoMeans */
+        TwoMeans: {
+            /**
+             * Confidence
+             * @default 0.95
+             */
+            confidence: number;
+            /** Design Effect */
+            design_effect?: number | null;
+            /** Cluster Size */
+            cluster_size?: number | null;
+            /** Cluster Likeness */
+            cluster_likeness?: number | null;
+            /**
+             * Non Response
+             * @default 0
+             */
+            non_response: number;
+            /**
+             * Power
+             * @default 0.8
+             */
+            power: number;
+            /**
+             * Ratio
+             * @default 1
+             */
+            ratio: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "two_means";
+            /** Difference */
+            difference: number;
+            /** First Deviation */
+            first_deviation: number;
+            /** Second Deviation */
+            second_deviation: number;
+        };
+        /** TwoProportions */
+        TwoProportions: {
+            /**
+             * Confidence
+             * @default 0.95
+             */
+            confidence: number;
+            /** Design Effect */
+            design_effect?: number | null;
+            /** Cluster Size */
+            cluster_size?: number | null;
+            /** Cluster Likeness */
+            cluster_likeness?: number | null;
+            /**
+             * Non Response
+             * @default 0
+             */
+            non_response: number;
+            /**
+             * Power
+             * @default 0.8
+             */
+            power: number;
+            /**
+             * Ratio
+             * @default 1
+             */
+            ratio: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "two_proportions";
+            /** First */
+            first: number;
+            /** Second */
+            second: number;
+        };
         /** TwoStepStart */
         TwoStepStart: {
             /** Secret */
@@ -3829,6 +5485,183 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        Words: string;
+        /**
+         * Work
+         * @description A source as the suppliers know it.
+         */
+        Work: {
+            /**
+             * Type
+             * @default article
+             * @enum {string}
+             */
+            type: "article" | "book" | "chapter" | "thesis" | "report" | "web" | "conference" | "dataset" | "other";
+            /** Title */
+            title: string;
+            /**
+             * Authors
+             * @default []
+             */
+            authors: components["schemas"]["Author"][];
+            /**
+             * Editors
+             * @default []
+             */
+            editors: components["schemas"]["Author"][];
+            /** Year */
+            year?: number | null;
+            /** Month */
+            month?: number | null;
+            /** Day */
+            day?: number | null;
+            /** Last Day */
+            last_day?: number | null;
+            /**
+             * Venue
+             * @default
+             */
+            venue: string;
+            /**
+             * Venue Short
+             * @default
+             */
+            venue_short: string;
+            /**
+             * Volume
+             * @default
+             */
+            volume: string;
+            /**
+             * Issue
+             * @default
+             */
+            issue: string;
+            /**
+             * Pages
+             * @default
+             */
+            pages: string;
+            /**
+             * Article Number
+             * @default
+             */
+            article_number: string;
+            /** Edition */
+            edition?: number | null;
+            /**
+             * Publisher
+             * @default
+             */
+            publisher: string;
+            /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
+             * Number
+             * @default
+             */
+            number: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Event
+             * @default
+             */
+            event: string;
+            /**
+             * Event Place
+             * @default
+             */
+            event_place: string;
+            /**
+             * Doi
+             * @default
+             */
+            doi: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /** Accessed */
+            accessed?: string | null;
+            /** Abstract */
+            abstract?: string | null;
+            /** Open Copy */
+            open_copy?: string | null;
+            /** Retracted */
+            retracted?: boolean | null;
+            /**
+             * Countries
+             * @default []
+             */
+            countries: string[];
+            /**
+             * Records
+             * @default {}
+             */
+            records: {
+                [key: string]: string;
+            };
+            /**
+             * Sources
+             * @default {}
+             */
+            sources: {
+                [key: string]: "openalex" | "crossref" | "semantic_scholar";
+            };
+        };
+        /** Written */
+        Written: {
+            /** Text */
+            text: string;
+        };
+        /** WrittenAdded */
+        WrittenAdded: {
+            /** Added */
+            added: number;
+            /** Already */
+            already: number;
+            /** Unreadable */
+            unreadable: string[];
+        };
+        /**
+         * WrittenRule
+         * @description One rule as the Rulebook keeps it, with its proof.
+         */
+        WrittenRule: {
+            /** Key */
+            key: string;
+            /**
+             * Applies To
+             * @enum {string}
+             */
+            applies_to: "all" | "proposal" | "dissertation" | "undergraduate" | "masters" | "phd";
+            /** Value */
+            value: unknown;
+            /** Source Url */
+            source_url?: string | null;
+            source_page?: components["schemas"]["Words"] | null;
+            source_words?: components["schemas"]["Words"] | null;
+            /** Document Year */
+            document_year?: number | null;
+            /**
+             * Checked On
+             * Format: date
+             */
+            checked_on: string;
+        };
+        /** WrittenRules */
+        WrittenRules: {
+            /** Rules */
+            rules: components["schemas"]["WrittenRule"][];
         };
         /** LinkShown */
         modules__documents__file_schemas__LinkShown: {
@@ -6799,6 +8632,966 @@ export interface operations {
             };
         };
     };
+    methods_api_v1_projects__project_id__analysis_methods_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodShown"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_api_v1_projects__project_id__analysis_methods_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggested"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_api_v1_projects__project_id__analysis_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plans"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_api_v1_projects__project_id__analysis_plans_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_api_v1_projects__project_id__analysis_plans__plan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_api_v1_projects__project_id__analysis_plans__plan_id__put: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": number;
+            };
+            path: {
+                plan_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_step_api_v1_projects__project_id__analysis_plans__plan_id__steps_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                plan_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_step_api_v1_projects__project_id__analysis_plans__plan_id__steps__step_id__put: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": number;
+            };
+            path: {
+                plan_id: string;
+                step_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_step_api_v1_projects__project_id__analysis_plans__plan_id__steps__step_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                step_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lock_api_v1_projects__project_id__analysis_plans__plan_id__lock_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": number;
+            };
+            path: {
+                plan_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lock"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sizes_kept_api_v1_projects__project_id__sample_size_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleSizes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_size_api_v1_projects__project_id__sample_size_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleSizeKept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleSizeShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calculate_api_v1_projects__project_id__sample_size_calculate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleSizeAsked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Calculation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_api_v1_projects__project_id__references_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Library"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_v1_projects__project_id__references_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewReference"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_projects__project_id__references_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Search"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_written_api_v1_projects__project_id__references_written_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Written"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_api_v1_projects__project_id__references__reference_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_projects__project_id__references__reference_id__put: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": number;
+            };
+            path: {
+                reference_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_projects__project_id__references__reference_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_v1_projects__project_id__references__reference_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_real_api_v1_projects__project_id__references__reference_id__take_real_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    have_it_api_v1_projects__project_id__references__reference_id__held_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Held"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_claim_api_v1_projects__project_id__documents__document_id__claims_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Claims"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_of_api_v1_projects__project_id__documents__document_id__sections__section_id__citations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                section_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionCites"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitesShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_claims_api_v1_projects__project_id__documents__document_id__claims_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Claims"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parts_api_v1_projects__project_id__drafts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftPartShown"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_api_v1_projects__project_id__documents__document_id__sections__section_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                section_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskedFor"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     every_login_api_v1_hq_logins_get: {
         parameters: {
             query?: {
@@ -7865,6 +10658,223 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Engine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_book_api_v1_hq_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBookList"];
+                };
+            };
+        };
+    };
+    one_book_api_v1_hq_rules__whose__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                whose: "common" | string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    one_version_api_v1_hq_rule_versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenRules"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_school_api_v1_hq_schools_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSchool"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_draft_api_v1_hq_rules__whose__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                whose: "common" | string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_draft_api_v1_hq_rules__whose__draft__draft_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                whose: "common" | string;
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_hq_rules__whose__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                whose: "common" | string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
                 };
             };
             /** @description Validation Error */

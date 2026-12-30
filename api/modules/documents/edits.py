@@ -70,6 +70,20 @@ def _staying(before: Sequence[str], after: Sequence[str]) -> dict[int, int]:
     return out
 
 
+def _whole_cites(styles: Sequence[Run], places: Sequence[int | None]) -> set[str]:
+    """The citations whose words all stay, in one piece. A bracket of one is not a citation."""
+    before: dict[str, list[int]] = {}
+    for n, run in enumerate(styles):
+        if run.cite:
+            before.setdefault(run.cite.id, []).append(n)
+    out: set[str] = set()
+    for id, old in before.items():
+        at = places.index(old[0]) if old[0] in places else -1
+        if at >= 0 and list(places[at : at + len(old)]) == old:
+            out.add(id)
+    return out
+
+
 def reword(old: Paragraph, text: str) -> Paragraph:
     """New words in an old paragraph. What stays the same keeps its bold, italics and so on."""
     styles = [run for run in old.runs for _ in run.text]
@@ -82,12 +96,20 @@ def reword(old: Paragraph, text: str) -> Paragraph:
     plain = Run(text="")
     stays = _staying(before, after)
     letters: list[tuple[str, Run]] = []
+    places: list[int | None] = []
+    """Where each letter stood before."""
     for n, piece in enumerate(after):
         for k, letter in enumerate(piece):
-            letters.append((letter, styles[starts[stays[n]] + k] if n in stays else plain))
+            place = starts[stays[n]] + k if n in stays else None
+            places.append(place)
+            letters.append((letter, plain if place is None else styles[place]))
+    whole = _whole_cites(styles, places)
 
     def look(pair: tuple[str, Run]) -> dict[str, object]:
-        return pair[1].model_dump(exclude={"text", "unsure"})
+        kept: dict[str, object] = pair[1].model_dump(exclude={"text", "unsure"})
+        if pair[1].cite and pair[1].cite.id not in whole:
+            kept["cite"] = None
+        return kept
 
     runs = [
         Run.model_validate({**style, "text": "".join(letter for letter, _ in some)})

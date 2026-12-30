@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
-import type { Block, Cell, Figure, Paragraph, Run, Table } from '@/lib/blocks';
-import { sameBlock } from '@/lib/blocks';
+import type { Block, Cell, Cite, Figure, Paragraph, Run, Table } from '@/lib/blocks';
+import { print, sameBlock } from '@/lib/blocks';
 
 /**
  * Between our blocks and the editor's document.
@@ -37,7 +37,7 @@ export function toNode(block: Block): JSONContent {
   switch (block.kind) {
     case 'paragraph': {
       const { layout, marker } = block;
-      const content = block.runs.flatMap(inline);
+      const content = withCites(block.runs);
       return {
         type: 'paragraph',
         attrs: { ...attrs, layout: layout ?? 'normal', marker: marker ?? null },
@@ -101,6 +101,31 @@ function fromNode(node: JSONContent): Block {
 
 // Words
 
+/** Stands for a citation until BRAINS has said how the university writes it. */
+export const UNSTYLED = '[\u2026]';
+
+export const citeNode = (cite: Cite, runs = [{ text: UNSTYLED }] as Run[]): JSONContent => ({
+  type: 'cite',
+  attrs: { cite, runs },
+});
+
+/** A citation is one thing in the editor, however many runs its words have. */
+function withCites(runs: Run[]): JSONContent[] {
+  const out: JSONContent[] = [];
+  let open: { cite: Cite; runs: Run[] } | undefined;
+  for (const run of runs) {
+    if (!run.cite) {
+      open = undefined;
+      out.push(...inline(run));
+    } else if (open && print(open.cite) === print(run.cite)) open.runs.push(run);
+    else {
+      open = { cite: run.cite, runs: [run] };
+      out.push(citeNode(open.cite, open.runs));
+    }
+  }
+  return out;
+}
+
 function inline(run: Run): JSONContent[] {
   const marks = MARKS.filter((name) => run[name]).map((type) => ({ type }));
   return plain(run.text).map((node) => (marks.length ? { ...node, marks } : node));
@@ -121,10 +146,19 @@ const lettersOf = (nodes?: JSONContent[]) => (nodes ?? []).map(letters).join('')
 function runsOf(nodes: JSONContent[] = []): Run[] {
   const runs: Run[] = [];
   for (const node of nodes) {
+    if (node.type === 'cite') {
+      const { cite, runs: own } = node.attrs as { cite: Cite; runs: Run[] };
+      for (const run of own) {
+        const look = Object.fromEntries(MARKS.map((name) => [name, run[name] ?? false]));
+        runs.push({ text: run.text, ...look, cite } as Run);
+      }
+      continue;
+    }
     const on = new Set(node.marks?.map((mark) => mark.type));
     const look = Object.fromEntries(MARKS.map((name) => [name, on.has(name)]));
     const last = runs.at(-1);
-    if (last && MARKS.every((name) => last[name] === look[name])) last.text += letters(node);
+    if (last && !last.cite && MARKS.every((name) => last[name] === look[name]))
+      last.text += letters(node);
     else runs.push({ text: letters(node), ...look } as Run);
   }
   return runs;

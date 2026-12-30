@@ -14,6 +14,8 @@ from modules.exports.service import make as make  # Registers its job.
 from modules.hq import purge as purge  # Registers its job.
 from modules.mock_exam.service import start as start  # Registers its job.
 from modules.projects import models as models  # Files and jobs link to its table.
+from modules.references import claims as claims  # Registers its job.
+from modules.reports import drafting as drafting  # Registers its job.
 from modules.rule_pack.models import School as School  # A project links to its table.
 
 set_up_logs()

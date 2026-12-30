@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import {
+  addSource,
   api,
   documentOf,
   enlist,
@@ -94,6 +95,7 @@ test('@alone every part of HQ is sound, by keyboard too', async ({ browser: _ },
     '/tips': 'Tips',
     '/announcements': 'Broadcast',
     '/support': 'Support',
+    '/rulebook': 'Rulebook',
     '/supply': 'Supply',
     '/engine': 'Engine room',
     '/logbook': 'Logbook',
@@ -280,17 +282,19 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
 }, info) => {
   test.setTimeout(300_000);
   const email = newEmail('looked-at');
-  let [document_, solution] = ['', ''];
+  let [document_, solution, source] = ['', '', ''];
   await visitor(async (theirs) => {
     await enlist(theirs, email, 'Neema Mfano');
     const project = await newProject(theirs, 'Rain in Kondoa');
     const { place, sections } = await newDocument(theirs, project, 'Introduction', 'Methods');
     const at = `${place}/sections/${sections[0]}`;
     const { row_version } = await api(theirs, 'GET', at);
+    source = (await addSource(theirs, project)).id;
+    const cite = { id: 'c1', sources: [{ reference_id: source }] };
     const blocks = [
-      'Rain fills the invented wells.',
-      'To describe water use in the invented villages.',
-    ].map((text) => ({ kind: 'paragraph', runs: [{ text }] }));
+      [{ text: 'Rain fills the invented wells ' }, { text: '(Komba, 2020)', cite }, { text: '.' }],
+      [{ text: 'To describe water use in the invented villages.' }],
+    ].map((runs) => ({ kind: 'paragraph', runs }));
     await api(theirs, 'PUT', at, { heading: 'Introduction', level: 1, blocks }, row_version);
     await api(theirs, 'POST', `${place}/versions`, { label: 'For the supervisor' });
     await api(theirs, 'POST', `${place}/exports`);
@@ -335,7 +339,7 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
 
   const document = page.getByRole('link', { name: /My proposal/ });
   await document.click();
-  await expect(page.getByText('Rain fills the invented wells.')).toBeVisible();
+  await expect(page.getByText('Rain fills the invented wells (Komba, 2020).')).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await page.getByRole('button', { name: 'Methods' }).click();
   await page.keyboard.press('Control+S');
@@ -372,6 +376,9 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
     'mock-exam': 'Practice score, not a university mark',
     feedback: 'Count the wells.',
     structure: 'Gaps',
+    references: 'Dry wells in Dodoma after five years',
+    [`references?source=${source}`]: 'Is this source real?',
+    [`claims?document=${document_}`]: 'Rain fills the invented wells.',
   };
   const change =
     /recon|check|solution|resolve|reopen|approve|adjust|reject|undo|edit|add|remove|prepare|extract|start|mark|save|right/i;
@@ -423,7 +430,7 @@ test('@alone tips, a message to everyone, and help', async ({ browser: _ }, info
   await page.getByRole('button', { name: 'Add a tip' }).click();
   await page.getByRole('button', { name: 'Save tip' }).click();
   await expect(problem(page).first()).toContainText('Write the tip in English.');
-  await expect(page.getByLabel('Place in the list')).toHaveValue('10');
+  await expect(page.getByLabel('Place in the list')).toHaveValue('11');
   await page.getByLabel('Tip in English').fill('Drink water while you write.');
   await bothSizes(page, 'tip', (f) => info.outputPath(f));
   await page.getByRole('button', { name: 'Save tip' }).click();
@@ -636,4 +643,57 @@ test('@alone HQ closes after half an hour, on the page that is open', async () =
   await page.getByLabel('Security code').fill(owner.recovery);
   await page.getByRole('button', { name: /Open HQ/ }).click();
   await expect(page.getByRole('heading', { name: 'Engine room' })).toBeVisible();
+});
+
+test('@alone a university is added, and its rules are prepared and published', async ({
+  browser: _,
+}, info) => {
+  await open('/rulebook', 'Rulebook');
+  await page.getByRole('button', { name: /Add a university/ }).click();
+  await page.getByRole('button', { name: 'Add it' }).click();
+  await expect(problem(page)).toContainText('Write the full name.');
+  await page.getByLabel('Full name').fill('Mfano University of Tests');
+  await page.getByLabel('Short name').fill('MUT');
+  await page.getByRole('button', { name: 'Add it' }).click();
+  await expect(page.getByText('Mfano University of Tests is added.')).toBeFocused();
+  await page.getByRole('link', { name: /Mfano University of Tests/ }).click();
+  await expect(page.getByRole('heading', { name: 'Mfano University of Tests' })).toBeVisible();
+  await expect(page.getByText('Nothing published yet.')).toBeVisible();
+
+  // Without its proof, a rule can wait in the draft but not be published.
+  await page.getByRole('button', { name: /Start a draft/ }).click();
+  await page.getByRole('button', { name: 'Add a rule' }).click();
+  await page.getByLabel('Rule', { exact: true }).selectOption('Left margin');
+  await page.getByLabel('Value').fill('3,5');
+  await page.getByRole('button', { name: 'Put it in the draft' }).click();
+  await expect(page.getByText('The draft is saved.')).toBeFocused();
+  await expect(page.getByText(/Left margin · All work: add the link/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Put these rules in force/ })).toHaveCount(0);
+  await bothSizes(page, 'rulebook-draft', (f) => info.outputPath(f));
+
+  await page.getByRole('button', { name: 'Edit: Left margin · All work' }).click();
+  await page.getByLabel('Link to the document').fill('https://example.com/rules.pdf');
+  await page.getByLabel('Page or section').fill('Page 12');
+  await page.getByLabel('The exact words').fill('The left margin shall be 3.5 cm.');
+  await bothSizes(page, 'rulebook-rule', (f) => info.outputPath(f));
+  await page.getByRole('button', { name: 'Put it in the draft' }).click();
+  await expect(page.getByText('Put right before publishing:')).toHaveCount(0);
+  await page.getByRole('button', { name: /Put these rules in force/ }).click();
+  await confirm('Publish');
+  await expect(page.getByText('The new rules are in force.')).toBeFocused();
+  await expect(page.getByText('“The left margin shall be 3.5 cm.”')).toBeVisible();
+  await bothSizes(page, 'rulebook-published', (f) => info.outputPath(f));
+
+  // A researcher can choose it now, and an admin's step stands in the Logbook.
+  await visitor(async (theirs) => {
+    await enlist(theirs, newEmail('chooser'), 'Neema Mfano');
+    const project = await newProject(theirs);
+    await theirs.goto(`/projects/${project}/rules`);
+    await theirs
+      .getByLabel('Your university')
+      .selectOption({ label: 'Mfano University of Tests (MUT)' });
+    await expect(theirs.getByText('3.5 cm').first()).toBeVisible();
+  });
+  await open('/logbook', 'Logbook');
+  await expect(page.getByText('Published university rules').first()).toBeVisible();
 });

@@ -59,11 +59,12 @@ venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
-testpaths = ["ai", "core", "modules", "sandbox", "test_routes.py"]
+testpaths = ["ai", "core", "modules", "sandbox", "test_*.py"]
 pythonpath = [".", "sandbox"]
 # Without importlib, pytest puts core/ first, and then "sandbox" means core/sandbox.py.
 addopts = "-q --strict-markers --import-mode=importlib"
 markers = [
     "sandbox: needs Docker, the brains-sandbox image and its virus list. Some need the database too",
     "database: needs the test Postgres",
+    "suppliers: asks OpenAlex, Crossref and Semantic Scholar. Never runs by itself",
 ]

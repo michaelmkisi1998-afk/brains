@@ -185,3 +185,9 @@
 .paper figure[data-placeholder].is-empty::before {
   content: none;
 }
+/* A citation is one thing, so it looks like something to open and not like words to type in. */
+.paper .ProseMirror [data-cite] {
+  cursor: pointer;
+  text-decoration: underline 1px var(--color-intel-dark);
+  text-underline-offset: 4px;
+}

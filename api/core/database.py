@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from functools import lru_cache
+from threading import Lock
 from uuid import UUID
 
 from sqlalchemy import Engine, MetaData, Text, create_engine, text
@@ -28,11 +29,23 @@ class Base(DeclarativeBase):
     )
 
 
+_last = 0
+_one_at_a_time = Lock()
+
+
 def new_id() -> UUID:
-    """UUIDv7: sorts by time, and can be made without the database."""
-    value = (time.time_ns() // 1_000_000) << 80 | int.from_bytes(os.urandom(10))
-    value = value & ~(0xF << 76) | 7 << 76
-    return UUID(int=value & ~(0b11 << 62) | 0b10 << 62)
+    """UUIDv7: sorts by time, and can be made without the database.
+
+    The clock may stand still for some milliseconds, so each ID is also later than the one before
+    it from this program. Lists that are sorted by ID then keep the order they were made in.
+    """
+    global _last
+    with _one_at_a_time:
+        # 48 bits of milliseconds and 12 of their parts.
+        _last = max(time.time_ns() * 4096 // 1_000_000, _last + 1)
+        now = _last
+    chance = int.from_bytes(os.urandom(8)) >> 2
+    return UUID(int=(now >> 12) << 80 | 7 << 76 | (now & 0xFFF) << 64 | 0b10 << 62 | chance)
 
 
 @lru_cache

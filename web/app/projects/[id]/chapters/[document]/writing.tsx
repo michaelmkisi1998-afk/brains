@@ -180,6 +180,7 @@ function Desk({
               key={current.id}
               id={current.id}
               project={project}
+              document={document.id}
               savers={savers}
               calls={calls}
               after={sections.at(-1)?.id ?? null}

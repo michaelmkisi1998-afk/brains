@@ -93,7 +93,7 @@ const programs = [
   start(
     python,
     [
-      ...['-m', 'uvicorn', 'main:app', '--port', '8011', '--no-access-log'],
+      ...['-m', 'uvicorn', 'browser_for_tests:site', '--port', '8011', '--no-access-log'],
       // Longer than the site keeps a connection, or it would ask on one that is just closing.
       ...['--log-level', 'warning', '--timeout-keep-alive', '75'],
     ],
@@ -103,7 +103,7 @@ const programs = [
     start(
       python,
       [
-        ...['-m', 'celery', '-A', 'worker', 'worker', '-P', 'solo', '-l', 'ERROR'],
+        ...['-m', 'celery', '-A', 'browser_for_tests', 'worker', '-P', 'solo', '-l', 'ERROR'],
         ...['-Q', queue, '-n', `test-${queue}@%h`],
       ],
       api,
