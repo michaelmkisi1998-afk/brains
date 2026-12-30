@@ -1,7 +1,9 @@
 import { Editor } from '@tiptap/core';
 import { afterEach, expect, test } from 'vitest';
-import type { Block, Cell, Paragraph, Run, Table } from '@/lib/blocks';
-import { toBlocks, toDoc } from './convert';
+import type { Block, Cell, Cite, Paragraph, Run, Table } from '@/lib/blocks';
+import { sameBlock } from '@/lib/blocks';
+import { chosenCite, citesIn } from './cite-node';
+import { citeNode, toBlocks, toDoc, UNSTYLED } from './convert';
 import { extensions } from './schema';
 
 let editor: Editor | undefined;
@@ -52,7 +54,47 @@ const table = (rows: Cell[][], columns: number, more: Partial<Table> = {}): Tabl
   ...more,
 });
 
+const [DRY, PUMPS] = [
+  '0193f1c2-0000-7000-8000-000000000001',
+  '0193f1c2-0000-7000-8000-000000000002',
+];
+const cite = (id: string, more: Partial<Cite> = {}): Cite => ({
+  id,
+  sources: [{ reference_id: DRY as string, locator: '' }],
+  narrative: false,
+  ...more,
+});
+const two = cite('c-2', {
+  sources: [
+    { reference_id: DRY as string, locator: 'p. 23' },
+    { reference_id: PUMPS as string, locator: '' },
+  ],
+  narrative: true,
+});
+const cited = [
+  run('Wells fail '),
+  run('(Komba, 2020)', { cite: cite('c-1') }),
+  run(', and so do pumps ('),
+  run('Otieno ', { cite: two }),
+  run('et al.', { cite: two, italic: true }),
+  run('7', { cite: two, raised: true }),
+  run(').'),
+];
+
 const EVERY: [string, Block[]][] = [
+  ['citations, with their names, places and looks', [line('', { runs: cited })]],
+  [
+    'two citations side by side, and one as BRAINS sends it',
+    [
+      line('', {
+        runs: [
+          run('(1)', { cite: cite('a') }),
+          run('(2)', { cite: cite('b') }),
+          run('.', { cite: null }),
+        ],
+      }),
+    ],
+  ],
   ['nothing', []],
   ['an empty paragraph', [line('')]],
   ['a paragraph with no runs', [line('', { runs: [] })]],
@@ -118,7 +160,7 @@ const EVERY: [string, Block[]][] = [
   ],
   [
     'contents lists',
-    (['headings', 'tables', 'figures'] as const).map((of) => ({
+    (['headings', 'tables', 'figures', 'references'] as const).map((of) => ({
       kind: 'contents',
       of,
       page: 3,
@@ -238,4 +280,87 @@ test('changing a table with places left out fills them, so that BRAINS accepts i
   const [now4] = now() as Table[];
   expect(now4?.columns).toBe(4);
   expect(now4?.rows.map((row) => row.length)).toEqual([4, 4, 3]);
+});
+
+test('typing around citations leaves every one of them whole, with its source', () => {
+  const e = open([line('', { runs: cited })]);
+  e.commands.insertContentAt(1, 'Many ');
+  e.commands.insertContentAt(e.state.doc.content.size - 1, ' Here too.');
+  const [, second] = citesIn(e.state.doc);
+  e.commands.insertContentAt((second?.at ?? 0) + 1, 'x');
+  const after = structuredClone(cited);
+  after[0] = run('Many Wells fail ');
+  after[6] = run('x). Here too.');
+  expect(now()).toStrictEqual([line('', { runs: after })]);
+});
+
+test('the words of a citation cannot be typed in, and it goes only as a whole', () => {
+  const e = open([line('', { runs: cited })]);
+  const [first] = citesIn(e.state.doc);
+  const at = first?.at ?? 0;
+  e.commands.setNodeSelection(at);
+  expect(chosenCite(e.state)?.cite).toEqual(cite('c-1'));
+  const typed = e.view.someProp('handleTextInput', (f) =>
+    f(e.view, at, at + 1, 'z', () => e.state.tr),
+  );
+  expect(typed).toBe(true);
+  expect(now()[0]).toMatchObject({
+    runs: [cited[0], cited[1], { text: 'z, and so do pumps (' }, {}, {}, {}, {}],
+  });
+  e.commands.setNodeSelection(at);
+  e.commands.deleteSelection();
+  expect(citesIn(e.state.doc).map((one) => one.cite.id)).toEqual(['c-2']);
+});
+
+test('a new citation is kept before anybody has said how it looks', () => {
+  const e = open([line('Dry.')]);
+  e.commands.insertContentAt(4, citeNode(cite('new')));
+  expect(now()).toStrictEqual([
+    line('', { runs: [run('Dry'), run(UNSTYLED, { cite: cite('new') }), run('.')] }),
+  ]);
+});
+
+/** The browser stand-in has no clipboard, so the paste brings an event of its own. */
+const paste = (e: Editor, html: string) =>
+  e.view.pasteHTML(html, new Event('paste') as ClipboardEvent);
+const copied = (id: string, more = {}) =>
+  `<span data-cite='${JSON.stringify({ ...cite(id), ...more })}'>(Komba, 2020)</span>`;
+
+test('a citation that is moved keeps its name, and a copy gets a new one', () => {
+  const e = open([line('', { runs: [run('a'), run('(1)', { cite: cite('here') })] })]);
+  e.commands.setTextSelection(1);
+  paste(e, `<p>${copied('here')}${copied('moved')}</p>`);
+  const ids = citesIn(e.state.doc).map((one) => one.cite.id);
+  expect(ids).toHaveLength(3);
+  expect(new Set(ids).size).toBe(3);
+  expect(ids[0]).not.toBe('here');
+  expect(ids.slice(1)).toEqual(['moved', 'here']);
+});
+
+test('a citation in pasted text that BRAINS would refuse becomes ordinary words', () => {
+  const e = open([]);
+  paste(
+    e,
+    `<p>${copied('x', { sources: [] })}${copied('not a name')}<span data-cite="{">y</span></p>`,
+  );
+  expect(citesIn(e.state.doc)).toEqual([]);
+  expect(now()).toEqual([line('(Komba, 2020)(Komba, 2020)y')]);
+});
+
+test('a citation pasted into a table leaves its words there', () => {
+  const e = open([table([[cell('a')]], 1)]);
+  let at = 0;
+  e.state.doc.descendants((node, pos) => {
+    if (node.text === 'a') at = pos + 1;
+  });
+  e.commands.setTextSelection(at);
+  paste(e, copied('x'));
+  expect((now()[0] as Table).rows[0]?.[0]?.text).toBe('a(Komba, 2020)');
+});
+
+test('what the API fills in for a citation makes no difference', () => {
+  const short = { id: 'c', sources: [{ reference_id: DRY }] } as Cite;
+  const a = line('', { runs: [run('x', { cite: short }), run('y', { cite: null })] });
+  const b = line('', { runs: [run('x', { cite: cite('c') }), run('y')] });
+  expect(sameBlock(a, b)).toBe(true);
 });

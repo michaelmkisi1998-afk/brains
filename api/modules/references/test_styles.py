@@ -10,6 +10,7 @@ RULE    Worked out by hand from a rule in one of these, because there is no exam
 The APA's own site does not let programs read it, so Purdue's guide to the 7th edition stands in.
 Page ranges have the longer dash that the APA asks for, which Purdue's pages do not show."""
 
+import time
 from datetime import date
 from typing import Any
 
@@ -17,7 +18,7 @@ import pytest
 
 from modules.documents.schemas import Run
 from modules.references.schemas import Author, Details, Kind
-from modules.references.styles import Cited, Style, in_text, reference_list
+from modules.references.styles import Book, Cited, Style
 
 
 def people(names: str) -> list[Author]:
@@ -44,7 +45,7 @@ def shown(runs: list[Run]) -> str:
 
 
 def one(style: Style, details: Details) -> str:
-    return shown(reference_list(style, {"a": details}, ["a"])[0].runs)
+    return shown(Book(style, {"a": details}, ["a"]).listed()[0].runs)
 
 
 APA: list[tuple[Details, str]] = [
@@ -564,7 +565,7 @@ def test_a_seventh_author_is_the_first_to_be_left_out() -> None:
 def cite(style: Style, library: dict[str, Details], keys: str, narrative: bool = False) -> str:
     """Keys apart by spaces, each with a page behind a colon if there is one."""
     cited = [Cited(key=k.split(":")[0], locator=k.partition(":")[2]) for k in keys.split()]
-    return shown(in_text(style, library, list(library), cited, narrative))
+    return shown(Book(style, library, list(library)).in_text(cited, narrative))
 
 
 def article(who: str, year: int | None, title: str = "Water", **more: Any) -> Details:
@@ -605,7 +606,7 @@ def test_apa_same_author_and_year() -> None:
         "none1": article("Berndt, T. J.", None, "A first"),
         "other": article("Berndt, T. J.; Ally, H.", 2004, "An older idea"),
     }
-    lines = [(e.key, shown(e.runs)[:40]) for e in reference_list("apa", library, list(library))]
+    lines = [(e.key, shown(e.runs)[:40]) for e in Book("apa", library, list(library)).listed()]
     assert [key for key, _ in lines] == ["none1", "none2", "shifts", "three", "other"]
     assert lines[0][1].startswith("Berndt, T. J. (n.d.-a). A first")
     assert lines[2][1].startswith("Berndt, T. J. (2004a). Children's")
@@ -623,7 +624,7 @@ def test_apa_a_year_alone_stands_before_a_full_date() -> None:
         "march": source("web", "=WHO", 2020, "Bb", month=3, day=9),
         "year": source("web", "=WHO", 2020, "Cc"),
     }
-    listed = reference_list("apa", library, list(library))
+    listed = Book("apa", library, list(library)).listed()
     assert [e.key for e in listed] == ["year", "march", "may"]
     assert shown(listed[1].runs) == "WHO. (2020b, March 9). *Bb*."
 
@@ -675,7 +676,7 @@ def test_apa_order_of_the_list() -> None:
         "accent": article("\u00c1lvarez, B.", 2011),
         "title": article("", 2011, "The bridge"),
     }
-    order = [e.key for e in reference_list("apa", library, list(library))]
+    order = [e.key for e in Book("apa", library, list(library)).listed()]
     assert order == ["agnew", "south", "accent", "cap", "kum", "title", "none", "old", "new"]
 
 
@@ -683,7 +684,7 @@ def test_vancouver_numbers_follow_the_text() -> None:
     # ICMJE: "numbered consecutively in the order in which they are first mentioned in the text", in
     # "Arabic numerals in parentheses".
     library = {k: article(f"{k.title()}a, A", 2000) for k in "zyxwv"}
-    listed = reference_list("vancouver", library, ["z", "y", "z", "x", "w", "v"])
+    listed = Book("vancouver", library, ["z", "y", "z", "x", "w", "v"]).listed()
     assert [(e.number, e.key) for e in listed] == [(1, "z"), (2, "y"), (3, "x"), (4, "w"), (5, "v")]
     assert cite("vancouver", library, "z") == "(1)"
     assert cite("vancouver", library, "y z") == "(1,2)"
@@ -694,12 +695,26 @@ def test_vancouver_numbers_follow_the_text() -> None:
 
 def test_only_what_the_text_cites_is_listed() -> None:
     library = {"a": article("Aa, A.", 2000), "b": article("Bb, B.", 2001)}
-    assert [e.key for e in reference_list("apa", library, ["b"])] == ["b"]
-    assert reference_list("vancouver", library, []) == []
+    assert [e.key for e in Book("apa", library, ["b"]).listed()] == ["b"]
+    assert Book("vancouver", library, []).listed() == []
 
 
 def test_runs_are_what_documents_use_and_carry_no_web_marks() -> None:
     details = article("Mushi, J.", 2019, "Water <b>now</b>", venue="Water & Life", volume="4")
-    runs = reference_list("apa", {"a": details}, ["a"])[0].runs
+    runs = Book("apa", {"a": details}, ["a"]).listed()[0].runs
     assert all(isinstance(r, Run) for r in runs)
     assert [r.text for r in runs if r.italic] == ["Water & Life", "4"]
+
+
+def test_a_long_document_is_quick() -> None:
+    """300 sources and 300 citations, as in a whole dissertation. It took minutes once."""
+    names = ["Mushi, J", "Mushi, A", "Ally, H", "Komba, A", "Said, B"]
+    library = {
+        str(n): article("; ".join(names[n % 5 :] + names[: n % 5]), 2000 + n % 3, f"Water {n}")
+        for n in range(300)
+    }
+    began = time.monotonic()
+    book = Book("apa", library, list(library))
+    lines = [book.in_text([Cited(key=key)]) for key in library]
+    assert len({shown(line) for line in lines}) == 300, "Each has a name of its own"
+    assert time.monotonic() - began < 2

@@ -3,8 +3,10 @@ capital, only a person can tell."""
 
 import re
 import unicodedata
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from modules.references.lines import MONTHS, Line, address, initials, ordinal
 from modules.references.schemas import Author, Details
@@ -71,7 +73,10 @@ def _title_key(title: str) -> str:
     return _letters(re.sub(r"^\W*(the|an|a)\s+", "", title, flags=re.I))
 
 
-def _who(details: Details) -> tuple[tuple[str, str], ...]:
+Who = tuple[tuple[str, str], ...]
+
+
+def _who(details: Details) -> Who:
     makers = _makers(details)
     return tuple(map(_person, makers)) if makers else ((_title_key(details.title), ""),)
 
@@ -86,6 +91,13 @@ def _place(details: Details) -> tuple[object, ...]:
     return (_who(details), details.year or 0, _full_date(details), _title_key(details.title))
 
 
+def _alike(a: Who, b: Who) -> int:
+    """How many names are the same before the first that is not."""
+    return next(
+        (n for n, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b))
+    )
+
+
 @dataclass(frozen=True)
 class Label:
     """How one source is named in the text and dated in the list."""
@@ -98,23 +110,33 @@ class Label:
 
 
 class Apa:
-    """Knows all the cited sources, because what one is called depends on the others."""
+    """Knows all the cited sources, because what one is called depends on the others. Make one for
+    a whole document, not one for each citation."""
 
     def __init__(self, library: Mapping[str, Details]) -> None:
         self.library = library
         self.order = sorted(library, key=lambda k: (_place(library[k]), k))
+        self._at = {k: n for n, k in enumerate(self.order)}
+        self._same: defaultdict[tuple[Who, int | None], dict[str, int]] = defaultdict(dict)
+        """Sources of the same people and year, and the place of each among them."""
+        self._given: defaultdict[str, set[str]] = defaultdict(set)
+        """The initials that go with each family name of a first author."""
+        for key in self.order:
+            details = library[key]
+            same = self._same[_who(details), details.year]
+            same[key] = len(same)
+            if makers := _makers(details):
+                family, given = _person(makers[0])
+                self._given[family].add(given)
+        self._enough = self._names_needed()
         self.labels = {k: self._label(k) for k in self.order}
 
     def _year(self, key: str) -> str:
         mine = self.library[key]
-        same = [
-            k
-            for k in self.order
-            if (_who(self.library[k]), self.library[k].year) == (_who(mine), mine.year)
-        ]
+        same = self._same[_who(mine), mine.year]
         letter = ""
         if len(same) > 1:
-            at = same.index(key)
+            at = same[key]
             letter = (chr(96 + at // 26) if at >= 26 else "") + chr(97 + at % 26)
         if mine.year is None:
             return f"n.d.-{letter}" if letter else "n.d."
@@ -132,7 +154,7 @@ class Apa:
             first = _straight(makers[0])
         names = [first, *(a.family for a in makers[1:])]
         if len(names) > 2:
-            show = self._enough(mine)
+            show = self._enough[_who(mine), mine.year]
             if show < len(names) - 1:  # "et al." may not stand for one person only.
                 names = [*names[:show], "et al."]
         return Label(tuple(names), self._year(key))
@@ -140,23 +162,22 @@ class Apa:
     def _shared(self, author: Author) -> bool:
         """Another first author has the same family name, so initials keep the two apart."""
         family, given = _person(author)
-        others = (_makers(d)[0] for d in self.library.values() if _makers(d))
-        return any(_person(o)[0] == family and _person(o)[1] != given for o in others)
+        return bool(self._given[family] - {given})
 
-    def _enough(self, mine: Details) -> int:
-        """How many names tell this source from others of the same year."""
-        who, most = _who(mine), 1
-        for other in self.library.values():
-            theirs = _who(other)
-            if other.year != mine.year or theirs == who or len(theirs) < 3 or theirs[0] != who[0]:
-                continue
-            same = 0
-            for a, b in zip(who, theirs, strict=False):
-                if a != b:
-                    break
-                same += 1
-            most = max(most, same + 1)
-        return most
+    def _names_needed(self) -> dict[tuple[Who, int | None], int]:
+        """How many names tell the sources of three people or more from others of the same year."""
+        years: defaultdict[int | None, list[Who]] = defaultdict(list)
+        for who, year in self._same:
+            if len(who) > 2:
+                years[year].append(who)
+        out: dict[tuple[Who, int | None], int] = {}
+        for year, all_of_them in years.items():
+            # In this order, whoever is most alike stands next to it.
+            row = sorted(all_of_them)
+            alike = [0, *(_alike(a, b) for a, b in pairwise(row)), 0]
+            for n, who in enumerate(row):
+                out[who, year] = max(alike[n], alike[n + 1]) + 1
+        return out
 
     # In the text
 
@@ -173,7 +194,7 @@ class Apa:
             return line
         line.add("(")
         before: Label | None = None
-        in_order = sorted(cited, key=lambda c: self.order.index(c[0]))
+        in_order = sorted(cited, key=lambda c: self._at[c[0]])
         for n, (key, where) in enumerate(in_order):
             label = self.labels[key]
             if before and (before.names, before.title) == (label.names, label.title):

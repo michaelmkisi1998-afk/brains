@@ -1,6 +1,6 @@
 import { api, ask } from './api';
 import type { components } from './api-types';
-import { slim, type Text } from './blocks';
+import { type Cite, slim, type Text } from './blocks';
 import type { Section } from './saver';
 
 type S = components['schemas'];
@@ -33,6 +33,9 @@ export function documentApi(project: string, document: string) {
       const keepalive = leaving && JSON.stringify(body).length < 15_000;
       return ask(api.PUT(SECTION, { params: over(section, version), body, keepalive }));
     },
+    /** How these citations look in the style of the university. Nothing is saved. */
+    look: async (section: string, cites: Cite[]) =>
+      (await ask(api.POST(`${SECTION}/citations`, { params: at(section), body: { cites } }))).cites,
     add: (heading: string, level: number, after: string | null, key: string) =>
       ask(
         api.POST(`${ONE}/sections`, {

@@ -26,6 +26,9 @@ FROZEN = "FOR EACH ROW EXECUTE FUNCTION brains_freeze('*', '', '')"
 
 def upgrade() -> None:
     op.execute("""
+-- What the researcher asked a draft to keep in mind. Jobs hold only IDs.
+ALTER TABLE solution_proposals ADD COLUMN asked text;
+
 -- One source in the reference library.
 CREATE TABLE reference_items (
   id uuid PRIMARY KEY,
@@ -146,6 +149,7 @@ CREATE TABLE claim_checks (
   citation_id uuid NOT NULL,
   claim_text text NOT NULL,
   passage_id uuid,
+  file_id uuid,
   verdict text NOT NULL
     CONSTRAINT ck_claim_checks_verdict
     CHECK (verdict IN ('supported', 'partly_supported', 'not_supported', 'no_full_text')),
@@ -158,6 +162,7 @@ CREATE TABLE claim_checks (
 CREATE UNIQUE INDEX uq_claim_checks_project_id_id ON claim_checks (project_id, id);
 CREATE INDEX ix_claim_checks_citation_id ON claim_checks (citation_id);
 CREATE INDEX ix_claim_checks_passage_id ON claim_checks (passage_id);
+CREATE INDEX ix_claim_checks_file_id ON claim_checks (file_id);
 
 -- One sample size calculation with every input.
 CREATE TABLE sample_size_calculations (
@@ -316,6 +321,9 @@ ALTER TABLE claim_checks ADD CONSTRAINT fk_claim_checks_citation_id
 ALTER TABLE claim_checks ADD CONSTRAINT fk_claim_checks_passage_id
   FOREIGN KEY (project_id, passage_id) REFERENCES source_passages (project_id, id)
   DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE claim_checks ADD CONSTRAINT fk_claim_checks_file_id
+  FOREIGN KEY (project_id, file_id) REFERENCES files (project_id, id)
+  DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE sample_size_calculations ADD CONSTRAINT fk_sample_size_calculations_reference_id
   FOREIGN KEY (project_id, reference_id) REFERENCES reference_items (project_id, id)
   DEFERRABLE INITIALLY DEFERRED;
@@ -417,5 +425,6 @@ CREATE TRIGGER t1_touch BEFORE UPDATE ON {table} FOR EACH ROW EXECUTE FUNCTION b
 
 
 def downgrade() -> None:
+    op.execute("ALTER TABLE solution_proposals DROP COLUMN asked")
     op.execute(f"DROP TABLE {', '.join(reversed(TABLES))} CASCADE")
     op.execute("DROP FUNCTION brains_freeze_child()")

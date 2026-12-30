@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+from sqlalchemy import Engine, text
 
 import study_for_tests
 import test_claims
@@ -57,6 +58,20 @@ def test_a_draft_cites_only_the_library_and_waits_for_approval(study: Study, sou
     [claim] = study.client.get(f"{study.document}/claims").json()["claims"]
     assert claim["sources"][0]["reference_id"] == source
     assert claim["sources"][0]["warning"], "A draft is not yet a checked claim"
+
+
+def test_the_researchers_wish_reaches_claude_but_no_job(
+    study: Study, source: str, owner: Engine
+) -> None:
+    aim = objective(study)
+    link(study, source, aim)
+    study.claude.answers = [Drafted(paragraphs=["Wells run dry in Dodoma."], missing=[])]
+    wish = "Write mostly about shallow wells."
+    assert ask(study, objective_id=aim, note=wish)["status"] == "ready"
+    assert wish in str(study.claude.asked[-1])
+    with owner.connect() as c:
+        kept = c.execute(text("SELECT count(*) FROM jobs WHERE input::text LIKE '%shallow%'"))
+        assert kept.scalar_one() == 0, "Jobs have no row security, so they hold only IDs"
 
 
 def test_a_draft_that_invents_twice_is_not_kept(study: Study, source: str) -> None:

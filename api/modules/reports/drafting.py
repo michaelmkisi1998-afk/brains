@@ -120,9 +120,9 @@ def start(
     if jobs.look(db, waiting) and (job := jobs.newest(db, waiting)):
         return UUID(job.input["solution"])
     budget.may_start(db, user)
-    made = solutions.start(db, project, user, "draft", f"Draft: {name}"[:1000])
+    made = solutions.start(db, project, user, "draft", f"Draft: {name}"[:1000], asked=body.note)
     data = {"solution": str(made.id), "document": str(document), "section": str(section)}
-    data["asked"] = body.model_dump_json()
+    data["asked"] = body.model_dump_json(exclude={"note"})
     made.job_id = jobs.start(db, "draft", data, user=user, project=project, dedupe=waiting)
     db.flush()
     return made.id
@@ -141,6 +141,7 @@ def _draft(job: Job) -> None:
     with transaction(project=project) as db:
         if not solutions.is_preparing(db, project, UUID(job.input["solution"])):
             return
+        note = solutions.asked(db, project, UUID(job.input["solution"]))
         study = [p for p in research.every(db, project) if p.status == "confirmed"]
         texts = audit.current_texts(db, project, document)
         kind = documents.show(db, project, document).kind
@@ -158,8 +159,8 @@ def _draft(job: Job) -> None:
         if text.id != section and room > 0:
             own.append(text)
     pieces = [*audit.pieces(own, study), *extra]
-    if body.note:
-        pieces.append(Piece("comment", new_id(), "What the researcher asks for", body.note))
+    if note:
+        pieces.append(Piece("comment", new_id(), "What the researcher asks for", note))
     stated = "\n".join(p.text for p in pieces)
     said = {r.id: _about(r) for r in shelf}
     pieces += [Piece("source", id, "A source", text) for id, text in said.items()]
@@ -183,7 +184,7 @@ def _draft(job: Job) -> None:
     ]
 
     def look(cite: Cite, seen: Sequence[UUID]) -> list[Run]:
-        return references.as_runs(style, known, [*order, *seen], cite)
+        return references.as_runs(references.book(style, known, [*order, *seen]), cite)
 
     new = [linked(p, look) for p in answer.paragraphs]
     blocks = [*old, *new] if body.keep else new

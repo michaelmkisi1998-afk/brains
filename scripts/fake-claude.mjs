@@ -38,7 +38,9 @@ function verdicts(all) {
   const source = all.find((p) => p.kind === 'source');
   const claims = all.find((p) => p.kind === 'claims');
   const long = (words) => words.toLowerCase().match(/[a-z]{4,}/g) ?? [];
-  const sentences = source.text.match(/[^.]+\./g) ?? [];
+  // The numbers of its lines and pages are ours, and not words of the source.
+  const own = source.text.replace(/\[(?:page )?\d+\]/g, ' ').replace(/\s+/g, ' ');
+  const sentences = own.match(/[^.]+\./g) ?? [];
   return [...claims.text.matchAll(/^(?:\[\d+\] )?(C\d+): (.+)$/gm)].map(([, claim_id, claim]) => {
     const wanted = long(claim);
     const carries = sentences.find((s) => {
@@ -49,7 +51,7 @@ function verdicts(all) {
       ? {
           claim_id,
           verdict: 'supported',
-          quote: carries.trim().replace(/^\[\d+\] /, ''),
+          quote: carries.trim(),
           explanation: 'The source counted this itself.',
         }
       : {

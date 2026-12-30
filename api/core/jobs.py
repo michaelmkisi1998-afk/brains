@@ -75,9 +75,11 @@ def start(
 
 
 def newest(db: Session, dedupe: str) -> Job | None:
-    """The last job of this name, so that a screen can say how it goes or why it failed."""
-    if not db.info.get("look_only"):
-        look(db, dedupe)
+    """The last job of this name, so that a screen can say how it goes or why it failed. Nothing
+    for the owner who only looks: jobs belong to no project, so they are closed to that look."""
+    if db.info.get("look_only"):
+        return None
+    look(db, dedupe)
     query = select(Job).where(Job.dedupe_key == dedupe).order_by(Job.created_at.desc(), Job.id)
     return db.scalar(query.limit(1))
 

@@ -11,11 +11,14 @@ const EQUAL = 'max-sm:flex-1 max-sm:px-2';
 
 /** The three answers. None is chosen in advance, so Enter alone never approves anything. */
 export function Decide({
+  again,
   busy,
   approve,
   adjust,
   reject,
 }: {
+  /** False where no other one can be prepared from here. */
+  again: boolean;
   busy: boolean;
   approve: () => void;
   adjust: () => void;
@@ -34,15 +37,17 @@ export function Decide({
         <Area
           id="reason"
           label={`${w.reject.title} (${words.optional})`}
-          hint={w.reject.hint}
+          hint={again ? w.reject.hint : undefined}
           maxLength={1000}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
         <div className="flex flex-wrap items-start gap-2">
-          <NeedsAi>
-            <Button label={w.reject.another} busy={busy} onClick={turnDown(true)} />
-          </NeedsAi>
+          {again && (
+            <NeedsAi>
+              <Button label={w.reject.another} busy={busy} onClick={turnDown(true)} />
+            </NeedsAi>
+          )}
           <Button label={w.reject.only} kind="quiet" busy={busy} onClick={turnDown(false)} />
           <Button label={w.reject.back} kind="quiet" onClick={() => setAsking(false)} />
         </div>

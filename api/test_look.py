@@ -12,6 +12,7 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+import test_plans
 from conftest import Boss, Browser, Post, Researcher
 from core import store
 from core.database import new_id, transaction
@@ -19,6 +20,8 @@ from core.settings import settings
 from main import PROJECT, app
 from modules.exports import test_exports
 from modules.hq.look import look_app
+from modules.references import checking
+from modules.references.replies_for_tests import World
 from modules.rule_pack import service as rules
 from modules.solutions import service as solutions
 
@@ -45,11 +48,22 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
     package = test_exports.ask(client, document)["id"]
     orders = client.post(f"{at}/orders", json={"items": [{"comment": "Say more."}]}).json()
     made = client.post(f"{document}/responses").json()["id"]
+    plan = test_plans.filled(client, at).locked()["id"]
     aim = {"kind": "objective", "content": "To find out why."}
     part = client.post(f"{at}/research", json=aim).json()["id"]
     project, me = UUID(at.split("/")[-1]), UUID(client.get("/api/v1/me").json()["id"])
     with transaction(project=project) as db:
         solution = solutions.start(db, project, me, "text_fix", "Too short").id
+    ask = {"method": "one_proportion", "expected": 0.5, "margin": 0.05}
+    size = {"ask": ask, "source": "No earlier study was found."}
+    assert client.post(f"{at}/sample-size", json=size).status_code == 201
+    source = client.post(f"{at}/references", json={"details": {"title": "Dry wells"}}).json()["id"]
+    now = client.get(section).json()
+    cite = {"id": "c1", "sources": [{"reference_id": source}]}
+    runs = [{"text": "Wells are dry "}, {"text": "(Dry wells)", "cite": cite}]
+    body = {"heading": now["heading"], "level": 1, "blocks": [{"kind": "paragraph", "runs": runs}]}
+    done = client.put(section, json=body, headers={"If-Match": str(now["row_version"])})
+    assert done.status_code == 200, done.text
     post.deliver()
     versions = client.get(f"{document}/versions").json()["items"]
     found = {
@@ -60,6 +74,8 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
         "export_id": package,
         "response_id": made,
         "part_id": part,
+        "plan_id": plan,
+        "reference_id": source,
         "comment_id": orders["items"][0]["id"],
         "solution_id": str(solution),
         "which": "table",
@@ -92,8 +108,15 @@ def answer(got: Response) -> tuple[int, str]:
 
 @pytest.mark.database
 def test_the_owner_sees_the_same_as_the_researcher_and_it_is_logged_once(
-    boss: Boss, bucket: None, owner: Engine, post: Post, researcher: Researcher, seen: object
+    boss: Boss,
+    bucket: None,
+    owner: Engine,
+    post: Post,
+    researcher: Researcher,
+    seen: object,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(checking, "all_suppliers", lambda: World([]).suppliers)
     amina = researcher("looked-at@example.com")
     parts = full_project(amina, owner, post)
     project = parts["project_id"]

@@ -4,8 +4,10 @@ The browser may say what a source is, and never that it is real. Every new or ch
 looked up again by the worker, and each supplier's answer is kept as proof.
 """
 
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
+from threading import Lock
 from typing import Any, cast
 from uuid import UUID
 
@@ -25,6 +27,7 @@ from modules.documents.schemas import Cite
 from modules.references import checking, reading, regions
 from modules.references import search as suppliers
 from modules.references.citing import as_runs as as_runs
+from modules.references.citing import book as book
 from modules.references.citing import cites as cites
 from modules.references.citing import library as library
 from modules.references.citing import styled as styled
@@ -48,6 +51,10 @@ from modules.rule_pack import service as rule_pack
 from modules.rule_pack.schemas import Kind
 
 MOST = 1000
+MOST_SEARCHING = 6
+"""A search holds a part of the server for up to 27 seconds. The rest must stay free for others."""
+_searching: set[UUID] = set()
+_door = Lock()
 SEARCHES_AN_HOUR = 60
 CHECKS_A_DAY = 500
 SUPPLIERS: tuple[SupplierName, ...] = ("openalex", "crossref", "semantic_scholar")
@@ -101,6 +108,8 @@ def _name(id: UUID) -> str:
 
 
 def _busy(db: Session, project: UUID) -> dict[str, str]:
+    if db.info.get("look_only"):
+        return {}  # Jobs are closed to the owner's look.
     query = select(Job).where(Job.project_id == project, Job.kind == "reference_check")
     query = query.ext(distinct_on(Job.dedupe_key)).order_by(Job.dedupe_key, Job.created_at.desc())
     states = {"queued": "checking", "running": "checking", "failed": "failed"}
@@ -202,13 +211,35 @@ def look_of(
     order: list[UUID] = []
     for row in documents.sections(db, project, document):
         here = new if row.id == section else cites(documents.blocks_of(row.draft_content))
-        order += [s.reference_id for c in here for s in c.sources if s.reference_id in known]
+        order += [s.reference_id for c in here for s in c.sources]
     style = style_of(db, project, cast("Kind", whole.kind))
-    shown = [CiteShown(id=c.id, runs=as_runs(style, known, order, c)) for c in new]
+    cited = book(style, known, order)
+    shown = [CiteShown(id=c.id, runs=as_runs(cited, c)) for c in new]
     return CitesShown(style=style, cites=shown)
 
 
 # Searching
+
+
+def _full(title: str) -> Problem:
+    return Problem(429, "search_busy", title, "Nothing was lost.", "Try again shortly.", wait=5)
+
+
+@contextmanager
+def a_turn(user: UUID) -> Generator[None]:
+    """One search at a time for each person, and a few for everyone. Nobody waits in line, because
+    waiting would hold the server just as long."""
+    with _door:
+        if user in _searching:
+            raise _full("Your last search is still running")
+        if len(_searching) >= MOST_SEARCHING:
+            raise _full("Many people are searching just now")
+        _searching.add(user)
+    try:
+        yield
+    finally:
+        with _door:
+            _searching.discard(user)
 
 
 def may_search(user: UUID) -> None:

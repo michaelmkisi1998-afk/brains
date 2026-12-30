@@ -5,15 +5,11 @@ import { Button } from '@/components/button';
 import { Choice, Field } from '@/components/form';
 import type { Refusal } from '@/lib/api';
 import type { components } from '@/lib/api-types';
-import { type Mark, nameOf, type Rule, type RuleKind, unitOf } from '@/lib/rules';
+import { type Mark, nameOf, type Rule, type RuleKind, readValue, unitOf } from '@/lib/rules';
 import { words } from '@/lib/words';
 
 const w = words.rules;
 type NewOwn = components['schemas']['NewOwnRule'];
-
-/** "2,5" and "2.5" are both how people type it. */
-const numberFrom = (text: string) =>
-  text.trim() ? Number(text.trim().replace(',', '.')) : Number.NaN;
 
 /** The researcher's own value for one rule. The server decides whether it makes sense. */
 export function OwnRule({
@@ -40,19 +36,10 @@ export function OwnRule({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  function read(): unknown {
-    if (sheet) {
-      const whole = marks.every((m) => m.part.trim() && Number.isInteger(m.marks) && m.marks > 0);
-      return whole ? marks.map((m) => ({ ...m, part: m.part.trim() })) : undefined;
-    }
-    if (choices) return text === 'true' ? true : text === 'false' ? false : text || undefined;
-    const number = numberFrom(text);
-    return Number.isFinite(number) ? number : undefined;
-  }
   async function send(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const value = read();
+    const value = readValue(key, text, marks);
     if (value === undefined) {
       return setError(sheet ? w.own.marks : choices ? w.own.missing : w.own.number);
     }
@@ -141,7 +128,7 @@ const Wrong = ({ id, children }: { id: string; children: string }) => (
   </p>
 );
 
-function Marks({
+export function Marks({
   marks,
   change,
   error,

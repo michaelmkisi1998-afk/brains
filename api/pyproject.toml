@@ -59,7 +59,7 @@ venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
-testpaths = ["ai", "core", "modules", "sandbox", "test_routes.py"]
+testpaths = ["ai", "core", "modules", "sandbox", "test_*.py"]
 pythonpath = [".", "sandbox"]
 # Without importlib, pytest puts core/ first, and then "sandbox" means core/sandbox.py.
 addopts = "-q --strict-markers --import-mode=importlib"

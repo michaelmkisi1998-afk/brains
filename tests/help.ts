@@ -219,3 +219,20 @@ export async function runRecon(page: Page, place: string) {
   }).toPass({ timeout: 60_000 });
   return found.issues;
 }
+
+export const DRY = {
+  title: 'Dry wells in Dodoma after five years',
+  authors: [{ family: 'Komba', given: 'Asha' }],
+  year: 2020,
+  doi: '10.5555/dry',
+};
+/** Puts a source into the library and waits until it was looked up. Without details, a real one. */
+export async function addSource(page: Page, project: string, details: object = DRY) {
+  const { id } = await api(page, 'POST', `/${project}/references`, { details });
+  let source = await api(page, 'GET', `/${project}/references/${id}`);
+  await expect(async () => {
+    source = await api(page, 'GET', `/${project}/references/${id}`);
+    expect(source.checking).toBeNull();
+  }).toPass({ timeout: 40_000 });
+  return source;
+}

@@ -138,13 +138,15 @@ class Claim(BaseModel):
 
 
 DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"\u201c\u201d]+", re.I)
+LONGEST_DOI = 300
+"""Real ones have fewer than 100 letters."""
 PAIRS = {")": "(", "]": "[", ">": "<"}
 
 
 def doi_in(text: str) -> str:
     """The first DOI in a text, in the one form that BRAINS keeps, or nothing."""
     match = DOI.search(unquote(text) if re.search("%2f|%28|%3c", text, re.I) else text)
-    if not match:
+    if not match or len(match[0]) > LONGEST_DOI:
         return ""
     doi = match[0]
     while True:  # Old DOIs may hold brackets, so only a closing one too many is not part of it.

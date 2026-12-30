@@ -77,15 +77,19 @@ class Desk:
         return done.json()
 
 
-@pytest.fixture
-def desk(researcher: Researcher) -> Desk:
-    client = researcher(f"plan-{uuid4().hex[:8]}@example.com")
-    out = Desk(client, project(client).removesuffix("/files"))
+def filled(client: TestClient, at: str) -> Desk:
+    out = Desk(client, at)
     out.aim = out.part("objective", "To compare dry wells between villages.", scope="specific")
     out.dry = out.part("variable", "Dry or not", name="dry", measurement="nominal")
     out.village = out.part("variable", "Village", name="village", measurement="nominal")
     out.depth = out.part("variable", "Depth in metres", name="depth", measurement="ratio")
     return out
+
+
+@pytest.fixture
+def desk(researcher: Researcher) -> Desk:
+    client = researcher(f"plan-{uuid4().hex[:8]}@example.com")
+    return filled(client, project(client).removesuffix("/files"))
 
 
 def test_a_plan_locks_only_when_nothing_is_missing(desk: Desk) -> None:

@@ -5,6 +5,7 @@ import * as Icon from 'lucide-react';
 import { type KeyboardEvent, type RefObject, useState } from 'react';
 import type { Paragraph } from '@/lib/blocks';
 import { words } from '@/lib/words';
+import { chosenCite } from './cite-node';
 import { toNode } from './convert';
 import { BULLET, toggleList } from './lists';
 import { below } from './schema';
@@ -31,9 +32,12 @@ const NEW_TABLE = toNode({
 /** One stop for the Tab key. Arrows move inside it, and Esc goes back to the text. */
 export function Toolbar({
   editor,
+  cite,
   bar,
 }: {
   editor: Editor;
+  /** Opens the citation that is chosen, or a new one. */
+  cite: () => void;
   bar: RefObject<HTMLDivElement | null>;
 }) {
   const [stop, setStop] = useState(0);
@@ -48,6 +52,7 @@ export function Toolbar({
         unsure:
           e.isActive('unsure') ||
           ['tableCell', 'tableHeader'].some((c) => e.isActive(c, { unsure: true })),
+        cite: !!chosenCite(e.state),
         table: e.isActive('table'),
         undo: e.can().undo(),
         redo: e.can().redo(),
@@ -85,6 +90,12 @@ export function Toolbar({
       on: !!marker && marker !== BULLET,
       off: now.layout === undefined,
       run: () => toggleList(editor, 'numbers'),
+    },
+    {
+      name: now.cite ? words.cites.toolChange : words.cites.tool,
+      icon: Icon.Quote,
+      off: now.layout === undefined,
+      run: cite,
     },
     {
       name: w.table,

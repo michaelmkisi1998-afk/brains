@@ -27,35 +27,28 @@ class Listed(BaseModel):
     runs: list[Run]
 
 
-def _numbers(order: Sequence[str]) -> dict[str, int]:
-    return {key: i for i, key in enumerate(dict.fromkeys(order), 1)}
+class Book:
+    """The sources that a whole document cites, and how each looks. Working that out takes time, so
+    make one for the document and ask it about every citation."""
 
+    def __init__(self, style: Style, library: Mapping[str, Details], order: Sequence[str]) -> None:
+        """`order` has the key of each source that the text cites, in the order of the text.
+        Sources that are not in it are not listed."""
+        self.library = {key: library[key] for key in order}
+        self._numbers = {key: n for n, key in enumerate(self.library, 1)}
+        self._apa = Apa(self.library) if style == "apa" else None
 
-def reference_list(
-    style: Style, library: Mapping[str, Details], order: Sequence[str]
-) -> list[Listed]:
-    """`order` has the key of each source that the text cites, in the order of the text. Sources
-    that are not in it are not listed."""
-    if style == "vancouver":
+    def listed(self) -> list[Listed]:
+        if self._apa:
+            return [Listed(key=key, runs=self._apa.entry(key).runs) for key in self._apa.order]
         return [
-            Listed(key=key, number=number, runs=vancouver.entry(library[key]).runs)
-            for key, number in _numbers(order).items()
+            Listed(key=key, number=number, runs=vancouver.entry(self.library[key]).runs)
+            for key, number in self._numbers.items()
         ]
-    apa = Apa({key: library[key] for key in order})
-    return [Listed(key=key, runs=apa.entry(key).runs) for key in apa.order]
 
-
-def in_text(
-    style: Style,
-    library: Mapping[str, Details],
-    order: Sequence[str],
-    cited: Sequence[Cited],
-    narrative: bool = False,
-) -> list[Run]:
-    """One citation, of one source or more. `narrative` is for a name inside the sentence, such as
-    Mushi (2019). Vancouver has only the number then."""
-    if style == "vancouver":
-        numbers = _numbers(order)
-        return vancouver.in_text([(numbers[c.key], c.locator) for c in cited]).runs
-    apa = Apa({key: library[key] for key in order})
-    return apa.in_text([(c.key, c.locator) for c in cited], narrative).runs
+    def in_text(self, cited: Sequence[Cited], narrative: bool = False) -> list[Run]:
+        """One citation, of one source or more. `narrative` is for a name inside the sentence, such
+        as Mushi (2019). Vancouver has only the number then."""
+        if self._apa:
+            return self._apa.in_text([(c.key, c.locator) for c in cited], narrative).runs
+        return vancouver.in_text([(self._numbers[c.key], c.locator) for c in cited]).runs

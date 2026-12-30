@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 from core.bodies import Body
 from modules.documents.schemas import Cite, Run
 from modules.references.regions import Region
-from modules.references.schemas import Details, Difference, NoReply
+from modules.references.schemas import LONGEST_DOI, Details, Difference, NoReply
 from modules.references.styles import Style
 from modules.references.suppliers import link
 
@@ -33,6 +33,8 @@ class NewReference(Body):
             raise ValueError("A source needs a title of at most 1,000 letters")
         if len(value.model_dump_json()) > MOST_LETTERS:
             raise ValueError("This is too long for one source")
+        if len(value.doi) > LONGEST_DOI:
+            raise ValueError("This is too long for a DOI")
         if value.url and not link(value.url):
             raise ValueError("A web address starts with http:// or https://")
         if value.year is not None and not 1000 <= value.year <= 2200:

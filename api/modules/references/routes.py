@@ -50,9 +50,10 @@ def every(project: InProject, db: Database) -> Library:
 @router.post("/search")
 def search(body: Search, project: InProject, person: SignedIn, db: Database) -> Found:
     """Asks every supplier at once, and names those that did not answer. Nothing is saved."""
-    service.may_search(person.user.id)
-    db.commit()  # The suppliers may take half a minute, and others need the connection.
-    return service.search(body.about)
+    with service.a_turn(person.user.id):
+        service.may_search(person.user.id)
+        db.commit()  # The suppliers may take half a minute, and others need the connection.
+        return service.search(body.about)
 
 
 @router.post("", status_code=201)

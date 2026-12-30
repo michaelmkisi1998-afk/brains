@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/button';
 import { Fault, Loading } from '@/components/states';
+import { wordsIn } from '@/lib/blocks';
 import type { DocumentApi } from '@/lib/documents';
 import type { Saver } from '@/lib/saver';
 import { showTime, words } from '@/lib/words';
 import { LEVELS } from './check/found';
 import { Clash } from './clash';
+import { DraftPanel } from './draft-panel';
 import { PutBack } from './lonely';
 import { SaveState } from './save-state';
 import type { Savers } from './use-savers';
@@ -25,6 +27,7 @@ const TextEditor = dynamic(() => import('./text-editor').then((m) => m.TextEdito
 type Shared = {
   id: string;
   project: string;
+  document: string;
   savers: Savers;
   calls: DocumentApi;
   after: string | null;
@@ -54,6 +57,7 @@ function Section({
   saver,
   returned,
   project,
+  document,
   savers,
   calls,
   after,
@@ -64,6 +68,7 @@ function Section({
 }: Shared & { saver: Saver; returned?: string }) {
   const look = useSyncExternalStore(saver.watch, saver.now, saver.now);
   const [text, setText] = useState(saver.text);
+  const [drafting, setDrafting] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another text took its place.
   useEffect(() => setText(saver.text), [look.turn, saver]);
   const change = (more: Partial<typeof text>) => {
@@ -123,10 +128,35 @@ function Section({
           )}
         </div>
       )}
+      {drafting ? (
+        <DraftPanel
+          project={project}
+          document={document}
+          section={id}
+          heading={text.heading}
+          written={text.blocks.some((one) => one.kind !== 'paragraph' || !!wordsIn(one))}
+          secure={savers.saveAll}
+          say={say}
+          close={() => setDrafting(false)}
+        />
+      ) : (
+        <Button
+          label={words.draft.open}
+          kind="quiet"
+          className="mb-3"
+          onClick={() => setDrafting(true)}
+        />
+      )}
       <TextEditor
         key={look.turn}
         project={project}
+        document={document}
         blocks={saver.text.blocks}
+        looks={async (cites, opening) => {
+          // The numbers come from the whole document, so BRAINS needs the other sections first.
+          if (opening) await savers.saveAll();
+          return calls.look(id, cites);
+        }}
         label={w.text(text.heading)}
         change={(blocks) => change({ blocks })}
         secure={async () => {

@@ -6,6 +6,7 @@ import { Text } from '@tiptap/extension-text';
 import { Gapcursor, Placeholder, UndoRedo } from '@tiptap/extensions';
 import { pictureAt } from '@/lib/blocks';
 import { words } from '@/lib/words';
+import { CiteNode } from './cite-node';
 import { addMarker, dropMarker, exitList } from './lists';
 
 const w = words.editor;
@@ -195,7 +196,7 @@ const Keys = Extension.create({
   },
 });
 
-export const extensions = (project: string): AnyExtension[] => [
+export const extensions = (project: string, openCite = () => {}): AnyExtension[] => [
   Document,
   Text,
   HardBreak,
@@ -206,6 +207,7 @@ export const extensions = (project: string): AnyExtension[] => [
   mark('raised', 'sup', ['vertical-align=super']),
   mark('lowered', 'sub', ['vertical-align=sub']),
   Unsure,
+  CiteNode(openCite),
   Figure(project),
   TableBlock,
   Caption,

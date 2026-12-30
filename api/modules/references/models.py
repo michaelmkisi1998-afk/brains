@@ -135,14 +135,18 @@ class ClaimCheck(Row):
         own_id("claim_checks"),
         Index("ix_claim_checks_citation_id", "citation_id"),
         Index("ix_claim_checks_passage_id", "passage_id"),
+        Index("ix_claim_checks_file_id", "file_id"),
         needed("claim_checks", "citation_id", "citations"),
         optional("claim_checks", "passage_id", "source_passages"),
+        optional("claim_checks", "file_id", "files"),
     )
 
     project_id: Mapped[UUID] = in_a_project()
     citation_id: Mapped[UUID]
     claim_text: Mapped[str]
     passage_id: Mapped[UUID | None]
+    file_id: Mapped[UUID | None]
+    """The PDF that was opened for it. The same one is never paid for twice."""
     verdict: Mapped[str]
     explanation: Mapped[str | None]
     created_by: Mapped[UUID | None] = by_person()

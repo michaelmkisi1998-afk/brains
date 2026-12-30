@@ -6,7 +6,7 @@ The words are compared with the source itself, so a quotation that is not there 
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import groupby
 from uuid import UUID
 
@@ -74,6 +74,8 @@ class Source:
     pages: list[tuple[int | None, str]]
     whole: bool = True
     """False if only the pages nearest to the claims were read."""
+    file: UUID | None = None
+    """The PDF that was opened for this, also if nobody could read it."""
 
 
 def spots(sections: Iterable[tuple[UUID, str, Sequence[object]]]) -> list[Spot]:
@@ -222,8 +224,8 @@ def _check(job: Job) -> None:
         query = select(Reference).where(Reference.project_id == project, Reference.id.in_(ids))
         rows = {r.id: r for r in db.scalars(query.where(Reference.removed_at.is_(None)))}
     for id, row in rows.items():
-        # A claim that was judged by the whole source needs no second look. The rest may have more
-        # to read now, such as a PDF that has arrived since.
+        # Nobody pays twice for the same answer. Only a PDF that arrived since is a reason to ask
+        # again.
         claims: dict[tuple[str, str], Spot] = {}
         for spot in found:
             if spot.reference == id and not _settled(known, spot, row):
@@ -242,10 +244,10 @@ def _check(job: Job) -> None:
 
 
 def _settled(known: Known, spot: Spot, row: Reference) -> bool:
-    check, passage = known.get((spot.node, spot.reference, spot.claim), (None, None))
+    check, _ = known.get((spot.node, spot.reference, spot.claim), (None, None))
     if check is None or check.verdict == "no_full_text":
         return False
-    return row.file_id is None or (passage is not None and passage.read_from == "full_text")
+    return row.file_id is None or check.file_id == row.file_id
 
 
 def _keep_citations(
@@ -268,9 +270,12 @@ def _keep_citations(
 
 def _source(project: UUID, row: Reference, claims: Sequence[str]) -> Source | None:
     """The whole text if the researcher sent it, else the abstract of a source that is real."""
+    opened: UUID | None = None
     if row.file_id:
         with transaction(project=project) as db:
             file = files.get(db, project, row.file_id)
+        if file.status in ("clean", "rejected"):
+            opened = row.file_id
         if file.status == "clean":
             try:
                 pages = documents.pages_of(files.read_kept(file))
@@ -279,12 +284,12 @@ def _source(project: UUID, row: Reference, claims: Sequence[str]) -> Source | No
             if any(text.strip() for _, text in pages):
                 with transaction(project=project) as db:
                     service.find(db, project, row.id, lock=True).access_level = "full_text"
-                return _nearest(pages, claims)
+                return replace(_nearest(pages, claims), file=opened)
     if row.verification != "verified":
         return None  # The abstract may belong to another work.
     with transaction(project=project) as db:
         abstract = service.show(db, project, row.id).abstract
-    return Source("abstract", [(None, abstract)]) if abstract else None
+    return Source("abstract", [(None, abstract)], file=opened) if abstract else None
 
 
 def _words(text: str) -> set[str]:
@@ -389,6 +394,7 @@ def _write(
             citation_id=citation,
             claim_text=spot.claim,
             passage_id=passage,
+            file_id=source.file if source else None,
             verdict=verdict,
             explanation=explanation,
             created_by=user,

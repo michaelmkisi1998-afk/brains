@@ -3,6 +3,5 @@
 .*_cache
 **/test_*.py
 conftest.py
-core/slow_worker_for_tests.py
-core/files_for_tests.py
+**/*_for_tests.py
 sandbox

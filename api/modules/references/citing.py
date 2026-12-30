@@ -4,7 +4,7 @@ A citation holds which source is meant, not only its words. So the numbers of Va
 of APA and the list itself are always worked out again from the whole document."""
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import groupby
 from uuid import UUID
@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from modules.documents.schemas import Cite, Contents, Paragraph, Run, SavedBlock
 from modules.references.models import Reference
 from modules.references.schemas import Details
-from modules.references.styles import Cited, Style, in_text, reference_list
+from modules.references.styles import Book, Cited, Style
 
 APPENDIX = re.compile(r"^\W*(\d+\W+)*(appendix|appendices|annex|annexes|viambatisho)\b", re.I)
 LIST = re.compile(r"^[\W\d]*(list of )?(references|bibliography|works cited|marejeo)\W*$", re.I)
@@ -37,20 +37,22 @@ def cites(blocks: Sequence[SavedBlock]) -> Iterator[Cite]:
                     yield cite
 
 
-def as_runs(
-    style: Style, known: dict[UUID, Details], order: Sequence[UUID], cite: Cite
-) -> list[Run]:
-    """How one citation looks. `order` has every source of the document as the text cites them.
-    Nothing if none of its sources is known."""
+def book(style: Style, known: dict[UUID, Details], order: Iterable[UUID]) -> Book:
+    """`order` has every source of the document as the text cites them."""
+    here = {str(id): known[id] for id in order if id in known}
+    return Book(style, here, list(here))
+
+
+def as_runs(book: Book, cite: Cite) -> list[Run]:
+    """How one citation looks. Nothing if none of its sources is known."""
     wanted = [
         Cited(key=str(s.reference_id), locator=s.locator)
         for s in cite.sources
-        if s.reference_id in known
+        if str(s.reference_id) in book.library
     ]
     if not wanted:
         return []
-    books = {str(id): details for id, details in known.items()}
-    new = in_text(style, books, [str(id) for id in order], wanted, cite.narrative)
+    new = book.in_text(wanted, cite.narrative)
     return [run.model_copy(update={"cite": cite}) for run in new]
 
 
@@ -63,19 +65,15 @@ class Styled:
 
 def styled(style: Style, known: dict[UUID, Details], sections: Sequence[Saved]) -> Styled:
     order = [
-        s.reference_id
-        for *_, blocks in sections
-        for cite in cites(blocks)
-        for s in cite.sources
-        if s.reference_id in known
+        s.reference_id for *_, blocks in sections for cite in cites(blocks) for s in cite.sources
     ]
+    cited_here = book(style, known, order)
 
     def cited(cite: Cite, old: list[Run]) -> list[Run]:
-        new = as_runs(style, known, order, cite)
+        new = as_runs(cited_here, cite)
         return new or [run.model_copy(update={"cite": None}) for run in old]
 
-    books = {str(id): details for id, details in known.items()}
-    entries = reference_list(style, books, [str(id) for id in order]) if order else []
+    entries = cited_here.listed()
     lines = [
         Paragraph(
             runs=entry.runs,
