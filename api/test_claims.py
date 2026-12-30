@@ -9,6 +9,7 @@ import study_for_tests
 from conftest import Post, Researcher
 from core.database import new_id
 from core.models import File
+from finishing_for_tests import while_it_finishes
 from modules.documents import service as documents
 from modules.documents.schemas import Heading, Paragraph
 from modules.exports import test_exports
@@ -233,3 +234,18 @@ def test_citations_and_their_list_reach_the_files_in_the_style(
     names = [b.text for s in content.sections for b in s.blocks if isinstance(b, Heading)]
     assert names[0] == "CHAPTER ONE"
     assert names[-1].casefold() == "references"
+
+
+def test_an_unchecked_claim_is_never_shown_as_the_last_word(study: Study, source: str) -> None:
+    def begin(n: int) -> None:
+        cite(study, source, f"In village {n}, forty percent of wells are dry after five years.")
+        study.claude.answers = [said("supported", SAYS)]
+        assert study.client.post(f"{study.document}/claims/check").status_code == 202
+
+    def look() -> dict[str, Any]:
+        return study.client.get(f"{study.document}/claims").json()
+
+    seen = while_it_finishes(study.post, begin, look)
+    assert len(seen) > 3
+    for one in seen:
+        assert one["checking"] or one["claims"][0]["sources"][0]["verdict"] == "supported", one

@@ -16,6 +16,7 @@ from ai.client import Unreachable
 from conftest import Boss, Researcher
 from core import jobs
 from core.test_files import project
+from finishing_for_tests import while_it_finishes
 from modules.audit.schemas import Solution, Verdict, WeakPoints
 from modules.audit.tasks import AREAS
 from study_for_tests import AIM, ASKS, NOTHING, PROBLEM, Study, fix, weak
@@ -364,3 +365,25 @@ def test_a_decided_solution_can_never_be_rewritten(study: Study, owner: Engine) 
     ):
         with owner.connect() as c, pytest.raises(DBAPIError, match=r"final|decided"):
             c.execute(text(change), {"id": ready["id"]})
+
+
+def test_a_finished_check_always_shows_what_it_found(study: Study) -> None:
+    title = ""
+
+    def begin(n: int) -> None:
+        nonlocal title
+        title = f"Weak point of check {n}"
+        areas = len(AREAS) - 1
+        study.claude.answers = [study.found(), study.found()]
+        study.claude.answers += [WeakPoints(weak_points=[weak(study.problem, title=title)])]
+        study.claude.answers += [NOTHING] * (areas - 1)
+        assert study.client.post(f"{study.document}/recon").status_code == 202
+
+    def look() -> dict[str, Any]:
+        return study.recon() | {"wanted": title}
+
+    seen = while_it_finishes(study.post, begin, look)
+    assert len(seen) > 3
+    for one in seen:
+        titles = [i["title"] for i in one["issues"]]
+        assert one["audit"]["status"] in ("queued", "running") or one["wanted"] in titles, titles

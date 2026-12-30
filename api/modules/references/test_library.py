@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from conftest import Post, Researcher
 from core.test_files import project
+from finishing_for_tests import while_it_finishes
 from modules.references import checking, search
 from modules.references.regions import guess
 from modules.references.test_checking import APA, DOWN, plain, world
@@ -187,3 +188,25 @@ def test_nobody_else_opens_the_library(shelf: Shelf, researcher: Researcher) -> 
     assert stranger.delete(f"{own}/references/{kept['id']}").status_code == 404
     assert shelf.client.delete(f"{shelf.at}/references/{kept['id']}").status_code == 204
     assert shelf.client.get(f"{shelf.at}/references").json()["items"] == []
+
+
+@database
+@pytest.mark.parametrize("whole", [False, True])
+def test_an_old_answer_is_never_shown_as_the_last_word(shelf: Shelf, whole: bool) -> None:
+    id = shelf.add()["id"]
+
+    def begin(n: int) -> None:
+        match = {"If-Match": str(shelf.show(id)["row_version"])}
+        body: dict[str, Any] = {"details": REAL | {"year": 1900 + n}, "objective_ids": []}
+        done = shelf.client.put(f"{shelf.at}/references/{id}", json=body, headers=match)
+        assert (done.status_code, done.json()["verification"]) == (200, "unverified"), done.text
+
+    def look() -> dict[str, Any]:
+        if not whole:
+            return shelf.show(id)
+        return shelf.client.get(f"{shelf.at}/references").json()["items"][0]
+
+    seen = while_it_finishes(shelf.post, begin, look)
+    assert len(seen) > 3
+    for one in seen:
+        assert one["checking"] == "checking" or one["verification"] == "different", one

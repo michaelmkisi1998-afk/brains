@@ -145,8 +145,8 @@ def _shown(
 
 
 def every(db: Session, project: UUID) -> Library:
-    rows = _all(db, project)
-    last, links, busy = _latest(db, project), _links(db, project), _busy(db, project)
+    busy = _busy(db, project)  # First: see jobs.newest.
+    rows, last, links = _all(db, project), _latest(db, project), _links(db, project)
     for name, state in busy.items():
         if state == "checking":
             jobs.newest(db, name)  # Sends a lost one again.
@@ -185,8 +185,8 @@ def _coverage(db: Session, project: UUID, items: Sequence[ReferenceShown]) -> li
 
 
 def show(db: Session, project: UUID, id: UUID) -> ReferenceShown:
-    row = find(db, project, id)
     job = jobs.newest(db, _name(id))
+    row = find(db, project, id)
     waiting = job and job.status in ("queued", "running")
     state = "checking" if waiting else "failed" if job and job.status == "failed" else None
     links = _links(db, project).get(id, [])
