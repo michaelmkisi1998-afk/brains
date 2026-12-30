@@ -5,7 +5,7 @@ ready:     both can be downloaded, with a list of the page rules that pass or fa
 failed:    nothing was made, and the reason is kept
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from hashlib import sha256
 from uuid import UUID
 
@@ -56,23 +56,13 @@ NOT_MADE = "BRAINS could not make these files just now. Try again."
 LIMITS = ("most_pages", "least_pages", "most_words", "abstract_words")
 
 
-def _making(id: UUID) -> str:
+def making(id: UUID) -> str:
     return f"export:{id}"
 
 
-def make(db: Session, project: UUID, user: UUID, document: UUID) -> Package:
-    """Saves the document as it is now, and makes the files from that saved version."""
-    switches.need(db, "exports")
-    version, found = documents.snapshot(db, project, user, document, "Before an export")
-    waiting = select(Package).where(
-        Package.project_id == project,
-        Package.document_version_id == version.id,
-        Package.status == "preparing",
-    )
-    if same := db.scalar(waiting):
-        return same
+def may_start(db: Session, user: UUID) -> None:
     unfinished = select(func.count()).select_from(Job).where(Job.user_id == user)
-    unfinished = unfinished.where(Job.kind == "document_export")
+    unfinished = unfinished.where(Job.kind.in_(("document_export", "response_table")))
     unfinished = unfinished.where(Job.status.in_(("queued", "running")))
     if (db.scalar(unfinished) or 0) >= MOST_WAITING:
         raise Problem(
@@ -92,6 +82,21 @@ def make(db: Session, project: UUID, user: UUID, document: UUID) -> Package:
             "Try again tomorrow.",
             wait=86400,
         )
+
+
+def make(db: Session, project: UUID, user: UUID, document: UUID) -> Package:
+    """Saves the document as it is now, and makes the files from that saved version."""
+    switches.need(db, "exports")
+    version, found = documents.snapshot(db, project, user, document, "Before an export")
+    waiting = select(Package).where(
+        Package.project_id == project,
+        Package.kind == "document",
+        Package.document_version_id == version.id,
+        Package.status == "preparing",
+    )
+    if same := db.scalar(waiting):
+        return same
+    may_start(db, user)
     kind: Kind = "proposal" if found.kind == "proposal" else "dissertation"
     rules = rule_pack.show(db, project, kind).rules
     # A page limit for a dissertation says nothing about one chapter or a journal article.
@@ -114,12 +119,12 @@ def make(db: Session, project: UUID, user: UUID, document: UUID) -> Package:
     db.flush()
     db.refresh(package)
     data = {"export": str(package.id)}
-    jobs.start(db, "document_export", data, user=user, project=project, dedupe=_making(package.id))
+    jobs.start(db, "document_export", data, user=user, project=project, dedupe=making(package.id))
     write_down(db, "export.asked", actor=user, project=project, target=("export", package.id))
     return package
 
 
-def _find(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> Package:
+def find(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> Package:
     query = select(Package).where(Package.project_id == project, Package.id == id)
     if package := db.scalar(query.with_for_update() if lock else query):
         return package
@@ -127,10 +132,10 @@ def _find(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> Packag
 
 
 def show(db: Session, project: UUID, id: UUID) -> Package:
-    package = _find(db, project, id)
-    if package.status == "preparing" and not jobs.look(db, _making(id)):
+    package = find(db, project, id)
+    if package.status == "preparing" and not jobs.look(db, making(id)):
         # Its worker was stopped too often to finish. It may have finished a moment ago, too.
-        package = _find(db, project, id, lock=True)
+        package = find(db, project, id, lock=True)
         db.refresh(package)
         if package.status == "preparing":
             package.status, package.error = "failed", NOT_MADE
@@ -163,10 +168,10 @@ def shown(package: Package) -> ExportShown:
     )
 
 
-def download(db: Session, project: UUID, id: UUID, type: FileType) -> Link:
-    package = _find(db, project, id)
+def download(db: Session, project: UUID, id: UUID, type: FileType, name: str = "document") -> Link:
+    package = find(db, project, id)
     query = select(Artifact.file_id).where(Artifact.project_id == project)
-    file = db.scalar(query.where(Artifact.package_id == id, Artifact.path == f"document.{type}"))
+    file = db.scalar(query.where(Artifact.package_id == id, Artifact.path == f"{name}.{type}"))
     if package.status != "ready" or not file:
         raise Problem(409, "export_not_ready", "These files are not ready", package.error or "")
     return files.download(db, project, file, package.options["title"])
@@ -245,6 +250,25 @@ def too_large(content: DocumentContent) -> str | None:
     return None
 
 
+def saved_content(project: UUID, document: UUID, version: UUID) -> DocumentContent | str:
+    """The saved version with its pictures, or the reason why it cannot be a file."""
+    with transaction(project=project) as db:
+        inside = documents.version(db, project, document, version)[1]
+        saved = [(v.heading, v.level, v.part, documents.blocks_of(v.content)) for v in inside]
+        wanted = {b.picture for *_, blocks in saved for b in blocks if isinstance(b, SavedFigure)}
+        kept_pictures = files.picture_files(db, project, wanted)
+    if not any(heading or blocks for heading, _, _, blocks in saved):
+        return "This document is empty. Write something first."
+    if sum(file.size for file in kept_pictures) > MOST_PICTURES:
+        return PICTURES_TOO_LARGE
+    pictures = {file.id: files.read_kept(file) for file in kept_pictures}
+    try:
+        content = assemble(saved, pictures)
+    except ValidationError:
+        return "This document changes page direction too often to export."
+    return too_large(content) or content
+
+
 @jobs.handles("document_export", "slow")
 def _make(job: Job) -> None:
     """Safe to run twice: the same files keep their IDs, and the result is saved only once."""
@@ -252,59 +276,33 @@ def _make(job: Job) -> None:
         raise jobs.CannotFinish("This job names no project.")
     project, id = job.project_id, UUID(job.input["export"])
     with transaction(project=project) as db:
-        package = _find(db, project, id)
+        package = find(db, project, id)
         if package.status != "preparing" or not package.document_version_id:
             return
         options = package.options
-        inside = documents.version(
-            db, project, UUID(options["document"]), package.document_version_id
-        )[1]
-        saved = [(v.heading, v.level, v.part, documents.blocks_of(v.content)) for v in inside]
-        wanted = {b.picture for *_, blocks in saved for b in blocks if isinstance(b, SavedFigure)}
-        kept_pictures = files.picture_files(db, project, wanted)
-    if not any(heading or blocks for heading, _, _, blocks in saved):
-        return _fail(project, id, "This document is empty. Write something first.")
-    if sum(file.size for file in kept_pictures) > MOST_PICTURES:
-        return _fail(project, id, PICTURES_TOO_LARGE)
-    pictures = {file.id: files.read_kept(file) for file in kept_pictures}
-    try:
-        content = assemble(saved, pictures)
-    except ValidationError:
-        return _fail(project, id, "This document changes page direction too often to export.")
-    if why := too_large(content):
-        return _fail(project, id, why)
+        version = package.document_version_id
+    content = saved_content(project, UUID(options["document"]), version)
+    if isinstance(content, str):
+        return fail(project, id, content)
     rules = FormatRules.model_validate(options["format"])
     try:
         done = export(content, rules)
         measured = Measured.model_validate_json(measure_pdf(done.pdf))
     except Exception:  # Whatever it was, the researcher must hear of it.
         if job.attempts >= job.max_attempts:
-            _fail(project, id, NOT_MADE)
+            fail(project, id, NOT_MADE)
         raise
     words, abstract = count_words(content)
     pages = len(done.numbers)
     checks = check_pages(measured, rules, done.numbers)
     checks += check_length(options["limits"], pages - done.front, words, abstract)
-    made: dict[FileType, bytes] = {"docx": done.docx, "pdf": done.pdf}
-    kept = {
-        type: (files.keep_export(project, data, type), sha256(data).digest())
-        for type, data in made.items()
-    }
+    made = {"document.docx": done.docx, "document.pdf": done.pdf}
+    kept = keep(project, made)
     with transaction(project=project) as db:
-        package = _find(db, project, id, lock=True)
+        package = find(db, project, id, lock=True)
         if package.status != "preparing":
             return
-        for type, (file, digest) in kept.items():
-            db.add(
-                Artifact(
-                    project_id=project,
-                    package_id=id,
-                    path=f"document.{type}",
-                    file_id=file,
-                    sha256=digest,
-                    status="included",
-                )
-            )
+        add_artifacts(db, project, id, kept)
         package.rule_check = {"pages": pages, "checks": [c.model_dump(mode="json") for c in checks]}
         package.status = "ready"
         write_down(
@@ -312,8 +310,33 @@ def _make(job: Job) -> None:
         )
 
 
-def _fail(project: UUID, id: UUID, why: str) -> None:
+def keep(project: UUID, made: Mapping[str, bytes]) -> dict[str, tuple[UUID, bytes]]:
+    """The files are stored first, so that a row never points to nothing."""
+    out: dict[str, tuple[UUID, bytes]] = {}
+    for path, data in made.items():
+        type: FileType = "docx" if path.endswith(".docx") else "pdf"
+        out[path] = files.keep_export(project, data, type), sha256(data).digest()
+    return out
+
+
+def add_artifacts(
+    db: Session, project: UUID, package: UUID, kept: Mapping[str, tuple[UUID, bytes]]
+) -> None:
+    for path, (file, digest) in kept.items():
+        db.add(
+            Artifact(
+                project_id=project,
+                package_id=package,
+                path=path,
+                file_id=file,
+                sha256=digest,
+                status="included",
+            )
+        )
+
+
+def fail(project: UUID, id: UUID, why: str) -> None:
     with transaction(project=project) as db:
-        package = _find(db, project, id, lock=True)
+        package = find(db, project, id, lock=True)
         if package.status == "preparing":
             package.status, package.error = "failed", why

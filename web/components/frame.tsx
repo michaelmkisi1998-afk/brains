@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { House, LogOut, RadioTower, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -10,10 +11,11 @@ import { isLook } from '@/lib/look';
 import { words } from '@/lib/words';
 import { placeOf } from '@/lib/world';
 import { Banners, LookBar } from './banners';
-import { TwoLines } from './button';
+import { MenuLabel } from './button';
 import { Door } from './door';
 import { Footer } from './footer';
 import { useLeaving } from './leaving';
+import { BottomBar, ProjectNav } from './project-nav';
 import { Speaker } from './sounds';
 import { Closed, Fault, isClosed, Loading, Missing } from './states';
 import { World } from './world';
@@ -87,9 +89,9 @@ export function Frame({
 
   const width = wide ? 'max-w-[96rem]' : 'max-w-6xl';
   const links = [
-    ['/home', words.frame.home],
-    ['/account', words.frame.account],
-    ...(me?.is_admin ? ([['/admin', words.frame.hq]] as const) : []),
+    ['/home', 'home', House],
+    ['/account', 'account', UserRound],
+    ...(me?.is_admin ? ([['/admin', 'hq', RadioTower]] as const) : []),
   ] as const;
 
   return (
@@ -102,33 +104,48 @@ export function Frame({
       </a>
       <World place={looking ? 'control' : placeOf(here)} />
       <header className="border-b border-raised bg-panel">
-        <div className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 ${width}`}>
-          <p className="font-stencil text-heading max-sm:basis-full">{words.brand.name}</p>
+        <div
+          className={`mx-auto flex items-center gap-x-3 px-4 sm:flex-wrap sm:gap-x-6 sm:gap-y-1 sm:py-2 ${width}`}
+        >
+          <p className="font-stencil text-heading">
+            <span aria-hidden="true" className="sm:hidden">
+              {words.brand.mark}
+            </span>
+            <span className="max-sm:sr-only">{words.brand.name}</span>
+          </p>
           {me && (
-            <nav aria-label={words.frame.menu} className="-mx-3 flex flex-1 flex-wrap sm:gap-1">
-              {links.map(([to, label]) => (
+            <nav
+              aria-label={words.frame.menu}
+              className="-mr-2 flex flex-1 flex-wrap justify-end wrap-normal sm:-mx-3 sm:justify-start sm:gap-1"
+            >
+              {links.map(([to, name, icon]) => (
                 <Link
                   key={to}
                   href={to}
                   aria-current={isIn(to, here, looking) ? 'page' : undefined}
-                  className="flex min-h-12 flex-col border-b-[3px] border-transparent px-3 py-1 text-bone no-underline hover:bg-raised aria-[current]:border-brass"
+                  className="flex min-h-12 min-w-11 flex-auto flex-col border-b-[3px] border-transparent px-1 py-1 text-bone sm:flex-none sm:px-3 no-underline hover:bg-raised aria-[current]:border-brass"
                 >
-                  <TwoLines of={label} />
+                  <MenuLabel of={words.frame[name]} short={words.frame.short[name]} icon={icon} />
                 </Link>
               ))}
-              <Speaker className="sm:ml-auto" />
+              <Speaker small className="flex-auto sm:ml-auto sm:flex-none" />
               <button
                 type="button"
                 onClick={signOut}
                 disabled={leaving}
-                className="flex min-h-12 cursor-pointer flex-col px-3 py-1 text-left hover:bg-raised"
+                className="flex min-h-12 flex-auto cursor-pointer flex-col px-1 py-1 text-left hover:bg-raised sm:flex-none sm:px-3"
               >
-                <TwoLines of={words.frame.signOut} />
+                <MenuLabel
+                  of={words.frame.signOut}
+                  short={words.frame.short.signOut}
+                  icon={LogOut}
+                />
               </button>
             </nav>
           )}
         </div>
       </header>
+      {me && <ProjectNav width={width} />}
       {me &&
         owner === id &&
         (looking ? (
@@ -160,6 +177,7 @@ export function Frame({
       <div className={`mx-auto pb-4 ${width}`}>
         <Footer help={!!me} />
       </div>
+      {me && <BottomBar />}
       {dialog}
     </>
   );

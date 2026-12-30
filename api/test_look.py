@@ -2,6 +2,7 @@
 
 import re
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.routing import APIRoute, iter_route_contexts
@@ -13,12 +14,13 @@ from sqlalchemy.orm import Session
 
 from conftest import Boss, Browser, Post, Researcher
 from core import store
-from core.database import new_id
+from core.database import new_id, transaction
 from core.settings import settings
 from main import PROJECT, app
 from modules.exports import test_exports
 from modules.hq.look import look_app
 from modules.rule_pack import service as rules
+from modules.solutions import service as solutions
 
 LOOK = "/api/look"
 seen = test_exports.seen
@@ -41,6 +43,13 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
     """One of everything that can be looked at: the value for each part of an address."""
     at, document, section = test_exports.written(client)
     package = test_exports.ask(client, document)["id"]
+    orders = client.post(f"{at}/orders", json={"items": [{"comment": "Say more."}]}).json()
+    made = client.post(f"{document}/responses").json()["id"]
+    aim = {"kind": "objective", "content": "To find out why."}
+    part = client.post(f"{at}/research", json=aim).json()["id"]
+    project, me = UUID(at.split("/")[-1]), UUID(client.get("/api/v1/me").json()["id"])
+    with transaction(project=project) as db:
+        solution = solutions.start(db, project, me, "text_fix", "Too short").id
     post.deliver()
     versions = client.get(f"{document}/versions").json()["items"]
     found = {
@@ -49,6 +58,11 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
         "section_id": section.split("/")[-1],
         "version_id": versions[0]["id"],
         "export_id": package,
+        "response_id": made,
+        "part_id": part,
+        "comment_id": orders["items"][0]["id"],
+        "solution_id": str(solution),
+        "which": "table",
         "type": "pdf",
     }
     for name, kind, media in (

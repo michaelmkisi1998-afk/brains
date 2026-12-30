@@ -16,7 +16,7 @@ test('with two-step sign-in on, the password alone opens nothing', async ({ page
 
   await page.getByRole('button', { name: /Sign off/ }).click();
   await givePassword(page, email);
-  await expect(page.getByRole('heading', { name: 'Security check' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Clearance check' })).toBeFocused();
   await screenIsSound(page);
   await page.screenshot({ path: info.outputPath('security-check.png') });
   await page.goto('/home');

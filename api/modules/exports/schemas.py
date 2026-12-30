@@ -27,3 +27,20 @@ class ExportList(BaseModel):
 class ExportLink(BaseModel):
     url: str
     expires_at: datetime
+
+
+class ResponseShown(BaseModel):
+    """The response table, and the copy of the document with the changes in colour."""
+
+    id: UUID
+    document_id: UUID
+    version: int
+    status: Literal["preparing", "ready", "failed"]
+    error: str | None
+    comments: int
+    open: int
+    created_at: datetime
+
+
+class ResponseList(BaseModel):
+    items: list[ResponseShown]

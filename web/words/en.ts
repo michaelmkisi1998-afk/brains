@@ -3,6 +3,9 @@ import { documents } from './en-documents';
 import { everyone } from './en-everyone';
 import { headquarters } from './en-hq';
 import { missions } from './en-missions';
+import { orders } from './en-orders';
+import { checks } from './en-recon';
+import { research } from './en-research';
 import { rulesAndExports } from './en-rules';
 
 /** Every word on screen. Another language is another file with the same shape. */
@@ -11,17 +14,21 @@ export const en = {
   ...rulesAndExports,
   ...everyone,
   ...headquarters,
+  ...checks,
+  orders,
+  research,
   missions,
   credits,
-  brand: { name: 'BRAINS', line: 'Your research command centre' },
+  brand: { name: 'BRAINS', mark: 'B', line: 'Your research command centre' },
   skip: 'Skip to content',
   optional: 'optional',
   show: 'Show',
   hide: 'Hide',
   showPassword: 'Show password',
   hidePassword: 'Hide password',
-  working: 'Working…',
+  working: 'Stand by. Working…',
   problems: 'Fix these first',
+  brief: ['Mission brief', 'What this page is for'],
   fields: {
     email: { label: 'Call sign', plain: 'email' },
     password: { label: 'Access code', plain: 'password' },
@@ -46,13 +53,13 @@ export const en = {
     title: 'Report for duty',
     line: 'Sign in to your account',
     button: ['Report for duty', 'Sign in'],
-    code: ['Security check', 'Enter the code from your phone to finish signing in'],
+    code: ['Clearance check', 'Enter the code from your phone to finish signing in'],
     enter: ['Move in', 'Finish signing in'],
     startAgain: 'Start again',
     lost: 'Lost your access code?',
     reset: 'Reset password',
     newHere: 'New here?',
-    saved: 'Your new password is saved. Sign in with it.',
+    saved: 'Secured. Your new password is saved. Sign in with it.',
   },
   signUp: {
     title: 'Enlist',
@@ -68,7 +75,7 @@ export const en = {
     none: 'Nothing there after a few minutes? Look in your spam folder.',
     again: 'Send again',
     change: 'Change email',
-    sent: 'Sent. Give it a minute.',
+    sent: 'Message away. Sent. Give it a minute.',
   },
   confirm: {
     title: 'Confirm your email',
@@ -82,7 +89,7 @@ export const en = {
     ask: ['Request link', 'Email me a link'],
     save: ['Set access code', 'Save new password'],
     sent: (email: string) =>
-      `If ${email} has an account, a link is on its way. It works for 1 hour.`,
+      `Copy that. If ${email} has an account, a link is on its way. It works for 1 hour.`,
     back: 'Back to sign in',
   },
   frame: {
@@ -90,6 +97,8 @@ export const en = {
     account: ['Barracks', 'My account'],
     hq: ['HQ', 'Control the app'],
     signOut: ['Sign off', 'Sign out'],
+    /** Under an icon, where there is no room for two lines. */
+    short: { home: 'Home', account: 'Account', hq: 'HQ', signOut: 'Sign out' },
     menu: 'Main menu',
   },
   sound: { name: 'Sound', on: 'On', off: 'Off', volume: 'Volume' },
@@ -162,15 +171,17 @@ export const en = {
     began: 'Started from',
     made: 'Created',
     back: 'All operations',
-    areas: 'Parts of this operation',
   },
   account: {
     title: 'Barracks',
     line: 'My account',
     sound: ['Sound', 'Clicks and radio tones. This device remembers your choice.'],
-    twoStep: ['Two-step sign-in', 'A code from your phone as well as your password'],
-    off: 'Two-step sign-in is off.',
-    on: 'Two-step sign-in is on.',
+    twoStep: [
+      'Clearance check',
+      'Two-step sign-in: a code from your phone as well as your password',
+    ],
+    off: 'Clearance check not set. Two-step sign-in is off.',
+    on: 'Clearance check in place. Two-step sign-in is on.',
     turnOn: 'Turn on two-step sign-in',
     scan: 'Scan this square with an authenticator app, then enter the code it shows.',
     type: 'Cannot scan it? Type this key into the app:',
@@ -185,7 +196,7 @@ export const en = {
   },
   errors: {
     title: 'We hit a problem.',
-    offline: 'No connection. Check your internet, then try again.',
+    offline: 'Comms down. No connection. Check your internet, then try again.',
     silent: 'BRAINS did not answer properly. Wait a moment, then try again.',
     store: 'The file store did not take the file. Try again in a few minutes.',
     again: ['Go again', 'Try again'],

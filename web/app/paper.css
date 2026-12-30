@@ -143,6 +143,23 @@
   border-inline-start: 4px solid var(--color-brass-dark);
   padding-inline-start: 0.75rem;
 }
+/* Words that a solution takes away or adds. The line says it as well as the colour. */
+.paper del {
+  background: #fbe3de;
+  color: var(--color-alert-dark);
+  text-decoration: line-through 2px;
+}
+.paper ins {
+  background: #dff0da;
+  text-decoration: underline double 2px #2f6b2a;
+  text-underline-offset: 4px;
+}
+.paper .fold {
+  border-block: 1px dashed var(--color-line);
+  padding-block: 0.5rem;
+  margin-block: 1rem;
+  text-align: center;
+}
 
 /* The editor */
 .paper .ProseMirror {

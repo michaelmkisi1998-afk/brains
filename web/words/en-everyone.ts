@@ -19,7 +19,7 @@ export const everyone = {
     go: 'Go on with tips',
   },
   looking: {
-    bar: 'You are looking. Nothing can be changed.',
+    bar: 'Observation only. You are looking. Nothing can be changed.',
     back: 'Back to HQ',
     projects: 'All accounts in HQ',
     writes: 'You are only looking, so nothing was changed.',
@@ -32,24 +32,24 @@ export const everyone = {
   },
   footer: {
     label: 'Help and privacy',
-    help: 'Get help',
+    help: 'Field manual: get help',
     privacy: 'Privacy notice',
     signUp: 'How we look after your details:',
     newTab: 'opens in a new tab',
   },
   help: {
-    title: 'Get help',
-    line: 'Ask the people who run BRAINS',
+    title: 'Field manual',
+    line: 'Get help from the people who run BRAINS',
     ask: 'What do you need help with?',
     hint: 'Say what you tried and what happened. Never write a password here.',
     none: 'Write your question first.',
     send: 'Send',
-    sent: 'Sent. The answer will appear on this page.',
-    yours: 'Your questions',
-    noneYet: 'You have not asked anything yet.',
+    sent: 'Copy that. We have your message. The answer will appear on this page.',
+    yours: ['Radio log', 'Your questions'],
+    noneYet: 'Radio silence. You have not asked anything yet.',
     you: 'You asked',
     answer: 'Answer',
-    waiting: 'Not answered yet. Look here again later.',
+    waiting: 'Stand by. Not answered yet. Look here again later.',
   },
   privacy: {
     title: 'Privacy notice',
@@ -69,6 +69,15 @@ export const everyone = {
         body: [
           'Your name, your email address, and your projects with everything you put in them.',
           'Your password is kept only in a scrambled form that nobody can read, not even the owner.',
+        ],
+      },
+      {
+        title: 'What is sent to the AI',
+        body: [
+          'BRAINS uses Claude, an AI service of the company Anthropic. When you start a check, practice marking or a solution, BRAINS sends it the text of your document, the parts of your research and the comment you are working on. Nothing is sent before you start one.',
+          'BRAINS adds no name or email address. If a name stands in your document, for example on its first page, it is sent with the text.',
+          'Anthropic is in the United States and keeps what was sent for up to 30 days, or longer if its safety rules or the law ask for it.',
+          'Please do not put raw survey answers, or anything that shows who took part in your study, in a document that you check.',
         ],
       },
       {
@@ -93,7 +102,7 @@ export const everyone = {
       },
       {
         title: 'Questions',
-        body: ['Sign in and choose “Get help” at the bottom of any page.'],
+        body: ['Sign in and choose “Field manual: get help” at the bottom of any page.'],
       },
     ],
   },

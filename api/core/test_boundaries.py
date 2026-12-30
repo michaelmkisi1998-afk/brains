@@ -44,7 +44,7 @@ def faults(module: str | None, source: str) -> list[str]:
             out.append(f"{module} may not use {name}: go through its service")
         elif LEVEL[other] > LEVEL[module]:
             out.append(f"{module} may not call up to {other}")
-        elif module == "solutions":
+        elif module == "solutions" and other != "projects":  # Only for its access check.
             out.append(f"solutions may not import {name}")
     return sorted(set(out))
 

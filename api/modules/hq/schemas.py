@@ -244,3 +244,11 @@ class Summary(BaseModel):
     faults_today: int
     stuck_jobs: int
     open_requests: int
+    ai_spent_usd: float
+    ai_near_limit: bool
+    ai_limit_usd: float
+
+
+class AiLimit(Code):
+    usd: Annotated[float, Field(ge=0, le=100_000)]
+    scope: Literal["app", "account"]

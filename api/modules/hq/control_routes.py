@@ -5,6 +5,8 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
+from ai import budget
+from ai.budget import AiUse
 from core import switches
 from core.access import AsOwner, Database, FromVisitor, InHq, SignedIn
 from core.account_schemas import EmailOnly
@@ -12,6 +14,7 @@ from core.switches import Switches
 from modules.hq import control, engine
 from modules.hq.routes import confirm
 from modules.hq.schemas import (
+    AiLimit,
     AnnouncementList,
     AnnouncementShown,
     Answer,
@@ -72,6 +75,18 @@ def show_switches(_: InHq, db: Database) -> Switches:
 def turn(name: str, body: SetSwitch, me: AsOwner, db: Database, visitor: FromVisitor) -> Switches:
     confirm(db, me, body.code, visitor)
     return control.turn(db, me.user, name, body.value)
+
+
+@router.get("/hq/ai")
+def ai_use(_: InHq, db: Database) -> AiUse:
+    return budget.use(db)
+
+
+@router.put("/hq/ai/limit")
+def limit_ai(body: AiLimit, me: AsOwner, db: Database, visitor: FromVisitor) -> AiUse:
+    confirm(db, me, body.code, visitor)
+    control.limit_ai(db, me.user, body)
+    return budget.use(db)
 
 
 @router.get("/hq/invitations")

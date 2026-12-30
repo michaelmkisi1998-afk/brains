@@ -163,6 +163,7 @@ STRAY = {
     "MODAL_TOKEN_SECRET",
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",  # It would send the texts and our key to another address.
     "DATABASE_URL",
     "REDIS_URL",
 }

@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
-import { Button } from '@/components/button';
+import { Brief } from '@/components/area-head';
+import { Button, Titled } from '@/components/button';
 import { Frame } from '@/components/frame';
 import { Refusal } from '@/lib/api';
 import { textOf } from '@/lib/blocks';
@@ -121,12 +122,14 @@ function Desk({ project, document, sections, calls }: Opened & { project: string
       </p>
       <h1>{w.title}</h1>
       <p className="text-dust">{w.line}</p>
-      {!looking && <p className="my-4 max-w-prose">{w.help}</p>}
+      {!looking && <Brief>{w.help}</Brief>}
       <Lost project={project} document={document} />
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <section aria-label={w.found} className="lg:order-2">
+        <section aria-label={w.found.join(', ')} className="lg:order-2">
           <div className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
-            <h2>{w.found}</h2>
+            <h2>
+              <Titled of={w.found} />
+            </h2>
             <p role="status" className="mb-3 text-dust">
               {w.unsure(sections.filter((line) => line.unsure).length)}
             </p>

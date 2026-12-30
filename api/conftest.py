@@ -34,6 +34,7 @@ os.environ |= {
     "BRAINS_FILES_BUCKET": NAME.replace("_", "-"),
     "BRAINS_FILES_KEY": "local",
     "BRAINS_FILES_SECRET": "localsecret",
+    "BRAINS_AI_KEY": "",  # So that no test can reach Claude, even by mistake.
 }
 
 from fastapi.testclient import TestClient  # noqa: E402

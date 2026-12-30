@@ -2,9 +2,10 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { Titled } from '@/components/button';
 import { Fault, Loading } from '@/components/states';
 import { api, ask } from '@/lib/api';
-import { HQ } from '@/lib/hq';
+import { HQ, showMoney } from '@/lib/hq';
 import { words } from '@/lib/words';
 import { Head } from './parts';
 
@@ -31,19 +32,27 @@ export function Summary() {
   const needs = [
     { n: data.stuck_jobs, says: w.stuck(data.stuck_jobs), to: '/admin/engine' },
     { n: data.faults_today, says: w.faults(data.faults_today), to: '/admin/engine' },
+    { n: Number(data.ai_near_limit), says: words.hq.supply.near, to: '/admin/supply' },
     { n: data.open_requests, says: w.requests(data.open_requests), to: '/admin/support' },
   ].filter(({ n }) => n > 0);
-  const numbers = [
+  const numbers: [name: string, n: number | string, to?: string][] = [
     [w.researchers, data.researchers],
     [w.active, data.active_this_week],
     [w.faultsToday, data.faults_today],
     [w.open, data.open_requests],
-  ] as const;
+    [
+      w.ai,
+      words.hq.supply.spent(showMoney(data.ai_spent_usd), showMoney(data.ai_limit_usd)),
+      '/admin/supply',
+    ],
+  ];
   return (
     <>
       <Head of="/admin" />
       <section>
-        <h2>{w.needs}</h2>
+        <h2>
+          <Titled of={w.needs} />
+        </h2>
         {needs.length ? (
           <ul className="mt-2 border-t border-raised">
             {needs.map(({ says, to }) => (
@@ -77,11 +86,16 @@ export function Summary() {
         )}
       </section>
       <section className="mt-10">
-        <h2>{w.numbers}</h2>
+        <h2>
+          <Titled of={w.numbers} />
+        </h2>
         <dl className="mt-2 max-w-xl border-t border-raised">
-          {numbers.map(([name, n]) => (
-            <div key={name} className="flex justify-between gap-6 border-b border-raised px-3 py-2">
-              <dt>{name}</dt>
+          {numbers.map(([name, n, to]) => (
+            <div
+              key={name}
+              className="flex flex-wrap justify-between gap-x-6 border-b border-raised px-3 py-2"
+            >
+              <dt>{to ? <Link href={to}>{name}</Link> : name}</dt>
               <dd className="font-semibold tabular-nums">{n.toLocaleString('en-GB')}</dd>
             </div>
           ))}

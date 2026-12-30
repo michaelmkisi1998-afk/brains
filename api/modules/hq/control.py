@@ -1,5 +1,6 @@
 """Switches, invitations, tips, announcements and requests for help."""
 
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -7,6 +8,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from ai import budget
 from core import switches
 from core.database import new_id
 from core.models import Announcement, AppSetting, Invitation, SupportRequest, Tip, User
@@ -14,7 +16,7 @@ from core.problems import Problem, not_found
 from core.queue import count
 from core.switches import Switches
 from modules.hq import book
-from modules.hq.schemas import RequestShown, TipText
+from modules.hq.schemas import AiLimit, RequestShown, TipText
 
 REQUESTS_A_DAY = 10
 
@@ -37,6 +39,12 @@ def turn(db: Session, owner: User, name: str, value: str | bool) -> Switches:
     )
     book.write(db, owner, f"switch.{name}", getattr(old, name), value)
     return new
+
+
+def limit_ai(db: Session, owner: User, body: AiLimit) -> None:
+    old = budget.limit(db, body.scope)
+    budget.set_limit(db, body.scope, None, Decimal(str(round(body.usd, 2))))
+    book.write(db, owner, f"ai_limit.{body.scope}", float(old), round(body.usd, 2))
 
 
 def invited(db: Session) -> list[Invitation]:

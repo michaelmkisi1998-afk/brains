@@ -2,29 +2,19 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, ForeignKeyConstraint, Index, SmallInteger, text
+from sqlalchemy import Index, SmallInteger, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from core.models import ChangingRow, Moment, Row
-
-
-def _inside(table: str, column: str, other: str, **how: Any) -> ForeignKeyConstraint:
-    """A link that cannot leave the project."""
-    return ForeignKeyConstraint(
-        ["project_id", column],
-        [f"{other}.project_id", f"{other}.id"],
-        name=f"fk_{table}_{column}",
-        **how,
-    )
-
-
-def _project() -> Mapped[UUID]:
-    return mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-
-
-def _person() -> Mapped[UUID | None]:
-    return mapped_column(ForeignKey("users.id"))
+from core.models import (
+    ChangingRow,
+    Moment,
+    Row,
+    by_person,
+    in_a_project,
+    inside,
+    optional,
+)
 
 
 class Document(ChangingRow):
@@ -38,10 +28,10 @@ class Document(ChangingRow):
             unique=True,
             postgresql_where=text("source_file_id is not null"),
         ),
-        _inside("documents", "source_file_id", "files", deferrable=True, initially="DEFERRED"),
+        inside("documents", "source_file_id", "files", deferrable=True, initially="DEFERRED"),
     )
 
-    project_id: Mapped[UUID] = _project()
+    project_id: Mapped[UUID] = in_a_project()
     kind: Mapped[str]
     origin: Mapped[str]
     title: Mapped[str]
@@ -53,7 +43,7 @@ class Document(ChangingRow):
     pages: Mapped[int | None]
     used_ocr: Mapped[bool] = mapped_column(server_default=text("false"))
     confirmed_at: Mapped[datetime | None] = mapped_column(Moment)
-    created_by: Mapped[UUID | None] = _person()
+    created_by: Mapped[UUID | None] = by_person()
 
 
 class Section(ChangingRow):
@@ -61,8 +51,8 @@ class Section(ChangingRow):
     __table_args__ = (
         Index("uq_document_sections_project_id_id", "project_id", "id", unique=True),
         Index("ix_document_sections_q1", "project_id", "document_id", "position"),
-        _inside("document_sections", "document_id", "documents", ondelete="CASCADE"),
-        _inside(
+        inside("document_sections", "document_id", "documents", ondelete="CASCADE"),
+        inside(
             "document_sections",
             "current_version_id",
             "section_versions",
@@ -72,7 +62,7 @@ class Section(ChangingRow):
         ),
     )
 
-    project_id: Mapped[UUID] = _project()
+    project_id: Mapped[UUID] = in_a_project()
     document_id: Mapped[UUID]
     heading: Mapped[str]
     """Empty for the text before the first heading, such as a title page."""
@@ -85,7 +75,7 @@ class Section(ChangingRow):
     source_page: Mapped[int | None]
     unsure: Mapped[bool] = mapped_column(server_default=text("false"))
     removed_at: Mapped[datetime | None] = mapped_column(Moment)
-    created_by: Mapped[UUID | None] = _person()
+    created_by: Mapped[UUID | None] = by_person()
 
 
 class SectionVersion(Row):
@@ -93,10 +83,12 @@ class SectionVersion(Row):
     __table_args__ = (
         Index("uq_section_versions_project_id_id", "project_id", "id", unique=True),
         Index("uq_section_versions_1", "project_id", "section_id", "number", unique=True),
-        _inside("section_versions", "section_id", "document_sections", ondelete="CASCADE"),
+        Index("ix_section_versions_proposal_id", "proposal_id"),
+        inside("section_versions", "section_id", "document_sections", ondelete="CASCADE"),
+        optional("section_versions", "proposal_id", "solution_proposals", use_alter=True),
     )
 
-    project_id: Mapped[UUID] = _project()
+    project_id: Mapped[UUID] = in_a_project()
     section_id: Mapped[UUID]
     number: Mapped[int]
     heading: Mapped[str]
@@ -106,7 +98,9 @@ class SectionVersion(Row):
     content_text: Mapped[str]
     content_sha256: Mapped[bytes]
     author_kind: Mapped[str]
-    created_by: Mapped[UUID | None] = _person()
+    proposal_id: Mapped[UUID | None]
+    """The solution it came from."""
+    created_by: Mapped[UUID | None] = by_person()
 
 
 class DocumentVersion(Row):
@@ -114,14 +108,17 @@ class DocumentVersion(Row):
     __table_args__ = (
         Index("uq_document_versions_project_id_id", "project_id", "id", unique=True),
         Index("uq_document_versions_1", "project_id", "document_id", "number", unique=True),
-        _inside("document_versions", "document_id", "documents", ondelete="CASCADE"),
+        Index("ix_document_versions_proposal_id", "proposal_id"),
+        inside("document_versions", "document_id", "documents", ondelete="CASCADE"),
+        optional("document_versions", "proposal_id", "solution_proposals", use_alter=True),
     )
 
-    project_id: Mapped[UUID] = _project()
+    project_id: Mapped[UUID] = in_a_project()
     document_id: Mapped[UUID]
     number: Mapped[int]
     label: Mapped[str | None]
-    created_by: Mapped[UUID | None] = _person()
+    proposal_id: Mapped[UUID | None]
+    created_by: Mapped[UUID | None] = by_person()
 
 
 class DocumentVersionSection(Row):
@@ -136,13 +133,13 @@ class DocumentVersionSection(Row):
             unique=True,
         ),
         Index("ix_document_version_sections_q1", "project_id", "section_version_id"),
-        _inside(
+        inside(
             "document_version_sections",
             "document_version_id",
             "document_versions",
             ondelete="CASCADE",
         ),
-        _inside(
+        inside(
             "document_version_sections",
             "section_version_id",
             "section_versions",
@@ -150,7 +147,7 @@ class DocumentVersionSection(Row):
         ),
     )
 
-    project_id: Mapped[UUID] = _project()
+    project_id: Mapped[UUID] = in_a_project()
     document_version_id: Mapped[UUID]
     section_version_id: Mapped[UUID]
     position: Mapped[int]

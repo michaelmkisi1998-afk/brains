@@ -1,5 +1,6 @@
 'use client';
 
+import { Volume2, VolumeX } from 'lucide-react';
 import { useEffect } from 'react';
 import { changeSound, listen, play, useSound, wake } from '@/lib/sound';
 import { words } from '@/lib/words';
@@ -12,8 +13,16 @@ export function Sounds() {
 }
 
 /** Turns every sound on or off with one click. */
-export function Speaker({ className = '' }: { className?: string }) {
+export function Speaker({
+  className = '',
+  small = false,
+}: {
+  className?: string;
+  /** On a phone an icon tells whether it is on, with the word under it. */
+  small?: boolean;
+}) {
   const { on } = useSound();
+  const Icon = on ? Volume2 : VolumeX;
   return (
     <button
       type="button"
@@ -26,10 +35,18 @@ export function Speaker({ className = '' }: { className?: string }) {
         wake();
         play('click');
       }}
-      className={`flex min-h-12 cursor-pointer flex-col px-3 py-1 text-left hover:bg-raised ${className}`}
+      className={`flex min-h-12 cursor-pointer flex-col py-1 text-left hover:bg-raised ${small ? 'px-1 sm:px-3' : 'px-3'} ${className}`}
     >
-      <span className="font-label text-label font-semibold uppercase">{w.name}</span>
-      <span className="text-small">{on ? w.on : w.off}</span>
+      {small && (
+        <span className="flex flex-col items-center sm:hidden">
+          <Icon aria-hidden="true" className="size-5" />
+          <span className="text-small">{w.name}</span>
+        </span>
+      )}
+      <span className={small ? 'hidden sm:contents' : 'contents'}>
+        <span className="font-label text-label font-semibold uppercase">{w.name}</span>
+        <span className="text-small">{on ? w.on : w.off}</span>
+      </span>
     </button>
   );
 }

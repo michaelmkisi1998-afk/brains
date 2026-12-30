@@ -1,9 +1,15 @@
 """What every request body shares."""
 
 import re
-from typing import Any
+from typing import Annotated, Any
 
+from fastapi import Header
 from pydantic import BaseModel, ConfigDict, field_validator
+
+Version = Annotated[int, Header(alias="If-Match")]
+"""The version that the person was looking at. If there is a newer one, the answer is 412."""
+Key = Annotated[str | None, Header(alias="Idempotency-Key")]
+"""The same for a request that is sent again, so that nothing is made twice."""
 
 
 class Body(BaseModel):
