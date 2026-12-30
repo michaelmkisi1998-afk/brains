@@ -22,3 +22,13 @@ class Problem(Exception):
 
 def not_found() -> Problem:
     return Problem(404, "not_found", "Not found", "It does not exist, or it is not yours to open.")
+
+
+def changed_elsewhere() -> Problem:
+    return Problem(
+        412,
+        "changed_elsewhere",
+        "This was changed somewhere else",
+        "Your change was not saved, so that it does not replace the other one.",
+        "Look at it again.",
+    )

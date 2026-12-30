@@ -11,7 +11,7 @@ from core.database import engine, new_id
 
 pytestmark = pytest.mark.database
 
-WITHOUT_ROW_SECURITY = {"jobs", "audit_events"}
+WITHOUT_ROW_SECURITY = {"jobs", "audit_events", "ai_calls"}
 """Needed across projects, so they hold IDs only (DATABASE.md 10.2)."""
 
 

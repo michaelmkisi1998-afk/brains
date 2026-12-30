@@ -7,7 +7,7 @@ from pypdf import PdfReader
 
 from core.sandbox import docx_to_pdf
 from modules.documents.schemas import DocumentContent
-from modules.exports.builder import Built, build_docx
+from modules.exports.builder import Built, Extra, build_docx
 from modules.rule_pack.schemas import FormatRules
 
 ROMAN = [
@@ -52,7 +52,7 @@ def _find(pdf: bytes, built: Built) -> tuple[dict[str, int], dict[str, str], lis
             raise ValueError(f"No page found for {name}")
         return number + 1
 
-    pages = {mark.name: page(mark.name) for mark in built.marks}
+    pages = {name: page(name) for name in [*(m.name for m in built.marks), *built.changed]}
     starts = [(page(r.name), r.style) for r in built.restarts]
 
     def label(at: int) -> str:
@@ -64,16 +64,16 @@ def _find(pdf: bytes, built: Built) -> tuple[dict[str, int], dict[str, str], lis
     return pages, labels, numbers, [at for at, _ in starts]
 
 
-def export(content: DocumentContent, rules: FormatRules) -> Export:
-    built = build_docx(content, rules, for_pdf=True)
+def export(content: DocumentContent, rules: FormatRules, extra: Extra | None = None) -> Export:
+    built = build_docx(content, rules, for_pdf=True, extra=extra)
     pdf = docx_to_pdf(built.docx)
     _, labels, _, _ = _find(pdf, built)
     for _ in range(2):  # Writing the numbers in could, rarely, move a page.
-        built = build_docx(content, rules, labels, for_pdf=True)
+        built = build_docx(content, rules, labels, for_pdf=True, extra=extra)
         pdf = docx_to_pdf(built.docx)
         pages, again, numbers, starts = _find(pdf, built)
         if again == labels:
-            word = build_docx(content, rules, labels)
+            word = build_docx(content, rules, labels, extra=extra)
             has_front = content.sections[0].part == "front"
             front = starts[1] - 1 if has_front and len(starts) > 1 else 0
             return Export(word.docx, pdf, pages, labels, numbers, front)

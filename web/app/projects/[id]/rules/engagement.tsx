@@ -3,7 +3,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { Button } from '@/components/button';
+import { Brief } from '@/components/area-head';
+import { Button, Titled } from '@/components/button';
 import { Choice } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { Fault, isMissing, Loading, Missing } from '@/components/states';
@@ -110,10 +111,15 @@ function Desk({ project, first }: { project: string; first: RuleKind }) {
       </p>
       <h1>{w.title}</h1>
       <p className="text-dust">{w.line}</p>
-      <p className="my-4 max-w-prose">{w.help}</p>
+      <Brief>{w.help}</Brief>
       {newer_rules && !looking && (
-        <section aria-label={w.newer} className="mb-6 border-l-[3px] border-brass bg-panel p-4">
-          <h2>{w.newer}</h2>
+        <section
+          aria-label={w.newer.join(', ')}
+          className="mb-6 border-l-[3px] border-brass bg-panel p-4"
+        >
+          <h2>
+            <Titled of={w.newer} />
+          </h2>
           <p className="mb-3">{w.newerBody}</p>
           <Button
             label={w.accept}
@@ -227,8 +233,10 @@ function Desk({ project, first }: { project: string; first: RuleKind }) {
         )}
       </div>
       {school && (
-        <section aria-label={w.changedTitle} className="mb-4 bg-panel p-4">
-          <h2>{w.changedTitle}</h2>
+        <section aria-label={w.changedTitle.join(', ')} className="mb-4 bg-panel p-4">
+          <h2>
+            <Titled of={w.changedTitle} />
+          </h2>
           {chosen.length ? (
             <Changes
               title={w.changed(school.short_name, chosen.length, w.kinds[kind])}

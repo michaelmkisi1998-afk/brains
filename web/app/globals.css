@@ -42,6 +42,15 @@
     color: var(--color-bone);
     color-scheme: dark;
   }
+  /* What has the focus never hides behind the bar at the bottom of a phone. */
+  @media (width < 40rem) {
+    html {
+      scroll-padding-bottom: 6rem;
+    }
+    html:has([data-decide]) {
+      scroll-padding-bottom: 12rem;
+    }
+  }
   body {
     font-family: var(--font-sans);
     font-size: var(--text-body);
@@ -50,7 +59,8 @@
   }
   h1 {
     font-family: var(--font-stencil);
-    font-size: clamp(1.875rem, 6vw, var(--text-title));
+    /* One long word still fits on a phone when the text is twice as large. */
+    font-size: min(clamp(1.875rem, 6vw, var(--text-title)), 13vw);
     line-height: 1.12;
     text-transform: uppercase;
     text-wrap: balance;
@@ -81,6 +91,13 @@
     animation-duration: 0s;
     transition: none;
   }
+}
+
+/* Stays at the bottom of a phone, --stuck above it. With very large text it scrolls with the page
+   instead, because it would cover most of the screen. */
+@utility stuck {
+  position: sticky;
+  bottom: calc(var(--stuck, 0rem) + min(0px, (100vw - 19rem) * 999));
 }
 
 @utility cut {

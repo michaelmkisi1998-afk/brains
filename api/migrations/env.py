@@ -3,18 +3,25 @@
 from alembic import context
 from sqlalchemy import create_engine, text
 
+from ai import models as ai_models
 from core import models as core_models
 from core.database import Base
 from core.settings import OwnerSettings
+from modules.audit import models as audit_models
 from modules.documents import models as document_models
 from modules.exports import models as export_models
+from modules.feedback import models as feedback_models
 from modules.missions import models as mission_models
+from modules.mock_exam import models as exam_models
 from modules.projects import models as project_models
+from modules.research import models as research_models
 from modules.rule_pack import models as rule_models
+from modules.solutions import models as solution_models
 
 TABLES = (
-    *(core_models, project_models, document_models),
+    *(ai_models, core_models, project_models, document_models),
     *(rule_models, export_models, mission_models),
+    *(research_models, solution_models, audit_models, exam_models, feedback_models),
 )
 
 url = OwnerSettings().migration_url.get_secret_value()  # pyright: ignore[reportCallIssue]

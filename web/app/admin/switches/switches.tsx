@@ -82,7 +82,7 @@ export function Switchboard() {
                 />
               ))}
         </One>
-        {(['imports', 'exports'] as const).map((name) => {
+        {(['imports', 'exports', 'ai'] as const).map((name) => {
           const on = data[name];
           const { title, effect } = w[name];
           const act = on ? w.turnOff : w.turnOn;

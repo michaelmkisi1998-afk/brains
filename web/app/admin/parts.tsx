@@ -1,13 +1,16 @@
 'use client';
 
 import { type InfiniteData, useInfiniteQuery } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Brief } from '@/components/area-head';
 import { Button } from '@/components/button';
 import { Fault, Loading } from '@/components/states';
 import { HQ } from '@/lib/hq';
 import { words } from '@/lib/words';
 
 const w = words.hq;
+
+export { useSaid } from '@/components/said';
 
 /** The name of a part of HQ. The tab of the browser says it only here, after the door. */
 export function Head({ of, children }: { of: keyof typeof w.parts; children?: ReactNode }) {
@@ -17,7 +20,7 @@ export function Head({ of, children }: { of: keyof typeof w.parts; children?: Re
     <header className="mb-6">
       <h1>{title}</h1>
       <p className="text-dust">{plain}</p>
-      {children && <p className="mt-3 max-w-prose">{children}</p>}
+      {children && <Brief>{children}</Brief>}
     </header>
   );
 }
@@ -26,35 +29,6 @@ export function useTitle(title: string) {
   useEffect(() => {
     document.title = `${title} · ${words.brand.name}`;
   }, [title]);
-}
-
-/** What was just done. It takes the focus, because the button that did it may be gone. */
-export function useSaid() {
-  const [said, setSaid] = useState<{ text: string; more?: ReactNode; bad?: boolean }>();
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (said?.text) box.current?.focus();
-  }, [said]);
-  const say = useCallback(
-    (text: string, how: { more?: ReactNode; bad?: boolean } = {}) => setSaid({ text, ...how }),
-    [],
-  );
-  const shown = (
-    <div
-      ref={box}
-      tabIndex={-1}
-      role={said?.bad ? 'alert' : 'status'}
-      className={
-        said?.text
-          ? `mb-4 flex flex-wrap items-center gap-4 border-l-[3px] bg-panel p-3 outline-none ${said.bad ? 'border-alert' : 'border-clear'}`
-          : 'sr-only'
-      }
-    >
-      {said?.text}
-      {said?.more}
-    </div>
-  );
-  return { say, shown };
 }
 
 type Page<T> = { items: T[]; next: string | null };

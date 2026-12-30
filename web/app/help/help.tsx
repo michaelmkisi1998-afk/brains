@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button } from '@/components/button';
+import { Button, Titled } from '@/components/button';
 import { Area, type Errors, Problems, useSend } from '@/components/form';
 import { Frame } from '@/components/frame';
 import { Fault, Loading } from '@/components/states';
@@ -68,7 +68,9 @@ function Yours() {
   });
   return (
     <section className="mt-10 border-t border-raised pt-6">
-      <h2>{w.yours}</h2>
+      <h2>
+        <Titled of={w.yours} />
+      </h2>
       {error ? <Fault error={error} again={refetch} /> : !data && <Loading />}
       {data?.items.length === 0 && <p className="mt-2 text-dust">{w.noneYet}</p>}
       <ul>

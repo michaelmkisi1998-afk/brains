@@ -6,7 +6,8 @@ export const missions = {
     dissertation: 'Final Assault',
   },
   finish: ['Mission complete', 'This part is finished'],
-  ready: 'Every page check passed. If you have finished writing this part, call it finished.',
+  ready:
+    'All checks clear. Every page check passed. If you have finished writing this part, call it finished.',
   careful: 'This is your own decision. It does not mean that your university accepted it.',
   missing: {
     being_made: 'You can finish this mission when the files are ready.',
@@ -30,5 +31,5 @@ export const missions = {
   count: (n: number) => (n === 1 ? '1 finished mission' : `${n} finished missions`),
   next: (n: number, rank: string) =>
     n === 1 ? `Finish 1 more to become ${rank}.` : `Finish ${n} more to become ${rank}.`,
-  private: 'Only you see this. It is never in a file that you export.',
+  private: 'Eyes only. Only you see this. It is never in a file that you export.',
 } as const;

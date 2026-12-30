@@ -2,9 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { linkLook, TwoLines } from '@/components/button';
+import { Titled } from '@/components/button';
 import type { Version } from '@/lib/documents';
-import { exportsPath } from '@/lib/exports';
 import { words } from '@/lib/words';
 import { Lost } from './check/lost';
 import { Original, placeOf } from './check/original';
@@ -20,7 +19,10 @@ const w = words.editor;
  * Nothing here can save, and nothing is kept on this device.
  */
 export function Reading({ project, document, sections, calls }: Opened & { project: string }) {
-  const [goal, setGoal] = useState<{ id: string }>();
+  const [goal, setGoal] = useState<{ id: string } | undefined>(() => {
+    const id = window.location.hash.slice(1);
+    return id ? { id } : undefined;
+  });
   const chosen = goal?.id;
   const [seen, setSeen] = useState<Version>();
   const choose = useCallback((id: string) => {
@@ -36,12 +38,7 @@ export function Reading({ project, document, sections, calls }: Opened & { proje
       <p className="mb-2">
         <Link href={`/projects/${project}`}>{words.project.briefing[1]}</Link>
       </p>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 font-label! text-heading! normal-case!">{document.title}</h1>
-        <Link href={exportsPath(project, document.id)} className={linkLook('quiet')}>
-          <TwoLines of={words.exports.link} />
-        </Link>
-      </div>
+      <h1 className="mb-4 font-label! text-heading! normal-case!">{document.title}</h1>
       <Lost project={project} document={document} />
       <div className="mt-6 grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_19rem]">
         <nav aria-label={w.sections} className="min-w-0">
@@ -78,10 +75,7 @@ export function Reading({ project, document, sections, calls }: Opened & { proje
           className="min-w-0 lg:col-span-2 xl:col-span-1"
         >
           <h2>
-            {words.versions.title[0]}
-            <span className="block font-sans text-small font-normal text-dust normal-case">
-              {words.versions.title[1]}
-            </span>
+            <Titled of={words.versions.title} />
           </h2>
           <VersionList project={project} document={document.id} calls={calls} look={setSeen} />
         </aside>

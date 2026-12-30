@@ -1,6 +1,6 @@
 """Write DocumentContent as a Word file that follows the format rules."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Any, Literal
@@ -9,7 +9,13 @@ from docx import Document, oxml
 from docx.document import Document as WordDocument
 from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING, WD_TAB_ALIGNMENT, WD_TAB_LEADER
+from docx.enum.text import (
+    WD_ALIGN_PARAGRAPH,
+    WD_COLOR_INDEX,
+    WD_LINE_SPACING,
+    WD_TAB_ALIGNMENT,
+    WD_TAB_LEADER,
+)
 from docx.oxml.ns import qn
 from docx.section import Section as WordSection
 from docx.shared import Cm, Pt, RGBColor
@@ -57,11 +63,22 @@ class Restart:
     style: Literal["roman", "arabic", "none"]
 
 
+@dataclass(frozen=True)
+class Extra:
+    """What only the supervisor's response needs. Blocks are counted from 0 through the document."""
+
+    changed: Mapping[int, str] = field(default_factory=dict[int, str])
+    """These blocks get a colour, and a hidden bookmark of this name that finds their page."""
+    widths: Mapping[int, Sequence[int]] = field(default_factory=dict[int, Sequence[int]])
+    """The columns of these tables are not equal, but share the width like this."""
+
+
 @dataclass
 class Built:
     docx: bytes
     marks: list[Mark]
     restarts: list[Restart]
+    changed: list[str]
 
 
 @dataclass
@@ -214,13 +231,17 @@ class _Writer:
             run.bold = True
         self.bookmark(p)
 
-    def table(self, b: Table, width: int) -> None:
+    def table(self, b: Table, width: int, shares: Sequence[int] | None = None) -> None:
         t: Any = self.doc.add_table(rows=len(b.rows), cols=b.columns)
         t.style, t.alignment, t.autofit = "Table Grid", WD_TABLE_ALIGNMENT.CENTER, False
         # Taken once: asking python-docx for one cell at a time rebuilds the whole table.
         cells = t._cells
-        for cell in cells:
-            cell.width = width // b.columns
+        shares = shares or [1] * b.columns
+        wide = [width * share // sum(shares) for share in shares]
+        for column, w in zip(t.columns, wide, strict=True):
+            column.width = w
+        for n, cell in enumerate(cells):
+            cell.width = wide[n % b.columns]
         size = 9 if b.columns > 7 else 10
         taken: set[tuple[int, int]] = set()
         for y, row in enumerate(b.rows):
@@ -262,6 +283,14 @@ class _Writer:
         if shape.height > height:
             shape.width, shape.height = int(shape.width * height / shape.height), height
 
+    def changed(self, elements: Sequence[Any], name: str, number: int) -> None:
+        paragraphs = [p for e in elements for p in e.iter(qn("w:p"))]
+        for p in paragraphs:
+            for run in WordParagraph(p, self.doc._body).runs:  # pyright: ignore[reportPrivateUsage]
+                run.font.highlight_color = WD_COLOR_INDEX.YELLOW
+        if paragraphs:
+            self.place(paragraphs[0], name, number)
+
     def contents(self, b: Contents, width: int) -> None:
         for mark in (m for m in self.marks if m.of == b.of and m.level <= 3):
             p = self.doc.add_paragraph()
@@ -298,12 +327,15 @@ def build_docx(
     rules: FormatRules,
     labels: Mapping[str, str] | None = None,
     for_pdf: bool = False,
+    extra: Extra | None = None,
 ) -> Built:
     """`labels` gives the page number to print for each mark, once the PDF has shown them."""
     w = _Writer(rules, _marks(content), labels or {}, for_pdf)
     w.styles()
     captions = {"Table": 0, "Figure": 0}
     restarts: list[Restart] = []
+    extra = extra or Extra()
+    at = -1
     root: Any = w.doc.element
     for i, section in enumerate(content.sections):
         word = w.doc.sections[0] if i == 0 else w.doc.add_section(WD_SECTION.NEW_PAGE)
@@ -314,6 +346,7 @@ def build_docx(
         height = int(word.page_height or 0) - int(word.top_margin or 0) * 2 - Cm(3)
         height = max(height, Cm(2))
         for j, b in enumerate(section.blocks):
+            at, start = at + 1, len(root.body) - 1
             if isinstance(b, Heading):
                 w.heading(b, first=j == 0)
             elif isinstance(b, Paragraph):
@@ -324,12 +357,14 @@ def build_docx(
                 if b.caption:
                     captions["Table"] += 1
                     w.caption("Table", b.caption, captions["Table"])
-                w.table(b, width)
+                w.table(b, width, extra.widths.get(at))
             else:
                 w.figure(b, width, height)
                 if b.caption:
                     captions["Figure"] += 1
                     w.caption("Figure", b.caption, captions["Figure"])
+            if at in extra.changed:
+                w.changed(list(root.body)[start:-1], extra.changed[at], len(w.marks) * 2 + at + 99)
         if restart and section.blocks:
             style = rules.front_page_numbers if section.part == "front" else rules.body_page_numbers
             restarts.append(Restart(f"restart{len(restarts) + 1}", style))
@@ -338,4 +373,4 @@ def build_docx(
             w.place(first, restarts[-1].name, len(w.marks) + len(restarts))
     out = BytesIO()
     w.doc.save(out)
-    return Built(out.getvalue(), w.marks, restarts)
+    return Built(out.getvalue(), w.marks, restarts, list(extra.changed.values()))

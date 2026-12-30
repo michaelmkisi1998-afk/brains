@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { problem, screenIsSound } from './help';
 
 const TIP =
-  /Already have a proposal|Save a version|Start anywhere|Choose your university|Check your exported/;
+  /Already have a proposal|Save a version|Start anywhere|Choose your university|Check your exported|Run Recon before|A broken line|Nothing in your work|Paste your supervisor/;
 
 test('tips pass on the gate, and the privacy notice says who can see what', async ({
   page,
@@ -34,6 +34,8 @@ test('tips pass on the gate, and the privacy notice says who can see what', asyn
   await expect(notice.getByRole('heading', { name: 'Privacy notice' })).toBeVisible();
   await expect(notice.getByText('The owner of BRAINS can open and read any project')).toBeVisible();
   await expect(notice.getByText('Each time someone signs in, or tries to')).toBeVisible();
+  await expect(notice.getByText('BRAINS uses Claude, an AI service')).toBeVisible();
+  await expect(notice.getByText('keeps what was sent for up to 30 days')).toBeVisible();
   await expect(notice.getByText('remembers this device for 400 days')).toBeVisible();
   await screenIsSound(notice);
   await notice.screenshot({ path: info.outputPath('privacy.png'), fullPage: true });

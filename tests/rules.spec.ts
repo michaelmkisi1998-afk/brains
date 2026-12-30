@@ -6,7 +6,7 @@ test('a school is chosen, and the researcher is told what changed', async ({ pag
   await enlist(page, newEmail('school'));
   const project = await newProject(page);
   await page.goto(`/projects/${project}`);
-  await page.getByRole('link', { name: /University rules/ }).click();
+  await page.getByRole('link', { name: /Rules of engagement/ }).click();
   await expect(page.getByRole('heading', { name: 'Rules of engagement' })).toBeVisible();
   await screenIsSound(page);
   const rule = (name: string) => page.getByRole('listitem').filter({ hasText: name }).first();

@@ -25,10 +25,13 @@ const settings = {
   BRAINS_FILES_KEY: 'local',
   BRAINS_FILES_SECRET: 'localsecret',
   BRAINS_OWNER_EMAIL: '',
+  BRAINS_AI_KEY: '',
 };
 const notes = {
   BRAINS_FILES_PUBLIC_URL: 'Where browsers reach the file store, if not at BRAINS_FILES_URL.',
   BRAINS_OWNER_EMAIL: 'The email of the account that will own BRAINS. Used once by: npm run owner',
+  BRAINS_AI_KEY:
+    'The key from the Claude Console. Without it, AI features say they are not set up.',
 };
 const line = ([name, value]) => `${notes[name] ? `# ${notes[name]}\n` : ''}${name}=${value}\n`;
 

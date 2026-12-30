@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import Text, func, select
 from sqlalchemy.orm import Session
 
+from ai import budget
 from core import jobs
 from core.models import ErrorEvent, Job, SignIn, SupportRequest, User
 from core.problems import Problem, not_found
@@ -69,6 +70,9 @@ def summary(db: Session) -> Summary:
         open_requests=number(
             select(func.count()).select_from(SupportRequest).where(SupportRequest.status == "open")
         ),
+        ai_spent_usd=float(budget.spent(db)),
+        ai_near_limit=budget.near_limit(db),
+        ai_limit_usd=float(budget.limit(db, "app")),
     )
 
 
