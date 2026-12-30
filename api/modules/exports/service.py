@@ -38,6 +38,7 @@ from modules.exports.checks import Measured, check_length, check_pages, count_wo
 from modules.exports.models import Artifact, Package
 from modules.exports.render import export
 from modules.exports.schemas import ExportShown
+from modules.references import service as references
 from modules.rule_pack import service as rule_pack
 from modules.rule_pack.schemas import FormatRules, Kind
 
@@ -254,7 +255,11 @@ def saved_content(project: UUID, document: UUID, version: UUID) -> DocumentConte
     """The saved version with its pictures, or the reason why it cannot be a file."""
     with transaction(project=project) as db:
         inside = documents.version(db, project, document, version)[1]
-        saved = [(v.heading, v.level, v.part, documents.blocks_of(v.content)) for v in inside]
+        found = documents.show(db, project, document)
+        kind: Kind = "proposal" if found.kind == "proposal" else "dissertation"
+        texts = [(v.heading, v.level, v.part, documents.blocks_of(v.content)) for v in inside]
+        style = references.style_of(db, project, kind)
+        saved = references.styled(style, references.library(db, project), texts).sections
         wanted = {b.picture for *_, blocks in saved for b in blocks if isinstance(b, SavedFigure)}
         kept_pictures = files.picture_files(db, project, wanted)
     if not any(heading or blocks for heading, _, _, blocks in saved):

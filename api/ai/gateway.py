@@ -41,7 +41,7 @@ SAFE_BYTES = 2
 """Bytes in a token at the very least, for the highest possible cost. English has about 4. Bytes
 and not letters, because one letter of another script or a picture sign can be several tokens."""
 
-Kind = Literal["section", "component", "issue", "comment", "rule"]
+Kind = Literal["section", "component", "issue", "comment", "rule", "source", "claims"]
 """All that may be sent. Survey answers, datasets and transcripts are not on this list."""
 
 RULES = """You are the research checker inside BRAINS, which helps university researchers, \

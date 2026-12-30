@@ -9,7 +9,7 @@ from modules.references import web
 from modules.references.crossref import Crossref
 from modules.references.matching import grouped, merged
 from modules.references.openalex import OpenAlex
-from modules.references.schemas import Found, Missing, Work, doi_in
+from modules.references.schemas import Found, NoReply, Work, doi_in
 from modules.references.semantic_scholar import SemanticScholar
 from modules.references.suppliers import MOST_WORKS, Supplier, search_words
 
@@ -22,24 +22,24 @@ def all_suppliers() -> list[Supplier]:
 class Answers:
     works: list[list[Work]]
     """One list for each supplier that answered."""
-    missing: list[Missing]
+    missing: list[NoReply]
 
 
 def ask_all(suppliers: Sequence[Supplier], question: Callable[[Supplier], list[Work]]) -> Answers:
     works: list[list[Work]] = []
-    missing: list[Missing] = []
+    missing: list[NoReply] = []
     pool = ThreadPoolExecutor(max_workers=max(len(suppliers), 1))
     try:
         asked = [(s, pool.submit(question, s)) for s in suppliers]
         wait([f for _, f in asked], timeout=web.MOST_SECONDS + 2)
         for supplier, future in asked:
             if not future.done():
-                missing.append(Missing(supplier=supplier.name, reason="slow"))
+                missing.append(NoReply(supplier=supplier.name, reason="slow"))
                 continue
             try:
                 works.append(future.result())
             except web.NoAnswer as e:
-                missing.append(Missing(supplier=supplier.name, reason=e.reason))
+                missing.append(NoReply(supplier=supplier.name, reason=e.reason))
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
     return Answers(works, missing)

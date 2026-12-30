@@ -76,3 +76,9 @@ def every(db: Session, project: UUID) -> SampleSizes:
     query = select(SampleSize).where(SampleSize.project_id == project)
     rows = db.scalars(query.order_by(SampleSize.id.desc()).limit(MOST_SHOWN))
     return SampleSizes(items=[_shown(r) for r in rows], saturation=formulas.SATURATION)
+
+
+def newest_size(db: Session, project: UUID) -> SampleSizeShown | None:
+    query = select(SampleSize).where(SampleSize.project_id == project)
+    row = db.scalar(query.order_by(SampleSize.id.desc()).limit(1))
+    return _shown(row) if row else None

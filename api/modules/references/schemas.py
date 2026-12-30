@@ -82,7 +82,7 @@ class Work(Details):
     """Who said what: the name of each fact above that is not empty, and its supplier."""
 
 
-class Missing(BaseModel):
+class NoReply(BaseModel):
     """A supplier that could not answer, so that nobody takes its silence for a no."""
 
     supplier: SupplierName
@@ -91,7 +91,7 @@ class Missing(BaseModel):
 
 class Found(BaseModel):
     works: list[Work]
-    missing: list[Missing]
+    missing: list[NoReply]
 
 
 Fact = Literal["title", "authors", "year", "doi", "journal", "volume", "issue", "pages"]
@@ -111,7 +111,7 @@ class Checked(BaseModel):
     agree: list[Fact] = []
     """What was compared and is right. Anything else, such as a publisher, was not compared."""
     differences: list[Difference] = []
-    missing: list[Missing] = []
+    missing: list[NoReply] = []
 
     @property
     def retracted(self) -> bool | None:

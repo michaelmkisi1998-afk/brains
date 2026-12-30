@@ -5,20 +5,41 @@ from fastapi import APIRouter
 from core.access import Database, SignedIn
 from core.bodies import Key, Version
 from modules.projects.service import InProject
-from modules.references import service
+from modules.references import claims, service
+from modules.references.claim_schemas import Claims
 from modules.references.library import (
+    CitesShown,
     Held,
     Library,
     NewReference,
     ReferenceShown,
     ReferenceText,
     Search,
+    SectionCites,
     Written,
     WrittenAdded,
 )
 from modules.references.schemas import Found
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}/references")
+claim_router = APIRouter(prefix="/api/v1/projects/{project_id}/documents/{document_id}")
+
+
+@claim_router.get("/claims")
+def every_claim(document_id: UUID, project: InProject, db: Database) -> Claims:
+    return claims.every(db, project.id, document_id)
+
+
+@claim_router.post("/sections/{section_id}/citations")
+def look_of(
+    document_id: UUID, section_id: UUID, body: SectionCites, project: InProject, db: Database
+) -> CitesShown:
+    return service.look_of(db, project.id, document_id, section_id, body.cites)
+
+
+@claim_router.post("/claims/check", status_code=202)
+def check_claims(document_id: UUID, project: InProject, person: SignedIn, db: Database) -> Claims:
+    return claims.start(db, project.id, person.user.id, document_id)
 
 
 @router.get("")

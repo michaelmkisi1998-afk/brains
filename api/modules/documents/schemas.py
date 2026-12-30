@@ -23,6 +23,22 @@ class Part(BaseModel):
     model_config = ConfigDict(extra="forbid", ser_json_bytes="base64", val_json_bytes="base64")
 
 
+class CitedSource(Part):
+    reference_id: UUID
+    locator: Words = Field(default="", max_length=100)
+    """The place in the source, as it should be printed, such as "p. 23"."""
+
+
+class Cite(Part):
+    """A citation from the reference library. It holds which source is meant, and the words of the
+    run are only how that looks in the university's style."""
+
+    id: str = Field(min_length=1, max_length=64, pattern=r"^[\w-]+$")
+    sources: list[CitedSource] = Field(min_length=1, max_length=20)
+    narrative: bool = False
+    """The name is part of the sentence, such as Mushi (2019)."""
+
+
 class Run(Part):
     text: Words
     bold: bool = False
@@ -32,6 +48,7 @@ class Run(Part):
     lowered: bool = False
     unsure: bool = False
     """Read from a picture of the page, and it may be wrong."""
+    cite: Cite | None = None
 
 
 class Placed(Part):
@@ -96,10 +113,10 @@ class Figure(Placed):
 
 
 class Contents(Placed):
-    """A list that BRAINS fills in: contents, tables or figures."""
+    """A list that BRAINS fills in: contents, tables, figures, or the sources that are cited."""
 
     kind: Literal["contents"] = "contents"
-    of: Literal["headings", "tables", "figures"]
+    of: Literal["headings", "tables", "figures", "references"]
 
 
 class SavedFigure(Placed):

@@ -173,18 +173,17 @@ class Apa:
             return line
         line.add("(")
         before: Label | None = None
-        for key, where in sorted(cited, key=lambda c: self.order.index(c[0])):
+        in_order = sorted(cited, key=lambda c: self.order.index(c[0]))
+        for n, (key, where) in enumerate(in_order):
             label = self.labels[key]
             if before and (before.names, before.title) == (label.names, label.title):
                 line.add(", ")
             else:
-                line.add("; " if before else "")
+                line.add("; " if n else "")
                 self._name(line, label, "&", ",")
                 line.add(" " if label.title and not label.italic else ", ")
             line.add(", ".join(filter(None, (label.year, where))))
-            before = None if where else label
-            if where and key != cited[-1][0]:
-                before = Label((), "")  # A page belongs to one source, so the next starts anew.
+            before = None if where else label  # A page is of one source, so the next starts anew.
         return line.add(")")
 
     @staticmethod

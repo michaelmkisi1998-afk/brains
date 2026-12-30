@@ -27,7 +27,9 @@ from core.models import Job
 from core.problems import Problem, not_found
 from modules.audit import rules, tasks
 from modules.audit.models import Audit, Issue, IssueComponent
+from modules.audit.rules import cited as cited
 from modules.audit.rules import faults as faults
+from modules.audit.rules import numbers as numbers
 from modules.audit.schemas import (
     AuditShown,
     Finding,

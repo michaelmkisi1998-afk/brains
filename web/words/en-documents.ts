@@ -97,6 +97,7 @@ export const documents = {
       headings: 'Table of contents. BRAINS writes it when you export.',
       tables: 'List of tables. BRAINS writes it when you export.',
       figures: 'List of figures. BRAINS writes it when you export.',
+      references: 'List of references. BRAINS writes it when you export.',
     },
     noHeading: 'Text before the first heading',
     noText: 'No text under this heading.',

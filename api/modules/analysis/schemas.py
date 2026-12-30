@@ -95,7 +95,7 @@ class PlanShown(PlanLine):
     """Objectives and variables of a locked plan that were changed or removed after the lock."""
 
 
-class ChangeShown(BaseModel):
+class PlanChangeShown(BaseModel):
     from_number: int
     to_number: int
     reason: str
@@ -106,7 +106,7 @@ class ChangeShown(BaseModel):
 
 class Plans(BaseModel):
     plans: list[PlanLine]
-    changes: list[ChangeShown]
+    changes: list[PlanChangeShown]
     data_seen: bool
     """Somebody has already said so, so it cannot be taken back."""
 

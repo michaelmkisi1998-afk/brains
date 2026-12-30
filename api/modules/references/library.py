@@ -7,8 +7,10 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from core.bodies import Body
+from modules.documents.schemas import Cite, Run
 from modules.references.regions import Region
-from modules.references.schemas import Details, Difference, Missing
+from modules.references.schemas import Details, Difference, NoReply
+from modules.references.styles import Style
 from modules.references.suppliers import link
 
 MOST_LETTERS = 60_000
@@ -73,7 +75,7 @@ class ReferenceShown(BaseModel):
     explanation: str | None
     """What the last check found, in words."""
     differences: list[Difference]
-    missing: list[Missing]
+    missing: list[NoReply]
     retracted: bool | None
     real: Details | None
     """What the suppliers say that it is."""
@@ -97,3 +99,20 @@ class Coverage(BaseModel):
 class Library(BaseModel):
     items: list[ReferenceShown]
     coverage: list[Coverage]
+
+
+class SectionCites(Body):
+    """Every citation of one section, in order, as the person has it on the screen now."""
+
+    cites: list[Cite] = Field(max_length=2000)
+
+
+class CiteShown(BaseModel):
+    id: str
+    runs: list[Run]
+    """Empty if none of its sources is in the library."""
+
+
+class CitesShown(BaseModel):
+    style: Style
+    cites: list[CiteShown]

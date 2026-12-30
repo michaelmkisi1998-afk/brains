@@ -1575,6 +1575,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/documents/{document_id}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Claim */
+        get: operations["every_claim_api_v1_projects__project_id__documents__document_id__claims_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{document_id}/sections/{section_id}/citations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look Of */
+        post: operations["look_of_api_v1_projects__project_id__documents__document_id__sections__section_id__citations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{document_id}/claims/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Claims */
+        post: operations["check_claims_api_v1_projects__project_id__documents__document_id__claims_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Parts
+         * @description What can be drafted now, and what the study has to say first.
+         */
+        get: operations["parts_api_v1_projects__project_id__drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{document_id}/sections/{section_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft */
+        post: operations["draft_api_v1_projects__project_id__documents__document_id__sections__section_id__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hq/logins": {
         parameters: {
             query?: never;
@@ -2127,6 +2215,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hq/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Book */
+        get: operations["every_book_api_v1_hq_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rules/{whose}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One Book */
+        get: operations["one_book_api_v1_hq_rules__whose__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rule-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One Version */
+        get: operations["one_version_api_v1_hq_rule_versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/schools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add School */
+        post: operations["add_school_api_v1_hq_schools_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rules/{whose}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Draft */
+        put: operations["save_draft_api_v1_hq_rules__whose__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rules/{whose}/draft/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Drop Draft */
+        delete: operations["drop_draft_api_v1_hq_rules__whose__draft__draft_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hq/rules/{whose}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_api_v1_hq_rules__whose__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2241,6 +2448,26 @@ export interface components {
         AskForHelp: {
             /** Message */
             message: string;
+        };
+        /** AskedFor */
+        AskedFor: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "background" | "problem_statement" | "significance" | "scope" | "limitations" | "definitions" | "theoretical_review" | "empirical_review" | "conceptual_framework" | "research_gap" | "design" | "study_area" | "population" | "sample_size" | "sampling" | "data_collection" | "validity" | "analysis" | "ethics";
+            /** Objective Id */
+            objective_id?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Keep
+             * @default false
+             */
+            keep: boolean;
         };
         /** AuditShown */
         AuditShown: {
@@ -2394,6 +2621,38 @@ export interface components {
              */
             unsure: boolean;
         };
+        /** ChangeShown */
+        ChangeShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "section" | "component" | "feedback_item";
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /** Name */
+            name: string;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            };
+            /** Edited After */
+            edited_after: {
+                [key: string]: unknown;
+            } | null;
+        };
         /**
          * Changed
          * @description What is different in one section, paragraph by paragraph.
@@ -2438,6 +2697,77 @@ export interface components {
         ChooseSchool: {
             /** School Id */
             school_id: string | null;
+        };
+        /**
+         * Cite
+         * @description A citation from the reference library. It holds which source is meant, and the words of the
+         *     run are only how that looks in the university's style.
+         */
+        Cite: {
+            /** Id */
+            id: string;
+            /** Sources */
+            sources: components["schemas"]["CitedSource"][];
+            /**
+             * Narrative
+             * @default false
+             */
+            narrative: boolean;
+        };
+        /** CiteShown */
+        CiteShown: {
+            /** Id */
+            id: string;
+            /** Runs */
+            runs: components["schemas"]["Run"][];
+        };
+        /** CitedSource */
+        CitedSource: {
+            /**
+             * Reference Id
+             * Format: uuid
+             */
+            reference_id: string;
+            /**
+             * Locator
+             * @default
+             */
+            locator: string;
+        };
+        /** CitesShown */
+        CitesShown: {
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "apa" | "vancouver";
+            /** Cites */
+            cites: components["schemas"]["CiteShown"][];
+        };
+        /** ClaimShown */
+        ClaimShown: {
+            /**
+             * Section Id
+             * Format: uuid
+             */
+            section_id: string;
+            /** Section Name */
+            section_name: string;
+            /** Cite Id */
+            cite_id: string;
+            /** Claim */
+            claim: string;
+            /** Sources */
+            sources: components["schemas"]["SourceSays"][];
+        };
+        /** Claims */
+        Claims: {
+            /** Claims */
+            claims: components["schemas"]["ClaimShown"][];
+            /** Checking */
+            checking: boolean;
+            /** Failed */
+            failed: string | null;
         };
         /** Code */
         Code: {
@@ -2612,7 +2942,7 @@ export interface components {
         };
         /**
          * Contents
-         * @description A list that BRAINS fills in: contents, tables or figures.
+         * @description A list that BRAINS fills in: contents, tables, figures, or the sources that are cited.
          */
         Contents: {
             /** Page */
@@ -2631,7 +2961,7 @@ export interface components {
              * Of
              * @enum {string}
              */
-            of: "headings" | "tables" | "figures";
+            of: "headings" | "tables" | "figures" | "references";
         };
         /**
          * Coverage
@@ -2827,7 +3157,7 @@ export interface components {
             parse_status: "not_needed" | "queued" | "parsed" | "failed";
             /** Parse Error */
             parse_error: string | null;
-            parse_warnings: components["schemas"]["modules__documents__section_schemas__Missing"];
+            parse_warnings: components["schemas"]["Missing"];
             /** Pages */
             pages: number | null;
             /** Used Ocr */
@@ -2839,6 +3169,34 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** DraftPartShown */
+        DraftPartShown: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "background" | "problem_statement" | "significance" | "scope" | "limitations" | "definitions" | "theoretical_review" | "empirical_review" | "conceptual_framework" | "research_gap" | "design" | "study_area" | "population" | "sample_size" | "sampling" | "data_collection" | "validity" | "analysis" | "ethics";
+            /** Name */
+            name: string;
+            /** Ready */
+            ready: boolean;
+            /** Needs */
+            needs: string[];
+        };
+        /** DraftShown */
+        DraftShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rules */
+            rules: components["schemas"]["WrittenRule"][];
+            /** Changes */
+            changes: components["schemas"]["RuleChange"][];
+            /** Faults */
+            faults: string[];
         };
         /** Edited */
         Edited: {
@@ -2981,7 +3339,7 @@ export interface components {
             /** Works */
             works: components["schemas"]["Work"][];
             /** Missing */
-            missing: components["schemas"]["modules__references__schemas__Missing"][];
+            missing: components["schemas"]["NoReply"][];
         };
         /**
          * Gap
@@ -3308,6 +3666,21 @@ export interface components {
             /** Asks Groups */
             asks_groups: boolean;
         };
+        /** Missing */
+        Missing: {
+            /**
+             * Lost
+             * @default {}
+             */
+            lost: {
+                [key: string]: number;
+            };
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+        };
         /** MissionShown */
         MissionShown: {
             /** Finished At */
@@ -3460,6 +3833,18 @@ export interface components {
              */
             objective_ids: string[];
         };
+        /** NewSchool */
+        NewSchool: {
+            /** Name */
+            name: string;
+            /** Short Name */
+            short_name: string;
+            /**
+             * Country
+             * @default TZ
+             */
+            country: string;
+        };
         /** NewSection */
         NewSection: {
             /** After */
@@ -3476,6 +3861,22 @@ export interface components {
         NewVersion: {
             /** Label */
             label?: string | null;
+        };
+        /**
+         * NoReply
+         * @description A supplier that could not answer, so that nobody takes its silence for a no.
+         */
+        NoReply: {
+            /**
+             * Supplier
+             * @enum {string}
+             */
+            supplier: "openalex" | "crossref" | "semantic_scholar";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "down" | "slow" | "busy" | "refused" | "unreadable";
         };
         /**
          * Notices
@@ -3710,6 +4111,24 @@ export interface components {
             /** Gone At */
             gone_at: string | null;
         };
+        /** PlanChangeShown */
+        PlanChangeShown: {
+            /** From Number */
+            from_number: number;
+            /** To Number */
+            to_number: number;
+            /** Reason */
+            reason: string;
+            /** Data Already Seen */
+            data_already_seen: boolean;
+            /** Changes */
+            changes: string[];
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+        };
         /** PlanLine */
         PlanLine: {
             /**
@@ -3798,7 +4217,7 @@ export interface components {
             /** Plans */
             plans: components["schemas"]["PlanLine"][];
             /** Changes */
-            changes: components["schemas"]["modules__analysis__schemas__ChangeShown"][];
+            changes: components["schemas"]["PlanChangeShown"][];
             /** Data Seen */
             data_seen: boolean;
         };
@@ -3936,7 +4355,32 @@ export interface components {
             /** Document Id */
             document_id?: string | null;
             /** Changes */
-            changes: components["schemas"]["modules__solutions__schemas__ChangeShown"][];
+            changes: components["schemas"]["ChangeShown"][];
+        };
+        /** PublishRules */
+        PublishRules: {
+            /** Code */
+            code: string;
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+        };
+        /** PublishedVersion */
+        PublishedVersion: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
         };
         /** Question */
         Question: {
@@ -4012,7 +4456,7 @@ export interface components {
             /** Differences */
             differences: components["schemas"]["Difference"][];
             /** Missing */
-            missing: components["schemas"]["modules__references__schemas__Missing"][];
+            missing: components["schemas"]["NoReply"][];
             /** Retracted */
             retracted: boolean | null;
             real: components["schemas"]["Details"] | null;
@@ -4134,6 +4578,43 @@ export interface components {
             /** Most */
             most: number;
         };
+        /** RuleBook */
+        RuleBook: {
+            school: components["schemas"]["SchoolShown"] | null;
+            /** Version */
+            version: string | null;
+            /** Rules */
+            rules: components["schemas"]["WrittenRule"][];
+            draft: components["schemas"]["DraftShown"] | null;
+            /** Versions */
+            versions: components["schemas"]["PublishedVersion"][];
+            /** Projects */
+            projects: number;
+        };
+        /** RuleBookLine */
+        RuleBookLine: {
+            school: components["schemas"]["SchoolShown"] | null;
+            /** Version */
+            version: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Has Draft */
+            has_draft: boolean;
+        };
+        /** RuleBookList */
+        RuleBookList: {
+            /** Items */
+            items: components["schemas"]["RuleBookLine"][];
+        };
+        /** RuleChange */
+        RuleChange: {
+            /** Key */
+            key: string;
+            /** Applies To */
+            applies_to: string;
+            old: components["schemas"]["WrittenRule"] | null;
+            new: components["schemas"]["WrittenRule"] | null;
+        };
         /**
          * RuleShown
          * @description One rule in force, where it comes from, and what it took the place of.
@@ -4213,6 +4694,7 @@ export interface components {
              * @default false
              */
             unsure: boolean;
+            cite?: components["schemas"]["Cite"] | null;
         };
         /** SampleSizeAsked */
         SampleSizeAsked: {
@@ -4293,6 +4775,13 @@ export interface components {
              * @default 10.1016/j.socscimed.2021.114523
              */
             doi: string;
+        };
+        /** SaveDraft */
+        SaveDraft: {
+            /** Rules */
+            rules: components["schemas"]["WrittenRule"][];
+            /** Replaces */
+            replaces?: string | null;
         };
         /**
          * SavedFigure
@@ -4398,6 +4887,14 @@ export interface components {
         Search: {
             /** About */
             about: string;
+        };
+        /**
+         * SectionCites
+         * @description Every citation of one section, in order, as the person has it on the screen now.
+         */
+        SectionCites: {
+            /** Cites */
+            cites: components["schemas"]["Cite"][];
         };
         /**
          * SectionLine
@@ -4528,6 +5025,28 @@ export interface components {
              * @enum {string}
              */
             locale: "en" | "sw";
+        };
+        /** SourceSays */
+        SourceSays: {
+            /**
+             * Reference Id
+             * Format: uuid
+             */
+            reference_id: string;
+            /** Title */
+            title: string;
+            /** Verdict */
+            verdict: ("supported" | "partly_supported" | "not_supported" | "no_full_text") | null;
+            /** Explanation */
+            explanation: string | null;
+            /** Passage */
+            passage: string | null;
+            /** Page */
+            page: string | null;
+            /** Read From */
+            read_from: ("abstract" | "full_text") | null;
+            /** Warning */
+            warning: string | null;
         };
         /**
          * Split
@@ -4967,6 +5486,7 @@ export interface components {
              */
             created_at: string;
         };
+        Words: string;
         /**
          * Work
          * @description A source as the suppliers know it.
@@ -5112,23 +5632,36 @@ export interface components {
             /** Unreadable */
             unreadable: string[];
         };
-        /** ChangeShown */
-        modules__analysis__schemas__ChangeShown: {
-            /** From Number */
-            from_number: number;
-            /** To Number */
-            to_number: number;
-            /** Reason */
-            reason: string;
-            /** Data Already Seen */
-            data_already_seen: boolean;
-            /** Changes */
-            changes: string[];
+        /**
+         * WrittenRule
+         * @description One rule as the Rulebook keeps it, with its proof.
+         */
+        WrittenRule: {
+            /** Key */
+            key: string;
             /**
-             * Made At
-             * Format: date-time
+             * Applies To
+             * @enum {string}
              */
-            made_at: string;
+            applies_to: "all" | "proposal" | "dissertation" | "undergraduate" | "masters" | "phd";
+            /** Value */
+            value: unknown;
+            /** Source Url */
+            source_url?: string | null;
+            source_page?: components["schemas"]["Words"] | null;
+            source_words?: components["schemas"]["Words"] | null;
+            /** Document Year */
+            document_year?: number | null;
+            /**
+             * Checked On
+             * Format: date
+             */
+            checked_on: string;
+        };
+        /** WrittenRules */
+        WrittenRules: {
+            /** Rules */
+            rules: components["schemas"]["WrittenRule"][];
         };
         /** LinkShown */
         modules__documents__file_schemas__LinkShown: {
@@ -5139,37 +5672,6 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
-        };
-        /** Missing */
-        modules__documents__section_schemas__Missing: {
-            /**
-             * Lost
-             * @default {}
-             */
-            lost: {
-                [key: string]: number;
-            };
-            /**
-             * Notes
-             * @default []
-             */
-            notes: string[];
-        };
-        /**
-         * Missing
-         * @description A supplier that could not answer, so that nobody takes its silence for a no.
-         */
-        modules__references__schemas__Missing: {
-            /**
-             * Supplier
-             * @enum {string}
-             */
-            supplier: "openalex" | "crossref" | "semantic_scholar";
-            /**
-             * Reason
-             * @enum {string}
-             */
-            reason: "down" | "slow" | "busy" | "refused" | "unreadable";
         };
         /**
          * LinkShown
@@ -5198,38 +5700,6 @@ export interface components {
              * @enum {string}
              */
             status: "suggested" | "confirmed";
-        };
-        /** ChangeShown */
-        modules__solutions__schemas__ChangeShown: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Target Kind
-             * @enum {string}
-             */
-            target_kind: "section" | "component" | "feedback_item";
-            /**
-             * Target Id
-             * Format: uuid
-             */
-            target_id: string;
-            /** Name */
-            name: string;
-            /** Before */
-            before: {
-                [key: string]: unknown;
-            } | null;
-            /** After */
-            after: {
-                [key: string]: unknown;
-            };
-            /** Edited After */
-            edited_after: {
-                [key: string]: unknown;
-            } | null;
         };
     };
     responses: never;
@@ -8953,6 +9423,175 @@ export interface operations {
             };
         };
     };
+    every_claim_api_v1_projects__project_id__documents__document_id__claims_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Claims"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_of_api_v1_projects__project_id__documents__document_id__sections__section_id__citations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                section_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionCites"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitesShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_claims_api_v1_projects__project_id__documents__document_id__claims_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Claims"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parts_api_v1_projects__project_id__drafts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftPartShown"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_api_v1_projects__project_id__documents__document_id__sections__section_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                section_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskedFor"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     every_login_api_v1_hq_logins_get: {
         parameters: {
             query?: {
@@ -10019,6 +10658,223 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Engine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_book_api_v1_hq_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBookList"];
+                };
+            };
+        };
+    };
+    one_book_api_v1_hq_rules__whose__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                whose: "common" | string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    one_version_api_v1_hq_rule_versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenRules"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_school_api_v1_hq_schools_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSchool"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_draft_api_v1_hq_rules__whose__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                whose: "common" | string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_draft_api_v1_hq_rules__whose__draft__draft_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                whose: "common" | string;
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_hq_rules__whose__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                whose: "common" | string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleBook"];
                 };
             };
             /** @description Validation Error */

@@ -6,7 +6,7 @@ looked up again by the worker, and each supplier's answer is kept as proof.
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
@@ -20,21 +20,32 @@ from core.models import Job
 from core.problems import Problem, changed_elsewhere, not_found
 from core.queue import count
 from core.repeats import once
+from modules.documents import service as documents
+from modules.documents.schemas import Cite
 from modules.references import checking, reading, regions
 from modules.references import search as suppliers
+from modules.references.citing import as_runs as as_runs
+from modules.references.citing import cites as cites
+from modules.references.citing import library as library
+from modules.references.citing import styled as styled
 from modules.references.library import (
+    CiteShown,
+    CitesShown,
     Coverage,
     Library,
     NewReference,
-    ReferenceShown,
     ReferenceText,
     Written,
     WrittenAdded,
 )
+from modules.references.library import ReferenceShown as ReferenceShown
 from modules.references.models import Reference, ReferenceCheck, ReferenceObjective
 from modules.references.schemas import Checked, Details, Found, SupplierName, doi_in
+from modules.references.styles import Style
 from modules.references.suppliers import search_words
 from modules.research import service as research
+from modules.rule_pack import service as rule_pack
+from modules.rule_pack.schemas import Kind
 
 MOST = 1000
 SEARCHES_AN_HOUR = 60
@@ -171,6 +182,30 @@ def show(db: Session, project: UUID, id: UUID) -> ReferenceShown:
     state = "checking" if waiting else "failed" if job and job.status == "failed" else None
     links = _links(db, project).get(id, [])
     return _shown(row, _latest(db, project).get(id), links, state)
+
+
+def style_of(db: Session, project: UUID, kind: Kind) -> Style:
+    """How this university wants its citations."""
+    found = rule_pack.show(db, project, kind).rules
+    value = next((r.value for r in found if r.key == "citation_style"), None)
+    return "vancouver" if value == "vancouver" else "apa"
+
+
+def look_of(
+    db: Session, project: UUID, document: UUID, section: UUID, new: Sequence[Cite]
+) -> CitesShown:
+    """How the citations of one section look, with the numbers and letters that they have in the
+    whole document. Nothing is saved."""
+    whole = documents.show(db, project, document)
+    documents.section(db, project, document, section)
+    known = library(db, project)
+    order: list[UUID] = []
+    for row in documents.sections(db, project, document):
+        here = new if row.id == section else cites(documents.blocks_of(row.draft_content))
+        order += [s.reference_id for c in here for s in c.sources if s.reference_id in known]
+    style = style_of(db, project, cast("Kind", whole.kind))
+    shown = [CiteShown(id=c.id, runs=as_runs(style, known, order, c)) for c in new]
+    return CitesShown(style=style, cites=shown)
 
 
 # Searching

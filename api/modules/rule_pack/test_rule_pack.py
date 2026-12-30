@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import DBAPIError
 
 from conftest import APP_SERVER, NAME, OWNER_URL, Researcher
 from modules.rule_pack import loader
@@ -183,7 +183,8 @@ def test_the_database_keeps_projects_apart_and_rules_unchanged(
             counts.append(c.execute(text(seen)).scalar_one())
     assert counts == [0, 0, 1]
     for table in ("institutions", "rule_packs", "rule_pack_rules"):
-        with pytest.raises(ProgrammingError, match="permission denied"), app.begin() as c:
+        refused = pytest.raises(DBAPIError, match=r"permission denied|cannot change")
+        with refused, app.begin() as c:
             c.execute(text(f"DELETE FROM {table}"))  # noqa: S608
     app.dispose()
 

@@ -16,7 +16,7 @@ from modules.references.schemas import (
     Details,
     Difference,
     Fact,
-    Missing,
+    NoReply,
     Work,
     doi_in,
 )
@@ -121,11 +121,11 @@ def check_claim(claim: Claim, suppliers: Sequence[Supplier] | None = None) -> Ch
     return _nothing(missing, "this reference")
 
 
-def _unsure(missing: Sequence[Missing]) -> bool:
+def _unsure(missing: Sequence[NoReply]) -> bool:
     return bool(NEEDED & {m.supplier for m in missing})
 
 
-def _together(one: Sequence[Missing], two: Sequence[Missing]) -> list[Missing]:
+def _together(one: Sequence[NoReply], two: Sequence[NoReply]) -> list[NoReply]:
     return list({m.supplier: m for m in [*one, *two]}.values())
 
 
@@ -137,7 +137,7 @@ def _warning(work: Work) -> str:
     return ""
 
 
-def _nothing(missing: list[Missing], what: str) -> Checked:
+def _nothing(missing: list[NoReply], what: str) -> Checked:
     if _unsure(missing):
         return Checked(
             answer="could_not_check",
@@ -156,7 +156,7 @@ def _nothing(missing: list[Missing], what: str) -> Checked:
 def _compared(
     result: tuple[list[Fact], list[Difference]],
     work: Work,
-    missing: list[Missing],
+    missing: list[NoReply],
     extra: str = "",
 ) -> Checked:
     agree, found = result

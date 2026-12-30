@@ -20,9 +20,9 @@ from core.repeats import once
 from modules.analysis.methods import MEASURED, METHODS, QUALITATIVE, Used, advise, wrong
 from modules.analysis.models import Plan, PlanChange, PlanStep, StepVariable
 from modules.analysis.schemas import (
-    ChangeShown,
     Lock,
     MethodShown,
+    PlanChangeShown,
     PlanLine,
     Plans,
     PlanShown,
@@ -35,6 +35,7 @@ from modules.analysis.schemas import (
     StepVariableShown,
     Suggested,
 )
+from modules.analysis.sizes import newest_size as newest_size
 from modules.research import service as research
 from modules.research.schemas import ComponentShown
 
@@ -238,6 +239,13 @@ def show(db: Session, project: UUID, id: UUID) -> PlanShown:
     )
 
 
+def locked(db: Session, project: UUID) -> PlanShown | None:
+    """The one locked plan that stands."""
+    query = select(Plan.id).where(Plan.project_id == project, Plan.status == "locked")
+    id = db.scalar(query.where(Plan.superseded_at.is_(None)))
+    return show(db, project, id) if id else None
+
+
 def every(db: Session, project: UUID) -> Plans:
     rows = _plans(db, project)
     numbers = {r.id: r.number for r in rows}
@@ -246,7 +254,7 @@ def every(db: Session, project: UUID) -> Plans:
     return Plans(
         plans=[_line(r) for r in reversed(rows)],
         changes=[
-            ChangeShown(
+            PlanChangeShown(
                 from_number=numbers[c.from_plan_id],
                 to_number=numbers[c.to_plan_id],
                 reason=c.reason,
