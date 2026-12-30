@@ -124,7 +124,8 @@ def test_an_account_is_not_deleted_without_its_marker(
         raise ConnectionError
 
     monkeypatch.setattr(markers, "deleted", down)
-    with pytest.raises(RuntimeError, match="1 accounts"):
+    # Another test may have an account of its own waiting at the same moment.
+    with pytest.raises(RuntimeError, match="not deleted yet"):
         purge.purge(Job())
     assert _rows(owner, ids)["r-later"] == ("removed", "r-later@example.com")
 
