@@ -11,6 +11,7 @@ const id = `brains-proof-${randomBytes(4).toString('hex')}`;
 const [pg, files] = [`${id}-pg`, `${id}-files`];
 const image = `${id}-image`;
 const secret = randomBytes(24).toString('hex');
+const encryption = randomBytes(32).toString('base64');
 const folder = mkdtempSync(join(tmpdir(), 'brains-proof-'));
 const MARK = 'Maneno ya mtafiti';
 let checks = 0;
@@ -126,7 +127,7 @@ try {
   );
   const store = `http://127.0.0.1:${(await docker('port', files, '7070')).split(':').at(-1)}`;
   /** Runs our own Python as the worker would, on one of the two databases. */
-  const program = (database, args) => {
+  const program = (database, args, key = encryption) => {
     const at = (role) => `postgresql+psycopg://${role}:local@127.0.0.1:${port}/${database}`;
     const env = {
       BRAINS_ENVIRONMENT: 'local',
@@ -135,7 +136,7 @@ try {
       BRAINS_PRIVACY_URL: at('brains_privacy'),
       BRAINS_VIEW_URL: at('brains_viewer'),
       BRAINS_REDIS_URL: 'redis://127.0.0.1:1/0', // Nothing is there, and nothing needs it.
-      BRAINS_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      BRAINS_ENCRYPTION_KEY: key,
       BRAINS_SCHEDULE_SECRET: secret,
       BRAINS_MAIL_URL: 'smtp://127.0.0.1:1',
       BRAINS_MAIL_FROM: 'BRAINS <no-reply@example.com>',
@@ -306,6 +307,16 @@ with transaction() as db:
   ]);
   is('it can be closed before it starts', closed.output.includes('We are putting BRAINS back'));
   is('the deleted and the banned are back', (await states('restored')) === before);
+  const other_key = await program(
+    'restored',
+    ['-m', 'modules.hq.replay', time, 'yes'],
+    randomBytes(32).toString('base64'),
+  );
+  is(
+    'the replay stops when it has another encryption key',
+    other_key.code === 1 && other_key.output.includes('BRAINS_ENCRYPTION_KEY'),
+  );
+  is('and changes nothing then', (await states('restored')) === before);
   const replay = (...yes) => program('restored', ['-m', 'modules.hq.replay', time, ...yes]);
   const look = await replay();
   is('the replay first only shows', look.code === 0 && look.output.includes('Nothing was changed'));
@@ -323,23 +334,26 @@ with transaction() as db:
     '-c',
     `
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from core import store
 from modules.hq import markers
 now = datetime.now(UTC)
-for ago, action in ((timedelta(0), "deleted"), (timedelta(hours=1), "deleted")):
-    store.write_once(f"{markers.PLACE}{now - ago:{markers.TIME}}-{action}-{sys.argv[1]}", b"")
+for id in sys.argv[1:]:
+    for action in ("deleted", "ban_undone", "remove_undone"):
+        store.write_once(f"{markers.PLACE}{now:{markers.TIME}}-{action}-{id}", b"")
 `,
     kept,
+    banned,
   ]);
-  is('two deletions are planted', planted.code === 0);
+  is('six records are planted', planted.code === 0);
   const after = await replay('yes');
-  is('they delete nobody', (await states('restored')) === 'active closed banned active');
   is(
-    'and both are named',
-    after.code === 1 &&
-      after.output.includes(`NOT deleted: ${kept}`) &&
-      after.output.includes('left out'),
+    'they delete nobody and free nobody',
+    (await states('restored')) === 'active closed banned active',
+  );
+  is(
+    'and all are named',
+    after.code === 1 && after.output.split('so it was left out').length === 7,
   );
   const write = sql('brains', "DELETE FROM users WHERE email = 'x'", 'brains_backup');
   is(

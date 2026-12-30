@@ -2,11 +2,12 @@
 
 A backup forgets what came after it. After a restore, "python -m modules.hq.replay" reads these, so
 that deleted people do not come back and bans hold. A marker is an empty file whose name holds the
-time, what happened and the account's ID. No name, email or reason.
+time, what happened, the account's ID and our signature. No name, email or reason.
 
-Whoever holds the key for files can write such a name too. So nothing here is believed further than
-it must be: the store's own clock is compared with the name, and replay.py deletes only an account
-that was already removed for 30 days.
+Whoever holds the key for files can write here too, but cannot sign: that takes the encryption key.
+A name without our signature is never followed. Even a signed one is not believed further than
+needed: the store's own clock is compared with the name, and replay.py deletes only an account that
+was already removed for 30 days.
 """
 
 import re
@@ -16,7 +17,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from core import jobs, store
+from core import jobs, security, store
 from core.models import Job
 
 KIND = "account_marker"
@@ -42,11 +43,13 @@ class Marker(NamedTuple):
 
 SHAPE = re.compile(
     rf"{PLACE}(\d{{4}}-\d\d-\d\dT\d{{6}}\.\d{{6}}Z)-({'|'.join(get_args(Action))})-([0-9a-f-]{{36}})"
+    r"-([0-9a-f]{64})"
 )
 
 
-def _name(action: Action, user: UUID) -> str:
-    return f"{PLACE}{datetime.now(UTC).strftime(TIME)}-{action}-{user}"
+def name(action: Action, user: UUID, at: datetime | None = None) -> str:
+    says = f"{PLACE}{(at or datetime.now(UTC)).strftime(TIME)}-{action}-{user}"
+    return f"{says}-{security.signature(says)}"
 
 
 def keep(db: Session, action: Action, user: UUID) -> None:
@@ -54,7 +57,7 @@ def keep(db: Session, action: Action, user: UUID) -> None:
 
     The job is saved together with the ban, tries again, and the owner is told if it never works.
     """
-    jobs.start(db, KIND, {"name": _name(action, user)})
+    jobs.start(db, KIND, {"name": name(action, user)})
 
 
 @jobs.handles(KIND)
@@ -64,25 +67,25 @@ def _write(job: Job) -> None:
 
 def deleted(user: UUID) -> None:
     """At once. If it fails, the account is not deleted yet, and the next clean-up tries again."""
-    store.write_once(_name("deleted", user), b"")
+    store.write_once(name("deleted", user), b"")
 
 
 def since(start: datetime) -> tuple[list[Marker], list[str]]:
     """In the order in which they happened, and the names that cannot be right."""
     good: list[Marker] = []
     bad: list[str] = []
-    for name, saved in store.names(PLACE, f"{PLACE}{start.strftime(TIME)}").items():
-        marker = _read(name, saved)
+    for key, saved in store.names(PLACE, f"{PLACE}{start.strftime(TIME)}").items():
+        marker = _read(key, saved)
         if marker:
             good.append(marker)
         else:
-            bad.append(name)
+            bad.append(key)
     return good, bad
 
 
-def _read(name: str, saved: datetime) -> Marker | None:
-    found = SHAPE.fullmatch(name)
-    if not found:
+def _read(key: str, saved: datetime) -> Marker | None:
+    found = SHAPE.fullmatch(key)
+    if not found or not security.signed_by_us(key.rpartition("-")[0], found[4]):
         return None
     try:
         at = datetime.strptime(found[1], TIME).replace(tzinfo=UTC)

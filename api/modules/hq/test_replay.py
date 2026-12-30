@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import Engine, text
 
 from conftest import Boss, Post, Researcher
-from core import store
+from core import security, store
 from core.models import Job
 from modules.hq import markers, purge, replay
 
@@ -58,11 +58,9 @@ def test_after_a_restore_deleted_people_stay_deleted_and_bans_hold(
     post.deliver()
 
     names = store.names(markers.PLACE)
-    assert [n.split("Z-")[1][:-37] for n in names if ids["r-gone"] in n] == ["removed", "deleted"]
-    assert [n.split("Z-")[1][:-37] for n in names if ids["r-freed"] in n] == [
-        "banned",
-        "ban_undone",
-    ]
+    said = {who: [n.split("Z-")[1].split("-")[0] for n in names if ids[who] in n] for who in ids}
+    assert said["r-gone"] == ["removed", "deleted"]
+    assert said["r-freed"] == ["banned", "ban_undone"]
     assert not any(word in "".join(names) for word in ("@", "Amina", "Copied"))
     assert {store.read(n, 1) for n in names} == {b""}, "The name says all"
 
@@ -146,13 +144,41 @@ def test_a_planted_marker_is_shown_and_left_out(capsys: pytest.CaptureFixture[st
     assert capsys.readouterr().err.count("left out") == 3
 
 
-def _plant(action: str, id: object, at: datetime) -> None:
-    """What anyone with the key for files can do."""
-    store.write_once(f"{markers.PLACE}{at.strftime(markers.TIME)}-{action}-{id}", b"")
+def _plant(action: markers.Action, id: object, at: datetime) -> None:
+    """Signed, as by someone who got hold of the encryption key too."""
+    store.write_once(markers.name(action, UUID(str(id)), at), b"")
 
 
 def _run(back_to: timedelta) -> int:
     return replay.main([f"{datetime.now(UTC) - back_to:%Y-%m-%dT%H%M%SZ}", "yes"])
+
+
+def test_the_key_for_files_is_not_enough_to_undo_a_ban_or_anything_else(
+    boss: Boss, owner: Engine, researcher: Researcher, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ids = _ids(researcher, "s-banned", "s-removed", "s-active")
+    boss.do(ids["s-banned"], "ban", reason=WHY)
+    boss.do(ids["s-removed"], "remove", reason=WHY, full_name=NAME)
+    before = _rows(owner, ids)
+    now = datetime.now(UTC)
+    # A real one, whose signature they can read, but which fits no other name.
+    real = markers.name("ban_undone", uuid4(), now)
+    store.write_once(real, b"")
+    borrowed = real.rpartition("-")[2]
+    for who, action in (
+        ("s-banned", "ban_undone"),
+        ("s-removed", "remove_undone"),
+        ("s-active", "banned"),
+        ("s-active", "admin_ended"),
+    ):
+        says = f"{markers.PLACE}{now.strftime(markers.TIME)}-{action}-{ids[who]}"
+        for end in ("", f"-{borrowed}", f"-{'0' * 64}"):
+            store.write_once(says + end, b"")
+    assert _run(timedelta(0)) == 1
+    assert _rows(owner, ids) == before
+    assert before["s-banned"][0] == "banned"
+    assert before["s-removed"][0] == "removed"
+    assert capsys.readouterr().err.count("left out") == 12
 
 
 @pytest.mark.usefixtures("boss")
@@ -215,6 +241,24 @@ def test_a_ban_of_someone_who_joined_after_the_backup_is_named(
     assert f"Banned, but not in this backup, so they can join again: {stranger}\n" in said
     assert _run(timedelta(0)) == 0
     assert "1 already done, 4 no such account" in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("boss")
+def test_it_stops_when_no_record_fits_the_encryption_key(
+    owner: Engine,
+    researcher: Researcher,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    ids = _ids(researcher, "k-banned")
+    _plant("banned", ids["k-banned"], datetime.now(UTC))
+    with monkeypatch.context() as other:
+        other.setattr(security, "_key", lambda: b"x" * 32)
+        assert _run(timedelta(0)) == 1
+    said = capsys.readouterr()
+    assert "STOPPED" in said.err
+    assert "Done" not in said.out
+    assert _rows(owner, ids)["k-banned"][0] == "active"
 
 
 def test_it_needs_the_time_of_the_backup() -> None:

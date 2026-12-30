@@ -125,7 +125,10 @@ def main(given: list[str]) -> int:
         if marker.late:
             warn(f"WARNING: written late, at {marker.saved:%Y-%m-%d %H:%M}. Is this one ours?\n")
     for name in bad:
-        warn(f"Not a marker of ours, so it was left out: {name!r}\n")
+        warn(f"Not signed by us or not possible, so it was left out: {name!r}\n")
+    if bad and not found:
+        warn("STOPPED. No record is signed with this BRAINS_ENCRYPTION_KEY. Is it the old one?\n")
+        return 1
     if given[1:] != ["yes"]:
         say(f"{len(found)} to repeat. Nothing was changed. Add yes to do it.\n")
         return 1 if bad else 0

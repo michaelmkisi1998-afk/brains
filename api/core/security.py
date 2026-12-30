@@ -70,6 +70,15 @@ def fingerprint(text: str) -> str:
     return hmac.digest(_key(), b"fingerprint:" + text.encode(), "sha256").hex()
 
 
+def signature(text: str) -> str:
+    """Proves that BRAINS wrote this text. Never show one for text that somebody else chose."""
+    return hmac.digest(_key(), b"signature:" + text.encode(), "sha256").hex()
+
+
+def signed_by_us(text: str, given: str) -> bool:
+    return hmac.compare_digest(signature(text), given)
+
+
 def encrypt(plain: bytes, belongs_to: bytes) -> bytes:
     """`belongs_to` ties the value to its row, so it cannot be copied to another."""
     nonce = secrets.token_bytes(12)
