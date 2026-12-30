@@ -171,6 +171,24 @@ def test_a_comment_is_answered_after_approval(study: Study) -> None:
     assert study.words(study.problem) == [PROBLEM]
 
 
+def test_a_reply_written_after_approval_is_kept_when_it_is_undone(study: Study) -> None:
+    [item] = add(study, {"comment": "Say what is not known.", "section_id": study.problem})
+    answer = SolutionWithReply(**fix(study.problem, "New.").model_dump(), reply="BRAINS wrote it.")
+    study.claude.answers = [answer]
+    made = study.client.post(f"{study.document}/orders/{item['id']}/solution").json()["id"]
+    study.post.deliver()
+    study.decide(made, "approve")
+    [item] = study.client.get(f"{study.at}/orders").json()["items"]
+    change(study, item, reply="I wrote this one myself.")
+    assert study.decide(made, "undo").json()["type"] == "changed_since"
+    back = study.decide(made, "undo", anyway=True)
+    assert back.status_code == 200, back.text
+    [item] = study.client.get(f"{study.at}/orders").json()["items"]
+    assert item["reply"] is None
+    kept = study.client.get(f"{study.at}/solutions/{back.json()['id']}").json()["changes"]
+    assert {"reply": "I wrote this one myself."} in [c["before"] for c in kept]
+
+
 def test_no_other_person_reaches_them(study: Study, researcher: Researcher, boss: Boss) -> None:
     [item] = add(study, {"comment": "Say more."})
     other = researcher(f"other-{uuid4().hex[:8]}@example.com")

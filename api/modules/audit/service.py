@@ -314,6 +314,8 @@ def _check(job: Job, project: UUID, user: UUID, id: UUID) -> None:
         parts = _read_parts(db_project=project, who=who, texts=texts)
 
         def keep(db: Session, audit: Audit) -> None:
+            if "parts" in audit.summary["done"]:
+                return  # Another worker had this job too, and was first.
             research.keep_found(db, project, user, parts)
             _save(db, audit, texts, exact)
             audit.summary = {**audit.summary, "done": [*audit.summary["done"], "parts"]}
@@ -333,6 +335,8 @@ def _check(job: Job, project: UUID, user: UUID, id: UUID) -> None:
         def keep_area(
             db: Session, audit: Audit, area: str = area, points: list[Finding] = points
         ) -> None:
+            if area in audit.summary["done"]:
+                return
             _save(db, audit, texts, points)
             audit.summary = {**audit.summary, "done": [*audit.summary["done"], area]}
 
@@ -525,6 +529,8 @@ def _solve(job: Job) -> None:
         raise jobs.CannotFinish("This job names no project.")
     project, id = job.project_id, UUID(job.input["solution"])
     with transaction(project=project) as db:
+        if not solutions.is_preparing(db, project, id):
+            return
         issue = find_issue(db, project, UUID(job.input["issue"]))
         document = _document_of(db, project, issue)
         about = _described(issue)
@@ -607,11 +613,14 @@ def work_out[S: Solution](
             out.append(f"These sources are not in the material: {', '.join(made_up)}")
         return out
 
-    asked = Asked(who, [*pieces(chosen, study), stated])
-    lines = "\n".join(f"  - {what}" + (f" ({why})" if why else "") for what, why in refused)
+    # An earlier answer may repeat what stood in the document, so it is material too.
+    earlier = "\n".join(f"{n}. {what}" for n, (what, _) in enumerate(refused, 1))
+    old = [Piece("issue", new_id(), tasks.EARLIER_TITLE, earlier)] if refused else []
+    asked = Asked(who, [*pieces(chosen, study), stated, *old])
+    lines = "\n".join(f"  - Number {n}: {why}" for n, (_, why) in enumerate(refused, 1) if why)
     question = tasks.SOLVE_QUESTION.format(
         problem=problem,
-        turned_down=tasks.TURNED_DOWN.format(lines=lines) if lines else "",
+        turned_down=tasks.TURNED_DOWN.format(lines=lines) if refused else "",
     )
     answer = asked.ask(task, question, check)
     weakness = answer.remaining_weakness or ""

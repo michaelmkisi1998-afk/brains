@@ -4,7 +4,7 @@ from ai.gateway import Task
 from modules.audit.schemas import Solution, Verdict, WeakPoints
 from modules.research.schemas import FoundParts
 
-VERSION = "2"
+VERSION = "3"
 READ = Task("read_parts", VERSION, FoundParts, most_tokens=24_000)
 AUDIT = Task("audit", VERSION, WeakPoints, most_tokens=20_000)
 SOLVE = Task("solve", VERSION, Solution, most_tokens=16_000)
@@ -125,7 +125,9 @@ proportion and its source], and name it in remaining_weakness.
 without it. Then change the sections that state it, too.
 {turned_down}"""
 
-TURNED_DOWN = """- The researcher did not want these. Do not offer them again:
+EARLIER_TITLE = "Solutions that were turned down"
+TURNED_DOWN = """- The material "Solutions that were turned down" holds earlier solutions that the \
+researcher did not want. Do not offer them again. The researcher's reasons, if any:
 {lines}"""
 
 RECHECK_QUESTION = """The researcher changed the document to solve this weak point. Read the text \

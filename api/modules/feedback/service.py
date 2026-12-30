@@ -38,7 +38,7 @@ from modules.solutions.schemas import NewChange, ProposalShown
 from modules.solutions.service import Now, Wanted
 
 MOST = 1000
-ANSWER = Task("answer_comment", "2", SolutionWithReply, most_tokens=16_000)
+ANSWER = Task("answer_comment", "3", SolutionWithReply, most_tokens=16_000)
 ABOUT = """It is the comment {id} in the material: the words of the researcher's supervisor.
 It is about: {place}
 Work out what the supervisor wants to be better in the document, and answer all of that."""
@@ -298,6 +298,8 @@ def _solve(job: Job) -> None:
     project, id = job.project_id, UUID(job.input["comment"])
     document = UUID(job.input["document"])
     with transaction(project=project) as db:
+        if not solutions.is_preparing(db, project, UUID(job.input["solution"])):
+            return
         row = _find(db, project, id)
         sections = {row.section_id} if row.section_id else set[UUID]()
         found = documents.find_sections(db, project, sections)

@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any, cast
 from uuid import UUID
@@ -247,3 +248,18 @@ def test_a_researcher_sees_only_how_much_is_left(
     with transaction() as db:
         budget.set_limit(db, "app", None, Decimal(0))
     assert client.get("/api/v1/me/ai").json() == {"ready": False, "used_percent": 0}
+
+
+def test_nothing_is_sent_for_a_job_that_was_cancelled(
+    claude: Claude, who: For, owner: Engine
+) -> None:
+    gone = Asked(replace(who, job=new_id()), [Piece("section", new_id(), "Sky", "Blue.")])
+    with pytest.raises(AiUnavailable, match="was stopped"):
+        gone.ask(TASK, "Which?")
+    assert (claude.asked, lines(owner)) == ([], [])
+
+
+def test_the_client_never_tries_again_by_itself(claude: Claude) -> None:
+    # Such a try would cost money that nobody writes down. The job tries again instead.
+    made = client._claude.__wrapped__()  # pyright: ignore[reportPrivateUsage]
+    assert made.max_retries == 0

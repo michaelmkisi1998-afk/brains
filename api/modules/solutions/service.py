@@ -269,6 +269,11 @@ def _looking(db: Session) -> bool:
 # Deciding
 
 
+def is_preparing(db: Session, project: UUID, id: UUID) -> bool:
+    """False once it was filled, failed or decided. Asking again would be for nothing."""
+    return _find(db, project, id).status == "preparing"
+
+
 def _undecided(db: Session, project: UUID, id: UUID) -> Proposal:
     proposal = _find(db, project, id, lock=True)
     if proposal.status in ("applied", "rejected"):
@@ -383,6 +388,7 @@ def undo(db: Session, project: UUID, user: UUID, id: UUID, *, anyway: bool = Fal
     if _undone(db, project, [id]):
         raise Problem(409, "already_undone", "This was already undone")
     changes = [c for c in _changes(db, project, id) if c.before is not None]
+    today = _today(db, project, changes)
     if not _same(db, project, [(c, c.edited_after or c.after) for c in changes]):
         if not anyway:
             raise Problem(
@@ -390,9 +396,9 @@ def undo(db: Session, project: UUID, user: UUID, id: UUID, *, anyway: bool = Fal
                 "changed_since",
                 "This was changed again after you approved it",
                 "Going back would also take away what you wrote since.",
-                "Go back anyway, or keep it as it is. A saved version keeps today's text.",
+                "Go back anyway, or keep it as it is. The history keeps today's text.",
             )
-        if not _still_there(db, project, changes):
+        if len(today) < len(changes):
             raise Problem(409, "target_gone", "What this changed is not there any more")
     back = Proposal(
         id=new_id(),
@@ -421,7 +427,7 @@ def undo(db: Session, project: UUID, user: UUID, id: UUID, *, anyway: bool = Fal
             target_kind=c.target_kind,
             target_id=c.target_id,
             base_version=c.base_version,
-            before=c.edited_after or c.after,
+            before=today[c.id],  # So that what was written since is kept in the history.
             after=before,
         )
         db.add(reverse)
@@ -431,11 +437,13 @@ def undo(db: Session, project: UUID, user: UUID, id: UUID, *, anyway: bool = Fal
     return back
 
 
-def _still_there(db: Session, project: UUID, changes: Sequence[Change]) -> bool:
-    return all(
-        len(_handlers[kind].read(db, project, [c.target_id for c in some], True)) == len(some)
-        for kind, some in _by_kind(changes).items()
-    )
+def _today(db: Session, project: UUID, changes: Sequence[Change]) -> dict[UUID, dict[str, Any]]:
+    """What stands there now, by change, held still. One whose target is gone is left out."""
+    out: dict[UUID, dict[str, Any]] = {}
+    for kind, some in _by_kind(changes).items():
+        now = _handlers[kind].read(db, project, [c.target_id for c in some], True)
+        out |= {c.id: now[c.target_id].content for c in some if c.target_id in now}
+    return out
 
 
 def turned_down(

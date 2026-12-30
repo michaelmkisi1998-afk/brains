@@ -70,7 +70,9 @@ class Stopped(Exception):
 def _claude() -> "Anthropic":
     import anthropic
 
-    return anthropic.Anthropic(api_key=settings().ai_key.get_secret_value(), timeout=300)
+    # No tries of its own: they would cost money that is not written down, and go on after a stop.
+    key = settings().ai_key.get_secret_value()
+    return anthropic.Anthropic(api_key=key, timeout=300, max_retries=0)
 
 
 def call(

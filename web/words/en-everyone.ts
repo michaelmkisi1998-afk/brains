@@ -72,6 +72,15 @@ export const everyone = {
         ],
       },
       {
+        title: 'What is sent to the AI',
+        body: [
+          'BRAINS uses Claude, an AI service of the company Anthropic. When you start a check, practice marking or a solution, BRAINS sends it the text of your document, the parts of your research and the comment you are working on. Nothing is sent before you start one.',
+          'BRAINS adds no name or email address. If a name stands in your document, for example on its first page, it is sent with the text.',
+          'Anthropic is in the United States and keeps what was sent for up to 30 days, or longer if its safety rules or the law ask for it.',
+          'Please do not put raw survey answers, or anything that shows who took part in your study, in a document that you check.',
+        ],
+      },
+      {
         title: 'Every sign-in is recorded',
         body: [
           'Each time someone signs in, or tries to, we record the time, the email address that was typed, the internet address, the kind of browser and device, and whether it worked. The owner and the people who help run BRAINS can see this list. We use it to protect accounts, and delete each record after 12 months.',

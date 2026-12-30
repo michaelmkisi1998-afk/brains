@@ -34,6 +34,8 @@ test('tips pass on the gate, and the privacy notice says who can see what', asyn
   await expect(notice.getByRole('heading', { name: 'Privacy notice' })).toBeVisible();
   await expect(notice.getByText('The owner of BRAINS can open and read any project')).toBeVisible();
   await expect(notice.getByText('Each time someone signs in, or tries to')).toBeVisible();
+  await expect(notice.getByText('BRAINS uses Claude, an AI service')).toBeVisible();
+  await expect(notice.getByText('keeps what was sent for up to 30 days')).toBeVisible();
   await expect(notice.getByText('remembers this device for 400 days')).toBeVisible();
   await screenIsSound(notice);
   await notice.screenshot({ path: info.outputPath('privacy.png'), fullPage: true });

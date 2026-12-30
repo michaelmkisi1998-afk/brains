@@ -23,7 +23,7 @@ from ai.models import AiCall
 from core import switches
 from core.database import transaction
 from core.jobs import CannotFinish
-from core.models import User
+from core.models import Job, User
 
 log = logging.getLogger(__name__)
 
@@ -98,6 +98,7 @@ class AiUnavailable(CannotFinish):
 
 
 OFF = "AI checks are switched off for now. Your work is safe."
+CANCELLED = "This was stopped. Your work is safe, and you can start it again."
 NOT_SET_UP = "AI checks are not set up yet."
 FULL = {
     "app": "BRAINS has used its AI allowance for this month. It starts again next month.",
@@ -110,9 +111,13 @@ NO_ANSWER = {
 }
 
 
-def _on() -> bool:
+def _stopped(job: UUID | None) -> AiUnavailable | None:
     with transaction() as db:
-        return switches.now(db).ai
+        if not switches.now(db).ai:
+            return AiUnavailable("off", OFF)
+        if job and db.scalar(select(Job.status).where(Job.id == job)) != "running":
+            return AiUnavailable("cancelled", CANCELLED)
+    return None
 
 
 def cost(used: Sequence[Used]) -> Decimal:
@@ -176,8 +181,8 @@ class Asked:
         raise AiUnavailable("invalid", NO_ANSWER["invalid"])
 
     def _once[T: BaseModel](self, task: Task[T], question: str) -> "Got":
-        if not _on():
-            raise AiUnavailable("off", OFF)
+        if stopped := _stopped(self.who.job):
+            raise stopped
         chosen = client.settings()
         if not chosen.ai_key.get_secret_value():
             raise AiUnavailable("not_set_up", NOT_SET_UP)
@@ -205,11 +210,11 @@ class Asked:
                 schema=task.answer,
                 most_tokens=task.most_tokens,
                 effort=task.effort,
-                may_go_on=_on,
+                may_go_on=lambda: _stopped(self.who.job) is None,
             )
         except client.Stopped:
             self._mark(held, "stopped")
-            raise AiUnavailable("off", OFF) from None
+            raise _stopped(self.who.job) or AiUnavailable("off", OFF) from None
         except client.Unreachable as error:
             self._mark(held, "error", None if error.spent else [])
             if error.again:

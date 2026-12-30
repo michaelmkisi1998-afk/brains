@@ -14,6 +14,7 @@ import study_for_tests
 from ai.budget import MOST_WAITING
 from ai.client import Unreachable
 from conftest import Boss, Researcher
+from core import jobs
 from core.test_files import project
 from modules.audit.schemas import Solution, Verdict, WeakPoints
 from modules.audit.tasks import AREAS
@@ -218,7 +219,45 @@ def test_a_rejected_solution_is_not_offered_again(study: Study) -> None:
     study.decide(first["id"], "reject", reason="It is not true here")
     assert study.words(study.problem) == [PROBLEM]
     study.solution(issue, fix(study.problem, "Other words."))
-    assert "It is not true here" in study.claude.asked[-1]["question"]
+    asked = study.claude.asked[-1]
+    assert "It is not true here" in asked["question"]
+    # The AI's own earlier words may repeat what a document told it, so they are not instructions.
+    assert first["solution"] in asked["shared"]
+    assert first["solution"] not in asked["question"]
+
+
+def test_a_job_that_runs_twice_asks_only_once(study: Study, owner: Engine) -> None:
+    [issue] = study.check(weak(study.problem))["issues"]
+    ready = study.solution(issue, fix(study.problem, "New words."))
+    asked = len(study.claude.asked)
+    again = """UPDATE jobs SET status = 'queued', finished_at = NULL, not_before = NULL
+      WHERE input ->> 'solution' = :id RETURNING id"""
+    with owner.begin() as c:
+        job = c.execute(text(again), {"id": ready["id"]}).scalar_one()
+    jobs.run(job)
+    assert len(study.claude.asked) == asked
+    with owner.connect() as c:
+        state = c.execute(text("SELECT status FROM jobs WHERE id = :id"), {"id": job})
+        assert state.scalar_one() == "succeeded"
+
+
+def test_a_check_that_hq_cancels_asks_nothing_more(study: Study, owner: Engine) -> None:
+    def cancelled(_: dict[str, Any]) -> WeakPoints:
+        with owner.begin() as c:
+            c.execute(
+                text(
+                    "UPDATE jobs SET status = 'cancelled', finished_at = now() "
+                    "WHERE status = 'running'"
+                )
+            )
+        return NOTHING
+
+    study.claude.answers = [study.found(), study.found(), cancelled]
+    study.client.post(f"{study.document}/recon")
+    study.post.deliver()
+    audit = study.recon()["audit"]
+    assert audit["status"] == "failed"
+    assert not study.claude.answers
 
 
 def test_a_solution_may_not_invent_a_source_or_hide_a_number(study: Study) -> None:
