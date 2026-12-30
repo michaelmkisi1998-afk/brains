@@ -2,6 +2,7 @@
 
 import re
 import time
+from collections.abc import Callable
 from io import BytesIO
 from typing import Any
 from uuid import uuid4
@@ -35,8 +36,11 @@ from modules.exports import response, service
 from modules.exports.render import Export
 from modules.rule_pack.schemas import FormatRules
 
-pytestmark = pytest.mark.usefixtures("bucket")
-database = pytest.mark.database
+
+def database(test: Callable[..., None]) -> Callable[..., None]:
+    """For tests that need the database and the file store. The others run without any service."""
+    return pytest.mark.database(pytest.mark.usefixtures("bucket")(test))
+
 
 Seen = list[tuple[DocumentContent, FormatRules]]
 
@@ -359,6 +363,7 @@ def test_a_new_page_layout_starts_only_where_it_changes() -> None:
 
 
 @pytest.mark.sandbox
+@pytest.mark.usefixtures("bucket")
 def test_a_written_document_is_really_exported(researcher: Researcher, post: Post) -> None:
     client = researcher("export-real@example.com")
     at, document, section = written(client)

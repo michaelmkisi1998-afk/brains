@@ -186,7 +186,10 @@ def test_text_typed_while_the_ai_works_is_never_lost(study: Study) -> None:
 def test_nobody_fills_the_queue(study: Study) -> None:
     many = [weak(study.problem, title=f"Weak point {n}") for n in range(MOST_WAITING + 1)]
     issues = study.check(*many)["issues"]
-    ask = [study.client.post(f"{study.at}/issues/{i['id']}/solution") for i in issues]
+    # All at the same moment. Counting first and adding later would let every one of them in.
+    with ThreadPoolExecutor(len(issues)) as pool:
+        at = [f"{study.at}/issues/{i['id']}/solution" for i in issues]
+        ask = sorted(pool.map(study.client.post, at), key=lambda r: r.status_code)
     assert [r.status_code for r in ask] == [202] * MOST_WAITING + [429]
     assert ask[-1].json()["type"] == "ai_waiting"
 

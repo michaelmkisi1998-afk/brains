@@ -6,6 +6,7 @@ import { HOPELESS, nextScale } from './world';
  * an ordinary laptop could not do live.
  *
  * Nothing here may flash: every change of light is small, and slower than twice a second.
+ * Measured for each picture: no point changes from dark to light and back three times in a second.
  */
 
 const VERTEX = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
@@ -51,7 +52,7 @@ void main(){
   /* Firelight. Only warm, bright places change, each fire in its own time. */
   float warm=smoothstep(.10,.45,c.r-c.b)*smoothstep(.22,.75,c.r);
   float lick=noise(vec2(at.x*5.,time*1.5))-.5;
-  vec2 heat=vec2(noise(at*vec2(38.,26.)-vec2(0.,time*2.2))-.5,0.)*.006*warm*step(near,.75);
+  vec2 heat=vec2(noise(at*vec2(38.,26.)-vec2(0.,time*1.1))-.5,0.)*.004*warm*step(near,.75);
   c=mix(c,texture2D(picture,at+heat).rgb,warm);
   c*=1.+warm*lick*.32;
 

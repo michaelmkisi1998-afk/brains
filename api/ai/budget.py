@@ -68,6 +68,8 @@ MOST_A_DAY = 100
 
 def may_start(db: Session, user: UUID) -> None:
     """Before a new AI job. It is refused when this person has too many already."""
+    # One at a time until the new job is saved, so that several at once cannot all find room.
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"brains.ai:{user}", 0))))
     waiting = select(func.count()).select_from(Job).where(Job.user_id == user, Job.kind.in_(JOBS))
     if (db.scalar(waiting.where(Job.status.in_(("queued", "running")))) or 0) >= MOST_WAITING:
         raise Problem(
