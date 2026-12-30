@@ -66,4 +66,5 @@ addopts = "-q --strict-markers --import-mode=importlib"
 markers = [
     "sandbox: needs Docker, the brains-sandbox image and its virus list. Some need the database too",
     "database: needs the test Postgres",
+    "suppliers: asks OpenAlex, Crossref and Semantic Scholar. Never runs by itself",
 ]

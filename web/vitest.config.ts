@@ -8,5 +8,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['**/*.test.{ts,tsx}'],
     exclude: ['node_modules', '.next'],
+    // Each one starts a whole browser stand-in, and more at once run out of time to start.
+    maxWorkers: 2,
   },
 });

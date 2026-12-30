@@ -7,6 +7,7 @@ from core import requests
 from core.logs import set_up_logs
 from core.routes import router as core_routes
 from core.settings import settings
+from modules.analysis.routes import router as analysis_routes
 from modules.audit.routes import router as audit_routes
 from modules.documents import changes as changes  # Lets approved solutions reach the text.
 from modules.documents.document_routes import router as document_routes
@@ -20,6 +21,7 @@ from modules.missions.routes import mine as service_routes
 from modules.missions.routes import router as mission_routes
 from modules.mock_exam.routes import router as inspection_routes
 from modules.projects.routes import router as project_routes
+from modules.references.routes import router as reference_routes
 from modules.research.routes import router as research_routes
 from modules.rule_pack.routes import router as rule_routes
 from modules.solutions.routes import router as solution_routes
@@ -37,6 +39,7 @@ requests.install(app)
 PROJECT = [
     *(project_routes, file_routes, document_routes, rule_routes, export_routes, mission_routes),
     *(research_routes, solution_routes, audit_routes, inspection_routes, feedback_routes),
+    *(analysis_routes, reference_routes),
 ]
 for router in (core_routes, ai_routes, service_routes, *PROJECT, hq_routes, control_routes):
     app.include_router(router)
