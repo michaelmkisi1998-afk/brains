@@ -1,5 +1,6 @@
 import { api, ask } from './api';
 import type { components } from './api-types';
+import { numberFrom } from './numbers';
 import { words } from './words';
 
 type S = components['schemas'];
@@ -58,13 +59,7 @@ export type PlansApi = ReturnType<typeof plansApi>;
 export const standing = ({ plans }: Plans) =>
   plans.find((one) => one.status === 'locked' && !one.replaced);
 
-/** "2,5" and "2.5" are the same, and "10,000" is ten thousand. Nothing typed is not a number. */
-export function numberFrom(typed: string): number {
-  const text = typed.trim().replace(/%$/, '').trim();
-  if (!text) return Number.NaN;
-  const thousands = /^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(text);
-  return Number(thousands ? text.replaceAll(',', '') : text.replace(',', '.'));
-}
+export { numberFrom };
 
 // Sample size: what each method asks
 

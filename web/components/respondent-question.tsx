@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { isDate, type Json } from '@/lib/form-rules';
+import type { Json } from '@/lib/form-rules';
 import type { QuestionText } from '@/lib/forms';
-import { numberFrom } from '@/lib/plans';
-import type { Step } from '@/lib/respond';
+import { numberFrom } from '@/lib/numbers';
+import { isTyped, limitsOf, type Step, scaleOf, wordsFor } from '@/lib/respond';
 import type { RespondentWords } from '@/words/respondent';
 
 /** How a place, a photo, a sound or a file is taken. The phone does it, and a preview pretends. */
@@ -21,19 +21,6 @@ type Asked = {
   capture: Capture;
 };
 
-const ONE_FIELD = ['short_text', 'long_text', 'integer', 'decimal', 'date', 'time'];
-/** A longer scale is easier to type than to choose from. */
-const LONGEST_SCALE = 11;
-
-function scaleOf({ type, constraints }: QuestionText): number[] {
-  const { min, max } = constraints ?? {};
-  if (type !== 'rating' || typeof min !== 'number' || typeof max !== 'number') return [];
-  const count = max - min + 1;
-  return count > 0 && count <= LONGEST_SCALE
-    ? Array.from({ length: count }, (_, n) => min + n)
-    : [];
-}
-
 /** One question with its hint, its field and what is wrong with the answer. */
 export function Question({
   step: { question, group, row },
@@ -45,7 +32,7 @@ export function Question({
   const label = question.label[language] || question.key;
   const hint = question.hint?.[language];
   const limits = limitsOf(question, w, language);
-  const typed = ONE_FIELD.includes(question.type) || (isRating(question) && !scaleOf(question)[0]);
+  const typed = isTyped(question);
   const notes = (
     <span id={`${id}h`} className="mt-1 block font-normal text-ink-soft">
       {[
@@ -101,8 +88,6 @@ export function Question({
     </>
   );
 }
-
-const isRating = ({ type }: QuestionText) => type === 'rating';
 
 function Answer({ id, question, w, language, value, put, about, capture }: Asked) {
   const { type } = question;
@@ -231,39 +216,4 @@ function NumberTyped({
       }}
     />
   );
-}
-
-/** The limits of a number, a date or a time in words, so that nobody has to guess them. */
-function limitsOf(
-  { type, constraints }: QuestionText,
-  w: RespondentWords,
-  language: string,
-): string | undefined {
-  const { min, max } = constraints ?? {};
-  if (!['integer', 'decimal', 'date', 'time'].includes(type)) return undefined;
-  // A day without a time, so no time zone may move it to the day before.
-  const day = new Intl.DateTimeFormat([language === 'en' ? 'en-GB' : language, 'en-GB'], {
-    dateStyle: 'long',
-    timeZone: 'UTC',
-  });
-  const show = (limit: string | number) =>
-    type === 'date' && typeof limit === 'string' && isDate(limit)
-      ? day.format(new Date(limit))
-      : String(limit);
-  const says = type === 'date' || type === 'time' ? w.dates : w.range;
-  const [low, high] = [min ?? undefined, max ?? undefined];
-  if (low !== undefined && high !== undefined) return says.both(show(low), show(high));
-  if (low !== undefined) return says.min(show(low));
-  return high === undefined ? undefined : says.max(show(high));
-}
-
-function wordsFor({ type, constraints }: QuestionText, fault: string, w: RespondentWords): string {
-  const says: Record<string, string> = w.faults;
-  const day = type === 'date' || type === 'time';
-  if (fault === 'type' && type === 'decimal') return w.faults.number;
-  if (fault === 'type' && (type === 'integer' || type === 'rating')) return w.faults.whole;
-  if (fault === 'format') return says[constraints?.format ?? ''] ?? w.faults.type;
-  if (day && fault === 'min') return w.faults.early;
-  if (day && fault === 'max') return w.faults.late;
-  return says[fault] ?? w.faults.type;
 }

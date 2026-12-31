@@ -7,7 +7,8 @@
     "node": ">=26"
   },
   "workspaces": [
-    "web"
+    "web",
+    "mobile"
   ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
@@ -17,6 +18,7 @@
     "secrets": "node scripts/secrets.mjs",
     "fix": "node scripts/fix.mjs",
     "api-client": "node scripts/api-client.mjs",
+    "phone:real": "node scripts/phone.mjs",
     "backup:prove": "node scripts/backup-proof.mjs",
     "restore": "node scripts/restore.mjs",
     "r2-rules": "node scripts/r2-rules.mjs",
@@ -28,5 +30,10 @@
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
     "sharp": "0.35.6"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.25"
+    }
   }
 }
