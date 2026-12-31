@@ -41,6 +41,7 @@ class FormVersion(ChangingRow):
     __table_args__ = (
         own_id("instrument_versions"),
         Index("uq_instrument_versions_1", "instrument_id", "number", unique=True),
+        Index("uq_instrument_versions_2", "project_id", "instrument_id", "id", unique=True),
         Index(
             "uq_instrument_versions_p1",
             "instrument_id",

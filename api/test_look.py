@@ -19,6 +19,7 @@ from core.database import new_id, transaction
 from core.settings import settings
 from main import PROJECT, app
 from modules.exports import test_exports
+from modules.fieldwork.field_for_tests import JPEG, ask, handset, join, sha
 from modules.hq.look import look_app
 from modules.references import checking
 from modules.references.replies_for_tests import World
@@ -26,6 +27,8 @@ from modules.rule_pack import service as rules
 from modules.solutions import service as solutions
 
 LOOK = "/api/look"
+NOT_FOR_THE_OWNER = "/api/v1/projects/{project_id}/operators/{operator_id}/phones"
+"""Phones are part of an account, and that connection cannot see any accounts."""
 seen = test_exports.seen
 """The export works without its sandbox."""
 
@@ -93,6 +96,7 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
     for name, kind, media in (
         ("file_id", "original", "application/pdf"),
         ("picture_id", "media", "image/png"),
+        ("photo", "field", "image/jpeg"),
     ):
         id = new_id()
         key = f"files/{found['project_id']}/{id}"
@@ -105,7 +109,29 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
         with owner.begin() as c:
             c.execute(text(row), values | {"n": name.encode()})
         found[name] = str(id)
-    return found
+    return found | in_the_field(client, at, owner, found.pop("photo"))
+
+
+def in_the_field(client: TestClient, at: str, owner: Engine, photo: str) -> dict[str, str]:
+    """An operator who sent one record with a photo."""
+    form = client.post(f"{at}/instruments", json={"kind": "questionnaire", "title": "House"}).json()
+    asked = {"title": {"en": "Home"}, "questions": [ask("picture", "image")]}
+    draft = f"{at}/instruments/{form['id']}"
+    body = {"title": "House", "definition": {"sections": [asked]}}
+    saved = client.put(f"{draft}/draft", json=body, headers={"If-Match": "1"}).json()
+    match = {"If-Match": str(saved["draft"]["row_version"])}
+    assert client.post(f"{draft}/versions/1/publish", headers=match).status_code == 200
+    operator = client.post(f"{at}/operators", json={"name": "Juma"}).json()["id"]
+    given = {"instrument_id": form["id"], "number": 1}
+    assert client.post(f"{at}/operators/{operator}/forms", json=given).status_code == 200
+    code = client.post(f"{at}/operators/{operator}/code").json()["code"]
+    phone = handset(join(code).json()["token"])
+    record = phone.record({"picture": sha(JPEG)})
+    assert phone.send(record)[0]["status"] == "accepted"
+    with owner.begin() as c:
+        link = "UPDATE submission_media SET file_id = :f WHERE submission_id = :r RETURNING id"
+        media = c.execute(text(link), {"f": photo, "r": record["id"]}).scalar_one()
+    return {"operator_id": operator, "record_id": record["id"], "media_id": str(media)}
 
 
 def answer(got: Response) -> tuple[int, str]:
@@ -157,6 +183,9 @@ def test_the_owner_sees_the_same_as_the_researcher_and_it_is_logged_once(
         theirs = amina.get(address, follow_redirects=False)
         assert theirs.status_code in (200, 307), (address, theirs.text)
         looked = boss.client.get(LOOK + address, follow_redirects=False)
+        if route.path == NOT_FOR_THE_OWNER:
+            assert looked.status_code == 404
+            continue
         assert answer(looked) == answer(theirs), address
         assert boss.client.get(address).status_code == 404, "Only by looking"
     assert rows() == before

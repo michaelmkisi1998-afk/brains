@@ -70,6 +70,13 @@ def fingerprint(text: str) -> str:
     return hmac.digest(_key(), b"fingerprint:" + text.encode(), "sha256").hex()
 
 
+def token_for(text: str) -> str:
+    """The same token for the same text, so that a lost answer can be given again."""
+    return base64.urlsafe_b64encode(
+        hmac.digest(_key(), b"token:" + text.encode(), "sha256")
+    ).decode()
+
+
 def signature(text: str) -> str:
     """Proves that BRAINS wrote this text. Never show one for text that somebody else chose."""
     return hmac.digest(_key(), b"signature:" + text.encode(), "sha256").hex()

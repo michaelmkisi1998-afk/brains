@@ -104,8 +104,9 @@ class RequestGuard:
 def _refusal(request: Request) -> Problem | None:
     if request.method in SAFE:
         return None
-    scheduled = request.url.path.startswith("/api/internal/")
-    if not scheduled and request.headers.get("origin") != settings().web_address:
+    # Neither uses the cookie of a signed-in person, so no other website can act for them there.
+    no_cookie = request.url.path.startswith(("/api/internal/", "/api/v1/sync/"))
+    if not no_cookie and request.headers.get("origin") != settings().web_address:
         return Problem(403, "wrong_origin", "This request did not come from BRAINS")
     size = request.headers.get("content-length", "0")
     if "transfer-encoding" in request.headers or not size.isdigit() or int(size) > BIGGEST_BODY:

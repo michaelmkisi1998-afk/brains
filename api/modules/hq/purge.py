@@ -27,7 +27,19 @@ THEIRS = (
     "WHERE user_id = :u AND role = 'owner' AND revoked_at IS NULL"
 )
 """Not a project that was handed to someone else."""
+OPERATORS = f"SELECT user_id FROM enumerators WHERE project_id IN ({THEIRS})"  # noqa: S608
+"""Accounts of these projects alone. They hold a name, so they go with the project."""
+CLOSED = (
+    "SET status = 'closed', email = NULL, password_hash = NULL, full_name = NULL, "
+    "ban_reason = NULL, email_verified_at = NULL, totp_secret_enc = NULL, totp_on_at = NULL, "
+    "totp_last_step = NULL"
+)
 ROWS = (
+    *(
+        f"DELETE FROM {table} WHERE user_id IN ({OPERATORS})"  # noqa: S608
+        for table in ("sessions", "one_time_tokens", "admin_reasons")
+    ),
+    f"UPDATE users {CLOSED} WHERE id IN ({OPERATORS})",
     f"DELETE FROM projects WHERE id IN ({THEIRS})",  # noqa: S608
     "DELETE FROM project_members WHERE user_id = :u",
     "DELETE FROM jobs WHERE user_id = :u OR dedupe_key = ANY(:j)",
@@ -40,9 +52,7 @@ ROWS = (
     "DELETE FROM recovery_codes WHERE user_id = :u",
     "DELETE FROM blocked_devices WHERE user_id = :u",
     "DELETE FROM admin_reasons WHERE user_id = :u",
-    "UPDATE users SET status = 'closed', email = NULL, password_hash = NULL, full_name = NULL, "
-    "ban_reason = NULL, email_verified_at = NULL, totp_secret_enc = NULL, totp_on_at = NULL, "
-    "totp_last_step = NULL WHERE id = :u",
+    f"UPDATE users {CLOSED} WHERE id = :u",
 )
 
 OLD = (

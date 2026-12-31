@@ -8,7 +8,7 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, iter_route_contexts
 
 from conftest import Browser, Researcher
-from core.access import from_schedule, in_hq, right_password, signed_in
+from core.access import from_phone, from_schedule, in_hq, right_password, signed_in
 from core.bodies import Body
 from main import app
 from modules.projects.service import in_project
@@ -23,6 +23,7 @@ PUBLIC = {
     "/api/v1/auth/password-reset",
     "/api/v1/auth/password-reset/finish",
     "/api/v1/notices",
+    "/api/v1/sync/join",
 }
 
 RIGHT_PASSWORD_IS_ENOUGH = {"/api/v1/auth/two-step/enter", "/api/v1/auth/sign-out"}
@@ -51,6 +52,11 @@ def test_every_route_has_its_check() -> None:
             continue
         if route.path in RIGHT_PASSWORD_IS_ENOUGH:
             assert right_password in found, route.path
+            continue
+        # A phone's token opens /sync and nothing else, and nothing else opens /sync.
+        assert (from_phone in found) == route.path.startswith("/api/v1/sync/"), route.path
+        if from_phone in found:
+            assert not found & {right_password, signed_in, from_schedule}, route.path
             continue
         assert found & {signed_in, from_schedule}, route.path
         assert ("/hq" in route.path) == (in_hq in found), route.path

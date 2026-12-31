@@ -1,6 +1,6 @@
 """Decides whether an uploaded file is safe to keep. Runs only inside the sandbox image.
 
-    python3 -I check_file.py docx|pdf
+    python3 -I check_file.py docx|pdf|jpeg|png|webp|heic|m4a|3gp|mp3|wav|ogg|amr
 
 The file comes in on stdin. One small JSON answer goes out, and it never holds words from the
 file. Any other ending means that the check itself failed, so the file is not accepted.
@@ -535,6 +535,34 @@ def _is_active(path: Path) -> bool:
     return False
 
 
+STARTS = {
+    "jpeg": (b"\xff\xd8\xff",),
+    "png": (b"\x89PNG\r\n\x1a\n",),
+    "mp3": (b"ID3", b"\xff\xfb", b"\xff\xfa", b"\xff\xf3", b"\xff\xf2"),
+    "ogg": (b"OggS",),
+    "amr": (b"#!AMR",),
+}
+RIFF = {"webp": b"WEBP", "wav": b"WAVE"}
+BRANDS = {
+    "heic": (b"heic", b"heix", b"heim", b"heis", b"hevc", b"mif1", b"msf1"),
+    "m4a": (b"M4A ", b"M4B ", b"mp41", b"mp42", b"isom", b"iso2", b"iso4", b"iso5", b"iso6"),
+    "3gp": (b"3gp4", b"3gp5", b"3gp6", b"3gr6", b"3gs6"),
+}
+"""Many kinds share one box, and its first name says which one it is."""
+
+
+def check_media(kind: str, data: bytes) -> None:
+    """What a phone recorded is kept exactly as it came, so here it is only told apart."""
+    if kind in STARTS:
+        right = data.startswith(STARTS[kind])
+    elif kind in RIFF:
+        right = data.startswith(b"RIFF") and data[8:12] == RIFF[kind]
+    else:
+        right = data[4:8] == b"ftyp" and data[8:12] in BRANDS[kind]
+    if not right:
+        raise Refused("wrong_type")
+
+
 def _tool(*command: str) -> subprocess.CompletedProcess[bytes]:
     done = subprocess.run(command, capture_output=True, check=False)  # noqa: S603
     if done.returncode < 0:
@@ -586,7 +614,11 @@ def main() -> dict[str, str]:
         raise RuntimeError("The file is over the limit")
     Path(COPY).write_bytes(data)
     try:
-        {"docx": check_word, "pdf": check_pdf}[sys.argv[1]](data)
+        kind = sys.argv[1]
+        if kind in ("docx", "pdf"):
+            {"docx": check_word, "pdf": check_pdf}[kind](data)
+        else:
+            check_media(kind, data)
         if not definitions_are_fresh(DEFINITIONS, time.time()):
             return {"result": "no_definitions"}
         scan()

@@ -66,7 +66,9 @@ def summary(db: Session) -> Summary:
     def number(query: object) -> int:
         return db.scalar(query) or 0  # pyright: ignore[reportArgumentType, reportCallIssue, reportUnknownVariableType]
 
-    here = select(func.count()).select_from(User).where(User.status == "active")
+    here = (
+        select(func.count()).select_from(User).where(User.status == "active", User.kind == "person")
+    )
     seen = select(SignIn.user_id).where(SignIn.last_seen_at > func.now() - WEEK)
     today = ErrorEvent.created_at > func.now() - DAY
     return Summary(

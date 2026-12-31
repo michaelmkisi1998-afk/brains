@@ -14,13 +14,16 @@ from sqlalchemy.orm import Session
 from core import switches, two_step
 from core.database import after_commit, transaction, work_as
 from core.login_records import Visitor
-from core.models import SignIn, User
+from core.models import Device, SignIn, User
 from core.problems import Problem
 from core.requests import client_address
 from core.security import hash_token, new_token
 from core.settings import settings
 
 SEEN_EVERY = timedelta(minutes=2)
+PHONE_SESSION = timedelta(days=400)
+"""From the last time that the phone was seen. A phone can be away from any network for long, and
+its records would be stuck if its token had ended."""
 
 
 def open_database() -> Generator[Session]:
@@ -88,6 +91,7 @@ def right_password(request: Request, db: Database) -> Person:
         .join(SignIn, SignIn.user_id == User.id)
         .where(SignIn.token_hash == hash_token(token), SignIn.revoked_at.is_(None))
         .where(SignIn.expires_at > datetime.now(UTC), User.status == "active")
+        .where(SignIn.device_id.is_(None))  # A phone's token opens /sync only.
     ).one_or_none()
     if not found:
         raise _signed_out()
@@ -120,6 +124,50 @@ def _seen(session: UUID) -> None:
 
 
 SignedIn = Annotated[Person, Depends(signed_in)]
+
+
+@dataclass(frozen=True)
+class Phone:
+    user: User
+    device: Device
+
+
+def from_phone(db: Database, authorization: Annotated[str, Header()] = "") -> Phone:
+    """For /sync only. Not a cookie, so no website can use it in a person's name.
+
+    A banned operator still has a token, because the records on the phone may be sent after the ban
+    is undone. What the phone may do is decided in modules/fieldwork/phones.py.
+    """
+    how, _, token = authorization.partition(" ")
+    found = db.execute(
+        select(User, SignIn, Device)
+        .join(SignIn, SignIn.user_id == User.id)
+        .join(Device, Device.id == SignIn.device_id)
+        .where(SignIn.token_hash == hash_token(token), SignIn.revoked_at.is_(None))
+        .where(SignIn.expires_at > datetime.now(UTC), User.status != "closed")
+    ).one_or_none()
+    if how.lower() != "bearer" or not found:
+        raise Problem(
+            *(401, "phone_unknown", "This phone has not joined a study"),
+            "The records on it are still there.",
+            "Ask the researcher for a new code.",
+        )
+    user, session, device = found
+    work_as(db, user=user.id)
+    if device.last_seen_at < datetime.now(UTC) - SEEN_EVERY:
+        after_commit(db, lambda: _phone_seen(session.id, device.id))
+    return Phone(user, device)
+
+
+def _phone_seen(session: UUID, device: UUID) -> None:
+    now = {"last_seen_at": func.now()}
+    with transaction() as db:
+        later = now | {"expires_at": func.now() + PHONE_SESSION}
+        db.execute(update(SignIn).where(SignIn.id == session).values(later))
+        db.execute(update(Device).where(Device.id == device).values(now))
+
+
+FromPhone = Annotated[Phone, Depends(from_phone)]
 
 
 def in_hq(person: SignedIn) -> Person:

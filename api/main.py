@@ -14,6 +14,8 @@ from modules.documents.document_routes import router as document_routes
 from modules.documents.routes import router as file_routes
 from modules.exports.routes import router as export_routes
 from modules.feedback.routes import router as feedback_routes
+from modules.fieldwork.routes import router as field_routes
+from modules.fieldwork.sync_routes import router as sync_routes
 from modules.hq.control_routes import router as control_routes
 from modules.hq.look import look_app
 from modules.hq.routes import router as hq_routes
@@ -45,11 +47,13 @@ PROJECT = [
     *(project_routes, file_routes, document_routes, rule_routes, export_routes, mission_routes),
     *(research_routes, solution_routes, audit_routes, inspection_routes, feedback_routes),
     *(analysis_routes, reference_routes, claim_routes, report_routes, instrument_routes),
+    field_routes,
 ]
 for router in (
     core_routes,
     ai_routes,
     service_routes,
+    sync_routes,
     *PROJECT,
     hq_routes,
     control_routes,

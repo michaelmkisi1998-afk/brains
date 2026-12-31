@@ -326,6 +326,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join
+         * @description Safe to repeat with the same code and secret, as after a lost answer.
+         */
+        post: operations["join_api_v1_sync_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_api_v1_sync_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/forms/{form_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Form
+         * @description A whole form. It never changes, so the phone needs it once.
+         */
+        get: operations["form_api_v1_sync_forms__form_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send
+         * @description Each record gets its own answer. Safe to repeat.
+         */
+        post: operations["send_api_v1_sync_records_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/records/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Standing
+         * @description Whether records and all their files have arrived, and so may be cleared from the phone.
+         */
+        post: operations["standing_api_v1_sync_records_standing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Upload
+         * @description A link for one file of a saved record. Safe to repeat, which gives a new link.
+         */
+        post: operations["ask_upload_api_v1_sync_media_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/media/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description The file was sent. Its check takes a moment, so ask for the standing later.
+         */
+        post: operations["confirm_api_v1_sync_media_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -1827,6 +1964,304 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operators */
+        get: operations["operators_api_v1_projects__project_id__operators_get"];
+        put?: never;
+        /**
+         * Add Operator
+         * @description The operator cannot join before a code is made.
+         */
+        post: operations["add_operator_api_v1_projects__project_id__operators_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/operators/{operator_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operator */
+        get: operations["operator_api_v1_projects__project_id__operators__operator_id__get"];
+        /** Rename Operator */
+        put: operations["rename_operator_api_v1_projects__project_id__operators__operator_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/operators/{operator_id}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Code
+         * @description For one phone, within 7 days. Shown this once, and it ends the code before it.
+         */
+        post: operations["make_code_api_v1_projects__project_id__operators__operator_id__code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/operators/{operator_id}/stand-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stand Down
+         * @description No more forms, on any phone. Finished records still arrive for 14 days, and are marked.
+         */
+        post: operations["stand_down_api_v1_projects__project_id__operators__operator_id__stand_down_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/operators/{operator_id}/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back
+         * @description With the forms and phones as they were, except a phone that was cut off by itself.
+         */
+        post: operations["bring_back_api_v1_projects__project_id__operators__operator_id__bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/operators/{operator_id}/phones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Phones */
+        get: operations["phones_api_v1_projects__project_id__operators__operator_id__phones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/operators/{operator_id}/phones/{phone_id}/cut-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cut Off */
+        post: operations["cut_off_api_v1_projects__project_id__operators__operator_id__phones__phone_id__cut_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/operators/{operator_id}/forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Form
+         * @description Given again, it changes the target or brings the form back.
+         */
+        post: operations["give_form_api_v1_projects__project_id__operators__operator_id__forms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/operators/{operator_id}/forms/{instrument_id}/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take Back Form */
+        post: operations["take_back_form_api_v1_projects__project_id__operators__operator_id__forms__instrument_id__take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Record */
+        get: operations["every_record_api_v1_projects__project_id__records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/records/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts
+         * @description For each form and operator that has sent something.
+         */
+        get: operations["counts_api_v1_projects__project_id__records_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/records/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Record */
+        get: operations["record_api_v1_projects__project_id__records__record_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/records/{record_id}/media/{media_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Media Link */
+        get: operations["media_link_api_v1_projects__project_id__records__record_id__media__media_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/records/{record_id}/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Identity
+         * @description Who the person is. A POST, because each look is written down.
+         */
+        post: operations["identity_api_v1_projects__project_id__records__record_id__identity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/records/{record_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review */
+        post: operations["review_api_v1_projects__project_id__records__record_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/records/{record_id}/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose
+         * @description Ends a conflict. Gives back the copy that was kept.
+         */
+        post: operations["choose_api_v1_projects__project_id__records__record_id__choose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hq/logins": {
         parameters: {
             query?: never;
@@ -2647,6 +3082,29 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** AskStanding */
+        AskStanding: {
+            /** Records */
+            records: components["schemas"]["RecordName"][];
+        };
+        /** AskUpload */
+        AskUpload: {
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Record Sha256 */
+            record_sha256: string;
+            /** Question Key */
+            question_key: string;
+            /** Sha256 */
+            sha256: string;
+            /** Type */
+            type: ("docx" | "pdf") | ("jpeg" | "png" | "webp" | "heic" | "m4a" | "3gp" | "mp3" | "wav" | "ogg" | "amr");
+            /** Bytes */
+            bytes: number;
+        };
         /** AskedFor */
         AskedFor: {
             /**
@@ -2750,6 +3208,26 @@ export interface components {
              * @default false
              */
             show_reason: boolean;
+        };
+        /** Batch */
+        Batch: {
+            /** Records */
+            records: {
+                /**
+                 * Id
+                 * Format: uuid
+                 */
+                id: string;
+                /** Sha256 */
+                sha256: string;
+                /** Text */
+                text: string;
+            }[];
+        };
+        /** BatchAnswer */
+        BatchAnswer: {
+            /** Results */
+            results: components["schemas"]["RecordAnswer"][];
         };
         /** Calculation */
         Calculation: {
@@ -2907,6 +3385,16 @@ export interface components {
         ChooseSchool: {
             /** School Id */
             school_id: string | null;
+        };
+        /** ChosenCopy */
+        ChosenCopy: {
+            /**
+             * Keep
+             * Format: uuid
+             */
+            keep: string;
+            /** Reason */
+            reason: string;
         };
         /**
          * Cite
@@ -3172,6 +3660,37 @@ export interface components {
              * @enum {string}
              */
             of: "headings" | "tables" | "figures" | "references";
+        };
+        /** CountLine */
+        CountLine: {
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /**
+             * Operator Id
+             * Format: uuid
+             */
+            operator_id: string;
+            /** Received */
+            received: number;
+            /** Refused Consent */
+            refused_consent: number;
+            /** Waiting */
+            waiting: number;
+            /** Set Aside */
+            set_aside: number;
+            /**
+             * Last Received At
+             * Format: date-time
+             */
+            last_received_at: string;
+        };
+        /** Counts */
+        Counts: {
+            /** Items */
+            items: components["schemas"]["CountLine"][];
         };
         /**
          * Coverage
@@ -3520,6 +4039,15 @@ export interface components {
              */
             created_at: string;
         };
+        /** Fault */
+        Fault: {
+            /** Key */
+            key: string;
+            /** What */
+            what: string;
+            /** Row */
+            row?: number | null;
+        };
         /**
          * FaultShown
          * @description The same fault, counted. Never what a person typed.
@@ -3646,6 +4174,29 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** FormOfOperator */
+        FormOfOperator: {
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Title */
+            title: string;
+            /** Number */
+            number: number;
+            /** Target */
+            target: number | null;
+            /**
+             * Given At
+             * Format: date-time
+             */
+            given_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Open */
+            open: boolean;
+        };
         /** FormOption */
         FormOption: {
             /** Value */
@@ -3729,6 +4280,18 @@ export interface components {
              */
             kind: "no_general_objective" | "objective_without_question" | "objective_without_analysis" | "question_without_objective" | "hypothesis_without_question" | "variable_without_definition" | "no_problem" | "no_gap";
         };
+        /** GiveForm */
+        GiveForm: {
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Number */
+            number: number;
+            /** Target */
+            target?: number | null;
+        };
         /** Group */
         Group: {
             /** Name */
@@ -3745,6 +4308,22 @@ export interface components {
         Held: {
             /** File Id */
             file_id?: string | null;
+        };
+        /** IdentifyingAnswer */
+        IdentifyingAnswer: {
+            /** Question Key */
+            question_key: string;
+            /** Value */
+            value: unknown;
+        };
+        /** Identity */
+        Identity: {
+            /** Answers */
+            answers: components["schemas"]["IdentifyingAnswer"][];
+            /** Media */
+            media: components["schemas"]["MediaLink"][];
+            /** Sent Text */
+            sent_text: string | null;
         };
         /** Input */
         Input: {
@@ -3929,6 +4508,44 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /** Join */
+        Join: {
+            /** Code */
+            code: string;
+            /** Phone Secret */
+            phone_secret: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "android" | "ios";
+            /** App Version */
+            app_version?: string | null;
+        };
+        /** JoinCode */
+        JoinCode: {
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** Joined */
+        Joined: {
+            /** Token */
+            token: string;
+            /**
+             * Operator Id
+             * Format: uuid
+             */
+            operator_id: string;
+            /** Operator Name */
+            operator_name: string;
+            /** Study */
+            study: string;
+        };
         /** Library */
         Library: {
             /** Items */
@@ -4079,6 +4696,97 @@ export interface components {
             two_step_on: boolean;
             /** Hq Open */
             hq_open: boolean;
+        };
+        /** MediaAnswer */
+        MediaAnswer: {
+            /** Question Key */
+            question_key: string;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "needed" | "checking" | "arrived" | "refused";
+            /** Reason */
+            reason: string | null;
+            upload: components["schemas"]["Upload"] | null;
+            /** Complete */
+            complete: boolean;
+        };
+        /** MediaLink */
+        MediaLink: {
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Question Key */
+            question_key: string;
+            /** Url */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** MediaName */
+        MediaName: {
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Record Sha256 */
+            record_sha256: string;
+            /** Question Key */
+            question_key: string;
+            /** Sha256 */
+            sha256: string;
+        };
+        /** MediaOpened */
+        MediaOpened: {
+            /** Url */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** MediaShown */
+        MediaShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question Key */
+            question_key: string;
+            /** Identifying */
+            identifying: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "needed" | "checking" | "arrived" | "refused";
+            /** Reason */
+            reason: string | null;
+        };
+        /** MediaStanding */
+        MediaStanding: {
+            /** Question Key */
+            question_key: string;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "needed" | "checking" | "arrived" | "refused";
+            /** Reason */
+            reason: string | null;
         };
         /** Message */
         Message: {
@@ -4284,6 +4992,16 @@ export interface components {
              */
             objective_ids: string[];
         };
+        /** NewReview */
+        NewReview: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "flagged" | "set_aside";
+            /** Reason */
+            reason: string;
+        };
         /** NewSchool */
         NewSchool: {
             /** Name */
@@ -4432,6 +5150,46 @@ export interface components {
             /** Out Of Date */
             out_of_date: components["schemas"]["MarkShown"][];
         };
+        /** OperatorName */
+        OperatorName: {
+            /** Name */
+            name: string;
+        };
+        /** OperatorShown */
+        OperatorShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "active" | "stood_down";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Joined At */
+            joined_at: string | null;
+            /** Stood Down At */
+            stood_down_at: string | null;
+            /** Late Until */
+            late_until: string | null;
+            /** Last Sent At */
+            last_sent_at: string | null;
+            /** Forms */
+            forms: components["schemas"]["FormOfOperator"][];
+        };
+        /** Operators */
+        Operators: {
+            /** Items */
+            items: components["schemas"]["OperatorShown"][];
+        };
         /** Orders */
         Orders: {
             /** Items */
@@ -4561,6 +5319,94 @@ export interface components {
             removed_at: string | null;
             /** Gone At */
             gone_at: string | null;
+        };
+        /** PhoneForm */
+        PhoneForm: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Title */
+            title: string;
+            /** Kind */
+            kind: string;
+            /** Number */
+            number: number;
+            /** Checksum */
+            checksum: string;
+            /** Target */
+            target: number | null;
+            /** Open */
+            open: boolean;
+        };
+        /** PhoneFormShown */
+        PhoneFormShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Title */
+            title: string;
+            /** Kind */
+            kind: string;
+            /** Number */
+            number: number;
+            /** Checksum */
+            checksum: string;
+            /** Target */
+            target: number | null;
+            /** Open */
+            open: boolean;
+            /** Definition */
+            definition: {
+                [key: string]: unknown;
+            };
+        };
+        /** PhoneShown */
+        PhoneShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "android" | "ios";
+            /** App Version */
+            app_version: string | null;
+            /**
+             * Joined At
+             * Format: date-time
+             */
+            joined_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Cut Off At */
+            cut_off_at: string | null;
+            /** Late Until */
+            late_until: string | null;
+        };
+        /** Phones */
+        Phones: {
+            /** Items */
+            items: components["schemas"]["PhoneShown"][];
         };
         /** PlanChangeShown */
         PlanChangeShown: {
@@ -4897,6 +5743,154 @@ export interface components {
             /** Issues */
             issues: components["schemas"]["IssueShown"][];
         };
+        /** RecordAnswer */
+        RecordAnswer: {
+            /** Id */
+            id: string | null;
+            /** Sha256 */
+            sha256: string | null;
+            /** Complete */
+            complete: boolean;
+            /** Media */
+            media: components["schemas"]["MediaStanding"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "accepted" | "already_saved" | "conflict" | "refused" | "try_again";
+            /** Reason */
+            reason?: ("damaged" | "too_large" | "unknown_form" | "id_taken") | null;
+            /**
+             * Marked
+             * @default false
+             */
+            marked: boolean;
+        };
+        /** RecordLine */
+        RecordLine: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Copy Of */
+            copy_of: string | null;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Operator Id
+             * Format: uuid
+             */
+            operator_id: string;
+            /** Record Number */
+            record_number: string | null;
+            /** Same Number */
+            same_number: boolean;
+            /** Consent */
+            consent: boolean | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "review" | "conflict" | "accepted" | "flagged" | "set_aside";
+            /** Late */
+            late: boolean;
+            /** Faults */
+            faults: number;
+            /** Started At */
+            started_at: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+        };
+        /** RecordName */
+        RecordName: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sha256 */
+            sha256: string;
+        };
+        /** RecordShown */
+        RecordShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Copy Of */
+            copy_of: string | null;
+            /**
+             * Instrument Id
+             * Format: uuid
+             */
+            instrument_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Operator Id
+             * Format: uuid
+             */
+            operator_id: string;
+            /** Record Number */
+            record_number: string | null;
+            /** Same Number */
+            same_number: boolean;
+            /** Consent */
+            consent: boolean | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "review" | "conflict" | "accepted" | "flagged" | "set_aside";
+            /** Late */
+            late: boolean;
+            /** Faults */
+            faults: number;
+            /** Started At */
+            started_at: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** App Version */
+            app_version: string | null;
+            /** Answers */
+            answers: {
+                [key: string]: unknown;
+            };
+            /** Fault List */
+            fault_list: components["schemas"]["Fault"][];
+            /** Media */
+            media: components["schemas"]["MediaShown"][];
+            /** Reviews */
+            reviews: components["schemas"]["ReviewShown"][];
+            /** Copies */
+            copies: string[];
+            /** Same Number Ids */
+            same_number_ids: string[];
+        };
+        /** Records */
+        Records: {
+            /** Items */
+            items: components["schemas"]["RecordLine"][];
+            /** Next */
+            next: string | null;
+        };
         /** RecoveryCodes */
         RecoveryCodes: {
             /**
@@ -5044,6 +6038,21 @@ export interface components {
             comments: number;
             /** Open */
             open: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ReviewShown */
+        ReviewShown: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "flagged" | "set_aside";
+            /** Reason */
+            reason: string;
             /**
              * Created At
              * Format: date-time
@@ -5445,6 +6454,29 @@ export interface components {
             /** Blocks */
             blocks: (components["schemas"]["Paragraph"] | components["schemas"]["Table"] | components["schemas"]["SavedFigure"] | components["schemas"]["Contents"])[];
         };
+        /** SendingLimits */
+        SendingLimits: {
+            /** Records */
+            records: number;
+            /** Record Bytes */
+            record_bytes: number;
+            /** Batch Bytes */
+            batch_bytes: number;
+            /** Media Bytes */
+            media_bytes: number;
+        };
+        /** SentRecord */
+        SentRecord: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sha256 */
+            sha256: string;
+            /** Text */
+            text: string;
+        };
         /** Separated */
         Separated: {
             /** Comments */
@@ -5541,6 +6573,24 @@ export interface components {
             at: number;
             /** Level */
             level: number;
+        };
+        /** StandingLine */
+        StandingLine: {
+            /** Id */
+            id: string | null;
+            /** Sha256 */
+            sha256: string | null;
+            /** Complete */
+            complete: boolean;
+            /** Media */
+            media: components["schemas"]["MediaStanding"][];
+            /** Saved */
+            saved: boolean;
+        };
+        /** Standings */
+        Standings: {
+            /** Results */
+            results: components["schemas"]["StandingLine"][];
         };
         /** Step */
         Step: {
@@ -5996,6 +7046,16 @@ export interface components {
              */
             anyway: boolean;
         };
+        /** Upload */
+        Upload: {
+            /** Url */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -6063,6 +7123,30 @@ export interface components {
         WhenNot: {
             /** Not */
             not: components["schemas"]["WhenAll"] | components["schemas"]["WhenAny"] | components["schemas"]["WhenNot"] | components["schemas"]["WhenAnswer"];
+        };
+        /** WhoAmI */
+        WhoAmI: {
+            /**
+             * Operator Id
+             * Format: uuid
+             */
+            operator_id: string;
+            /** Operator Name */
+            operator_name: string;
+            /** Study */
+            study: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "active" | "stopped";
+            /** Send Until */
+            send_until: string | null;
+            /** Maintenance */
+            maintenance: string;
+            /** Forms */
+            forms: components["schemas"]["PhoneForm"][];
+            limits: components["schemas"]["SendingLimits"];
         };
         Words: string;
         /**
@@ -6799,6 +7883,243 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Service"];
+                };
+            };
+        };
+    };
+    join_api_v1_sync_join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Join"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Joined"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_api_v1_sync_me_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhoAmI"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    form_api_v1_sync_forms__form_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                form_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneFormShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_api_v1_sync_records_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Batch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    standing_api_v1_sync_records_standing_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskStanding"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_upload_api_v1_sync_media_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_sync_media_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10526,6 +11847,609 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstrumentShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operators_api_v1_projects__project_id__operators_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operators"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_operator_api_v1_projects__project_id__operators_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operator_api_v1_projects__project_id__operators__operator_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_operator_api_v1_projects__project_id__operators__operator_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_code_api_v1_projects__project_id__operators__operator_id__code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCode"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stand_down_api_v1_projects__project_id__operators__operator_id__stand_down_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_api_v1_projects__project_id__operators__operator_id__bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    phones_api_v1_projects__project_id__operators__operator_id__phones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Phones"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cut_off_api_v1_projects__project_id__operators__operator_id__phones__phone_id__cut_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                phone_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_form_api_v1_projects__project_id__operators__operator_id__forms_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiveForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_form_api_v1_projects__project_id__operators__operator_id__forms__instrument_id__take_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operator_id: string;
+                instrument_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_record_api_v1_projects__project_id__records_get: {
+        parameters: {
+            query?: {
+                form?: string | null;
+                operator?: string | null;
+                state?: ("new" | "review" | "conflict" | "accepted" | "flagged" | "set_aside") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Records"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    counts_api_v1_projects__project_id__records_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Counts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_api_v1_projects__project_id__records__record_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    media_link_api_v1_projects__project_id__records__record_id__media__media_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+                media_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOpened"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    identity_api_v1_projects__project_id__records__record_id__identity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_api_v1_projects__project_id__records__record_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_api_v1_projects__project_id__records__record_id__choose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenCopy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordShown"];
                 };
             };
             /** @description Validation Error */

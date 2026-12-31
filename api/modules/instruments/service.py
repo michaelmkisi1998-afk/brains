@@ -5,7 +5,8 @@ answer can always be read beside the exact words that were asked.
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any
 from uuid import UUID
@@ -20,8 +21,12 @@ from core.problems import Problem, changed_elsewhere, not_found
 from core.repeats import once
 from modules.instruments import content
 from modules.instruments.checks import CANNOT_BE_SAVED, SERVED, check, coverage
+from modules.instruments.checks import STUDY_NUMBER as STUDY_NUMBER
 from modules.instruments.definition import FormDefinition
-from modules.instruments.models import FormVersion, Instrument
+from modules.instruments.form_rules import BLANK as BLANK  # For field work, with look().
+from modules.instruments.form_rules import MEDIA as MEDIA
+from modules.instruments.form_rules import look as look
+from modules.instruments.models import FormQuestion, FormVersion, Instrument
 from modules.instruments.schemas import (
     DraftText,
     Finding,
@@ -335,3 +340,85 @@ def publish(
     target = ("instrument_version", row.id)
     write_down(db, "form.published", actor=user, project=project, target=target)
     return show(db, project, id)
+
+
+# For field work
+
+
+@dataclass(frozen=True)
+class Published:
+    """One published version, without its questions."""
+
+    id: UUID
+    instrument_id: UUID
+    number: int
+    title: str
+    kind: str
+    checksum: str
+    open: bool
+    """False once the form is put away."""
+
+
+@dataclass(frozen=True)
+class FieldForm:
+    version: Published
+    definition: dict[str, Any]
+    """What look() reads."""
+    questions: dict[str, UUID]
+    """The ID of each question, by its key."""
+
+
+def versions(db: Session, project: UUID, ids: Iterable[UUID] | None = None) -> list[Published]:
+    """Every published version of this study, or only these."""
+    query = select(FormVersion, Instrument).join(
+        Instrument,
+        (Instrument.project_id == FormVersion.project_id)
+        & (Instrument.id == FormVersion.instrument_id),
+    )
+    query = query.where(FormVersion.project_id == project, FormVersion.status == "published")
+    if ids is not None:
+        query = query.where(FormVersion.id.in_(set(ids)))
+    newest = (FormVersion.instrument_id.desc(), FormVersion.number.desc())
+    return [
+        Published(
+            id=row.id,
+            instrument_id=form.id,
+            number=row.number,
+            title=form.title,
+            kind=form.kind,
+            checksum=(row.definition_sha256 or b"").hex(),
+            open=not (form.archived_at or row.retired_at),
+        )
+        for row, form in db.execute(query.order_by(*newest))
+    ]
+
+
+def for_field(db: Session, project: UUID, id: UUID) -> FieldForm:
+    """A published version with its questions, by the ID of the version."""
+    found = versions(db, project, [id])
+    row = db.scalar(
+        select(FormVersion).where(FormVersion.project_id == project, FormVersion.id == id)
+    )
+    if not found or not row:
+        raise not_found()
+    keys = select(FormQuestion.question_key, FormQuestion.id)
+    keys = keys.where(FormQuestion.project_id == project, FormQuestion.version_id == id)
+    definition, _ = content.read(db, row)
+    return FieldForm(
+        found[0], definition.as_json(), {r.question_key: r.id for r in db.execute(keys)}
+    )
+
+
+@dataclass(frozen=True)
+class Asked:
+    key: str
+    type: str
+    identifying: bool
+
+
+def questions(db: Session, project: UUID, ids: Iterable[UUID]) -> dict[UUID, Asked]:
+    query = select(FormQuestion).where(FormQuestion.project_id == project)
+    return {
+        q.id: Asked(q.question_key, q.question_type, q.is_identifier)
+        for q in db.scalars(query.where(FormQuestion.id.in_(set(ids))))
+    }
