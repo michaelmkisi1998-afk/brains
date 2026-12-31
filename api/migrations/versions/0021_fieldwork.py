@@ -84,6 +84,8 @@ ALTER TABLE files DROP CONSTRAINT ck_files_kind, ADD CONSTRAINT ck_files_kind CH
 DROP INDEX uq_files_p1;
 CREATE UNIQUE INDEX uq_files_p1 ON files (project_id, kind, sha256)
   WHERE status IN ('waiting', 'scanning', 'clean') AND kind <> 'field';
+CREATE INDEX ix_files_p1 ON files (created_by)
+  WHERE kind = 'field' AND status IN ('waiting', 'scanning');
 
 -- So that a record can name its form and its version, and the two always fit.
 CREATE UNIQUE INDEX uq_instrument_versions_2
@@ -143,7 +145,7 @@ CREATE TABLE submissions (
   answers jsonb NOT NULL,
   consent_given boolean,
   validation_flags jsonb NOT NULL DEFAULT '[]',
-  sent_sha256 bytea NOT NULL CONSTRAINT ck_submissions_sent_sha256 CHECK (length(sent_sha256) = 32),
+  sent_mark bytea NOT NULL CONSTRAINT ck_submissions_sent_mark CHECK (length(sent_mark) = 32),
   sent_text_enc bytea,
   sent_after_revocation boolean NOT NULL DEFAULT false,
   app_version text,
@@ -157,7 +159,7 @@ CREATE TABLE submissions (
     OR (answers = '{}' AND record_number IS NULL AND sent_text_enc IS NULL))
 );
 CREATE UNIQUE INDEX uq_submissions_project_id_id ON submissions (project_id, id);
-CREATE UNIQUE INDEX uq_submissions_p1 ON submissions (copy_of, sent_sha256)
+CREATE UNIQUE INDEX uq_submissions_p1 ON submissions (copy_of, sent_mark)
   WHERE copy_of IS NOT NULL;
 CREATE INDEX ix_submissions_device_id ON submissions (device_id);
 CREATE INDEX ix_submissions_q1 ON submissions (project_id, created_at, id);
@@ -215,7 +217,7 @@ CREATE TABLE submission_sync_events (
   outcome text NOT NULL CONSTRAINT ck_submission_sync_events_outcome
     CHECK (outcome IN ('accepted', 'repeated', 'conflict', 'refused')),
   reason text,
-  sent_sha256 bytea,
+  sent_mark bytea,
   sent_bytes integer NOT NULL
     CONSTRAINT ck_submission_sync_events_sent_bytes CHECK (sent_bytes >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -225,7 +227,7 @@ CREATE TABLE submission_sync_events (
 CREATE UNIQUE INDEX uq_submission_sync_events_project_id_id
   ON submission_sync_events (project_id, id);
 CREATE UNIQUE INDEX uq_submission_sync_events_1 ON submission_sync_events
-  (enumerator_id, submission_id, outcome, sent_sha256) NULLS NOT DISTINCT;
+  (enumerator_id, submission_id, outcome, sent_mark) NULLS NOT DISTINCT;
 CREATE INDEX ix_submission_sync_events_device_id ON submission_sync_events (device_id);
 CREATE INDEX ix_submission_sync_events_q1 ON submission_sync_events (enumerator_id, created_at);
 
@@ -303,7 +305,7 @@ GRANT UPDATE (state) ON submissions TO brains_app;
 -- the same names.
 GRANT SELECT ON submission_sync_events, submission_reviews TO brains_viewer;
 GRANT SELECT (id, project_id, copy_of, instrument_id, instrument_version_id, enumerator_id,
-  device_id, record_number, answers, consent_given, validation_flags, sent_sha256,
+  device_id, record_number, answers, consent_given, validation_flags, sent_mark,
   sent_after_revocation, app_version, started_at, completed_at, state, created_at, created_by)
   ON submissions TO brains_viewer;
 """)
@@ -332,6 +334,7 @@ DROP INDEX uq_instrument_versions_2;
 ALTER TABLE files DISABLE TRIGGER t0_freeze;
 DELETE FROM files WHERE kind = 'field';
 ALTER TABLE files ENABLE TRIGGER t0_freeze;
+DROP INDEX ix_files_p1;
 DROP INDEX uq_files_p1;
 CREATE UNIQUE INDEX uq_files_p1 ON files (project_id, kind, sha256)
   WHERE status IN ('waiting', 'scanning', 'clean');

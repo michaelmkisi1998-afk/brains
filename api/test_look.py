@@ -109,7 +109,9 @@ def full_project(client: TestClient, owner: Engine, post: Post) -> dict[str, str
         with owner.begin() as c:
             c.execute(text(row), values | {"n": name.encode()})
         found[name] = str(id)
-    return found | in_the_field(client, at, owner, found.pop("photo"))
+    found |= in_the_field(client, at, owner, found.pop("photo"))
+    post.deliver()
+    return found
 
 
 def in_the_field(client: TestClient, at: str, owner: Engine, photo: str) -> dict[str, str]:
@@ -131,7 +133,10 @@ def in_the_field(client: TestClient, at: str, owner: Engine, photo: str) -> dict
     with owner.begin() as c:
         link = "UPDATE submission_media SET file_id = :f WHERE submission_id = :r RETURNING id"
         media = c.execute(text(link), {"f": photo, "r": record["id"]}).scalar_one()
-    return {"operator_id": operator, "record_id": record["id"], "media_id": str(media)}
+    wish = {"form": form["id"], "format": "csv"}
+    export = client.post(f"{at}/record-exports", json=wish).json()["id"]
+    found = {"operator_id": operator, "record_id": record["id"], "media_id": str(media)}
+    return found | {"record_export_id": export}
 
 
 def answer(got: Response) -> tuple[int, str]:

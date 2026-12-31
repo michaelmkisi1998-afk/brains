@@ -16,6 +16,7 @@ from core import files
 from core.models import File
 from core.problems import Problem
 from core.sandbox import MediaType
+from core.security import fingerprint
 from core.store import Link
 from modules.fieldwork.models import Media, Record
 from modules.fieldwork.phones import OnPhone
@@ -27,6 +28,7 @@ from modules.fieldwork.sync_schemas import (
     Upload,
 )
 from modules.instruments import service as instruments
+from modules.projects import service as projects
 
 PICTURES: tuple[MediaType, ...] = ("jpeg", "png", "webp", "heic")
 SOUNDS: tuple[MediaType, ...] = ("m4a", "3gp", "mp3", "wav", "ogg", "amr")
@@ -37,13 +39,19 @@ FITS: dict[str, tuple[files.FieldType, ...]] = {
 }
 
 
+def mark_of(sha: str) -> bytes:
+    """What is kept of a record's checksum. With our key, because a plain checksum of a text with
+    a phone number in it lets someone with a stolen copy of the database try every number."""
+    return bytes.fromhex(fingerprint(f"record:{sha}"))
+
+
 def rows_of(db: Session, project: UUID, ids: Iterable[UUID]) -> dict[tuple[UUID, bytes], UUID]:
-    """The row that holds each copy, by the ID that the phone gave and the checksum."""
-    query = select(Record.id, Record.copy_of, Record.sent_sha256)
+    """The row that holds each copy, by the ID that the phone gave and mark_of(checksum)."""
+    query = select(Record.id, Record.copy_of, Record.sent_mark)
     query = query.where(Record.project_id == project)
     ids = list(ids)
     rows = db.execute(query.where(or_(Record.id.in_(ids), Record.copy_of.in_(ids))))
-    return {(r.copy_of or r.id, r.sent_sha256): r.id for r in rows}
+    return {(r.copy_of or r.id, r.sent_mark): r.id for r in rows}
 
 
 def state_of(file: File | None) -> tuple[str, str | None]:
@@ -89,7 +97,7 @@ def all_there(items: Iterable[MediaStanding]) -> bool:
 def _find(db: Session, phone: OnPhone, body: MediaName) -> tuple[Media, instruments.Asked]:
     """Locked, so that a request that is sent twice does not make two files."""
     row = rows_of(db, phone.project, [body.record_id]).get(
-        (body.record_id, bytes.fromhex(body.record_sha256))
+        (body.record_id, mark_of(body.record_sha256))
     )
     if row:
         query = select(Media).where(Media.project_id == phone.project, Media.submission_id == row)
@@ -112,6 +120,7 @@ def ask(db: Session, phone: OnPhone, body: AskUpload) -> MediaAnswer:
     file, link = files.ask_field(
         *(db, phone.project, phone.operator.user_id, one.file_id),
         *(body.type, body.bytes, one.sha256),
+        owner=projects.owner_of(db, phone.project),
         sensitive=question.identifying,
     )
     if one.file_id != file.id:

@@ -951,6 +951,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/record-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Records */
+        get: operations["every_records_api_v1_projects__project_id__record_exports_get"];
+        put?: never;
+        /**
+         * Make Records
+         * @description The field records of one form. The same wish while the first is being made gives that one.
+         */
+        post: operations["make_records_api_v1_projects__project_id__record_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/record-exports/{record_export_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show Records */
+        get: operations["show_records_api_v1_projects__project_id__record_exports__record_export_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/record-exports/{record_export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Records
+         * @description Each download of a file with names is written down.
+         */
+        get: operations["download_records_api_v1_projects__project_id__record_exports__record_export_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/documents/{document_id}/responses": {
         parameters: {
             query?: never;
@@ -2171,6 +2229,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/records/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Days
+         * @description How many records arrived on each of the last days, by the clock of the study.
+         */
+        get: operations["days_api_v1_projects__project_id__records_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/records/{record_id}": {
         parameters: {
             query?: never;
@@ -3082,6 +3160,47 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** AskRecords */
+        AskRecords: {
+            /**
+             * Form
+             * Format: uuid
+             */
+            form: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "csv" | "xlsx";
+            /**
+             * States
+             * @default [
+             *       "new",
+             *       "review",
+             *       "accepted",
+             *       "flagged"
+             *     ]
+             */
+            states: ("new" | "review" | "conflict" | "accepted" | "flagged" | "set_aside")[];
+            /**
+             * Refusals
+             * @default false
+             */
+            refusals: boolean;
+            /**
+             * Choices
+             * @default values
+             * @enum {string}
+             */
+            choices: "values" | "labels";
+            /** Language */
+            language?: string | null;
+            /**
+             * Identifying
+             * @default false
+             */
+            identifying: boolean;
+        };
         /** AskStanding */
         AskStanding: {
             /** Records */
@@ -3734,6 +3853,16 @@ export interface components {
             /** Served */
             served: boolean;
         };
+        /** DayLine */
+        DayLine: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Received */
+            received: number;
+        };
         /** DayUse */
         DayUse: {
             /** Usd */
@@ -3745,6 +3874,13 @@ export interface components {
              * Format: date
              */
             day: string;
+        };
+        /** Days */
+        Days: {
+            /** Time Zone */
+            time_zone: string;
+            /** Items */
+            items: components["schemas"]["DayLine"][];
         };
         /**
          * Details
@@ -5162,6 +5298,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Number */
+            number: number;
             /** Name */
             name: string;
             /**
@@ -5248,6 +5386,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "person" | "operator";
+            study?: components["schemas"]["StudyOf"] | null;
             /** Full Name */
             full_name: string | null;
             /** Email */
@@ -5283,6 +5427,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "person" | "operator";
+            study?: components["schemas"]["StudyOf"] | null;
             /** Full Name */
             full_name: string | null;
             /** Email */
@@ -5309,6 +5459,8 @@ export interface components {
             two_step_on: boolean;
             /** Open Sessions */
             open_sessions: number;
+            /** Phones */
+            phones: number;
             /** Banned At */
             banned_at: string | null;
             /** Ban Reason */
@@ -5765,6 +5917,66 @@ export interface components {
              * @default false
              */
             marked: boolean;
+        };
+        /** RecordExportList */
+        RecordExportList: {
+            /** Items */
+            items: components["schemas"]["RecordExportShown"][];
+        };
+        /** RecordExportShown */
+        RecordExportShown: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Form
+             * Format: uuid
+             */
+            form: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "csv" | "xlsx";
+            /** States */
+            states: ("new" | "review" | "conflict" | "accepted" | "flagged" | "set_aside")[];
+            /** Refusals */
+            refusals: boolean;
+            /**
+             * Choices
+             * @enum {string}
+             */
+            choices: "values" | "labels";
+            /** Language */
+            language: string | null;
+            /** Identifying */
+            identifying: boolean;
+            /** Left Out */
+            left_out: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "preparing" | "ready" | "failed";
+            /** Error */
+            error: string | null;
+            /** Records */
+            records: number | null;
+            /** Incomplete */
+            incomplete: number | null;
+            /** Refusals Left Out */
+            refusals_left_out: number | null;
+            /** Cut */
+            cut: number | null;
+            /** Bytes */
+            bytes: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** RecordLine */
         RecordLine: {
@@ -6464,6 +6676,12 @@ export interface components {
             batch_bytes: number;
             /** Media Bytes */
             media_bytes: number;
+            /** Group Rows */
+            group_rows: number;
+            /** Group Answers */
+            group_answers: number;
+            /** Record Files */
+            record_files: number;
         };
         /** SentRecord */
         SentRecord: {
@@ -6697,6 +6915,23 @@ export interface components {
              * @enum {string}
              */
             role: "outcome" | "exposure" | "covariate" | "group" | "time" | "event";
+        };
+        /**
+         * StudyOf
+         * @description The study that an operator collects data for.
+         */
+        StudyOf: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Title */
+            title: string;
+            /** Researcher Id */
+            researcher_id: string | null;
+            /** Researcher Name */
+            researcher_name: string | null;
         };
         /**
          * Suggested
@@ -9345,6 +9580,140 @@ export interface operations {
             path: {
                 export_id: string;
                 type: "docx" | "pdf";
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    every_records_api_v1_projects__project_id__record_exports_get: {
+        parameters: {
+            query?: {
+                form?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordExportList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_records_api_v1_projects__project_id__record_exports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRecords"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordExportShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_records_api_v1_projects__project_id__record_exports__record_export_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_export_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordExportShown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_records_api_v1_projects__project_id__record_exports__record_export_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_export_id: string;
                 project_id: string;
             };
             cookie?: never;
@@ -12294,6 +12663,41 @@ export interface operations {
             };
         };
     };
+    days_api_v1_projects__project_id__records_days_get: {
+        parameters: {
+            query?: {
+                form?: string | null;
+                operator?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Days"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_api_v1_projects__project_id__records__record_id__get: {
         parameters: {
             query?: never;
@@ -12503,6 +12907,7 @@ export interface operations {
             query?: {
                 search?: string;
                 status?: ("active" | "banned" | "removed") | null;
+                kind?: ("person" | "operator") | null;
                 cursor?: string | null;
                 limit?: number;
             };

@@ -5,6 +5,7 @@ A record itself never changes. A decision is a new line beside it, and the newes
 
 import json
 from collections.abc import Iterable
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -18,11 +19,14 @@ from core.problems import Problem, not_found
 from core.security import decrypt
 from modules.fieldwork import media
 from modules.fieldwork.models import Identifier, Record, Review
+from modules.fieldwork.reading import STUDY_TIME, STUDY_ZONE
 from modules.fieldwork.receiving import identity_of, text_of
 from modules.fieldwork.schemas import (
     ChosenCopy,
     CountLine,
     Counts,
+    DayLine,
+    Days,
     Fault,
     IdentifyingAnswer,
     Identity,
@@ -130,6 +134,32 @@ def counts(db: Session, project: UUID) -> Counts:
     query = query.group_by(Record.instrument_id, Record.enumerator_id)
     rows = db.execute(query.order_by(Record.instrument_id, Record.enumerator_id)).mappings()
     return Counts(items=[CountLine.model_validate(dict(r)) for r in rows])
+
+
+def by_day(
+    db: Session,
+    project: UUID,
+    form: UUID | None,
+    operator: UUID | None,
+    days: int,
+    now: datetime | None = None,
+) -> Days:
+    """When they reached BRAINS, not when they were made: the clock of a phone may be wrong."""
+    today = (now or datetime.now(UTC)).astimezone(STUDY_TIME).date()
+    first = today - timedelta(days=days - 1)
+    day = func.date(func.timezone(STUDY_ZONE, Record.created_at))
+    query = select(day, func.count()).where(Record.project_id == project, Record.copy_of.is_(None))
+    begins = datetime.combine(first, time(), STUDY_TIME)
+    ends = datetime.combine(today + timedelta(days=1), time(), STUDY_TIME)
+    query = query.where(Record.created_at >= begins, Record.created_at < ends)
+    if form:
+        query = query.where(Record.instrument_id == form)
+    if operator:
+        query = query.where(Record.enumerator_id == operator)
+    found = {r[0]: r[1] for r in db.execute(query.group_by(day))}
+    every = (first + timedelta(days=n) for n in range(days))
+    items = [DayLine(day=one, received=found.get(one, 0)) for one in every]
+    return Days(time_zone=STUDY_ZONE, items=items)
 
 
 def _find(db: Session, project: UUID, id: UUID) -> Record:

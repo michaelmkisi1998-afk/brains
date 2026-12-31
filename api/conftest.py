@@ -110,7 +110,7 @@ class Post:
 def post(owner: Engine, monkeypatch: pytest.MonkeyPatch) -> Post:
     box = Post()
 
-    def send(id: UUID, queue: str, wait: int = 0) -> None:
+    def send(id: UUID, queue: str, wait: int = 0, *, last: bool = False) -> None:
         box.waiting.append(id)
 
     def deliver(to: str, subject: str, body: str) -> None:

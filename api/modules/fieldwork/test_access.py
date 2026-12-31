@@ -109,6 +109,9 @@ def test_another_researcher_gets_nowhere(camp: Camp, researcher: Researcher) -> 
     for way in ("operators", "records", "records/counts"):
         assert juma.get(f"{camp.at}/{way}").status_code == 404
         assert juma.get(f"{own}/{way}").json()["items"] == []
+    assert juma.get(f"{camp.at}/records/days").status_code == 404
+    theirs = juma.get(f"{own}/records/days", params={"form": form, "operator": id}).json()["items"]
+    assert sum(d["received"] for d in theirs) == 0
     assert phone.me().json()["state"] == "active"
 
 
@@ -201,7 +204,7 @@ def test_a_banned_operator_waits_and_sends_after_the_undo(camp: Camp, boss: Boss
     assert join(code).status_code == 410
     assert other.me().status_code == 200
     assert camp.count("submissions") == 0
-    assert boss.do(user, "sign-out").status_code in (200, 204)
+    assert boss.do(user, "sign-out").json()["type"] == "operator", "It would do nothing"
     assert boss.do(user, "undo-ban").json()["status"] == "active"
     [answer] = phone.send(record)
     assert (answer["status"], answer["marked"]) == ("accepted", False)
@@ -266,7 +269,8 @@ def test_the_owner_looks_but_never_sees_who_a_person_is(camp: Camp, boss: Boss) 
     phone.send(record)
     camp.do(f"records/{record['id']}/review", {"decision": "accepted", "reason": "Fine"})
     look = f"/api/look{camp.at}"
-    ways = ["operators", f"operators/{id}", "records", "records/counts", f"records/{record['id']}"]
+    ways = ["operators", f"operators/{id}", "records", "records/counts", "records/days"]
+    ways.append(f"records/{record['id']}")
     said = ""
     for way in ways:
         seen = boss.client.get(f"{look}/{way}")

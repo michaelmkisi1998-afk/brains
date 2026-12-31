@@ -65,6 +65,7 @@ FINE: list[Json] = [
     form(rows(ask("a"), ask("c", relevance=when("a", "equals", 1)))),
     form(rows(ask("a")), worked({"sum_of": ["kids", "a"]})),
     form(rows(ask("a")), worked({"count_of": "kids"})),
+    form(rows(ask("a")) | {"constraints": {"max": 200}}),
     form(BORN, worked({"years_between": [{"answer": "born"}, {"today": True}]})),
     form(AGE, worked({"divide": [{"answer": "age"}, {"number": 2}]})),
     form(AGE, worked({"divide": [{"number": 2}, {"answer": "age"}]})),
@@ -155,6 +156,8 @@ WRONG: list[tuple[str, Json]] = [
     ("min_above_max", form(ask("a", constraints={"min": 5, "max": 4}))),
     ("min_above_max", form(ask("a", "short_text", constraints={"min_length": 5, "max_length": 4}))),
     ("min_above_max", form(ask("a", "time", constraints={"min": "10:00", "max": "09:00"}))),
+    ("too_many_rows", form(rows(ask("a")) | {"constraints": {"max": 201}})),
+    ("too_many_rows", form(rows(ask("a")) | {"constraints": {"min": 201}})),
     ("rating_needs_range", form(ask("a", "rating", constraints={"min": 1}))),
     ("limit_unfit", form(ask("a", constraints={"min_length": 5}))),
     ("limit_unfit", form(ask("a", "yes_no", constraints={"min": 0}))),
@@ -251,6 +254,14 @@ def test_a_question_about_who_someone_is_gets_advice(label: str, seems: bool) ->
     assert codes(form(one)) == []
     assert codes(form(one), stops=False) == ["looks_identifying"] * seems
     assert codes(form(one | {"identifier": True}), stops=False) == []
+
+
+@pytest.mark.parametrize("type", ["image", "audio"])
+def test_a_photo_or_voice_gets_advice(type: str) -> None:
+    photo = ask("a", type)
+    assert codes(form(photo)) == []
+    assert codes(form(photo), stops=False) == ["may_identify"]
+    assert codes(form(photo | {"identifier": True}), stops=False) == []
 
 
 def test_a_place_without_consent_gets_advice() -> None:

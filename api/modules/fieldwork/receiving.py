@@ -103,8 +103,9 @@ def receive(db: Session, phone: OnPhone, body: Batch) -> BatchAnswer:
 
 def ask(db: Session, phone: OnPhone, body: AskStanding) -> Standings:
     """What is still missing. The files are checked for viruses first, so this takes a while."""
-    rows = media.rows_of(db, phone.project, {r.id for r in body.records})
-    named = [(r, rows.get((r.id, bytes.fromhex(r.sha256)))) for r in body.records]
+    names = list({(r.id, r.sha256): r for r in body.records}.values())  # Each one once.
+    rows = media.rows_of(db, phone.project, {r.id for r in names})
+    named = [(r, rows.get((r.id, media.mark_of(r.sha256)))) for r in names]
     found = media.standing(db, phone.project, {row for _, row in named if row})
     return Standings(
         results=[
@@ -182,7 +183,7 @@ class _Batch:
         row = {"id": new_id(), "project_id": self.phone.project, "submission_id": id}
         row |= {"enumerator_id": self.phone.operator.id, "device_id": self.phone.device}
         row |= {"outcome": outcome, "reason": reason, "sent_bytes": size}
-        row |= {"sent_sha256": bytes.fromhex(sha) if sha else None}
+        row |= {"sent_mark": media.mark_of(sha) if sha else None}
         row |= {"created_by": self.phone.operator.user_id}
         self.db.execute(insert(SyncEvent).values(row).on_conflict_do_nothing())
 
@@ -205,7 +206,7 @@ class _Batch:
 
     def _saved_before(self, given: SentRecord) -> _Taken | None:
         rows = media.rows_of(self.db, self.phone.project, {given.id})
-        if row := rows.get((given.id, bytes.fromhex(given.sha256))):
+        if row := rows.get((given.id, media.mark_of(given.sha256))):
             how = "already_saved" if row == given.id else "conflict"
             return _Taken(_answer(given.id, given.sha256, how), row)
         return None
@@ -227,7 +228,7 @@ class _Batch:
         row |= {"enumerator_id": self.phone.operator.id, "device_id": self.phone.device}
         row |= {"record_number": kept.record_number, "answers": kept.answers}
         row |= {"consent_given": kept.consent, "validation_flags": kept.faults}
-        row |= {"sent_sha256": bytes.fromhex(given.sha256), "sent_after_revocation": late}
+        row |= {"sent_mark": media.mark_of(given.sha256), "sent_after_revocation": late}
         row |= {"app_version": sent.app_version, "started_at": sent.started_at}
         row |= {"completed_at": sent.completed_at, "created_by": self.phone.operator.user_id}
         look = bool(kept.faults or kept.whole_text or late)

@@ -21,6 +21,7 @@ from core.problems import Problem, changed_elsewhere, not_found
 from core.repeats import once
 from modules.instruments import content
 from modules.instruments.checks import CANNOT_BE_SAVED, SERVED, check, coverage
+from modules.instruments.checks import MOST_ROWS as MOST_ROWS
 from modules.instruments.checks import STUDY_NUMBER as STUDY_NUMBER
 from modules.instruments.definition import FormDefinition
 from modules.instruments.form_rules import BLANK as BLANK  # For field work, with look().

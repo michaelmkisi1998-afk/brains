@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from modules.fieldwork import limits, receiving
+from modules.fieldwork import limits, media, receiving
 from modules.fieldwork.field_for_tests import SYNC, Camp, Handset, sha
 from modules.fieldwork.field_for_tests import camp as camp
 from modules.fieldwork.field_for_tests import tries as tries
@@ -45,7 +45,8 @@ def test_a_record_is_saved_with_its_names_apart(camp: Camp, juma: Handset) -> No
     row = stored(camp, record)
     assert row.answers == {"village": "Bahi", "people": [{"age": 7}]}
     assert (row.consent_given, row.state, row.sent_text_enc) == (True, "new", None)
-    assert row.sent_sha256.hex() == record["sha256"]
+    assert row.sent_mark == media.mark_of(record["sha256"])
+    assert row.sent_mark.hex() != record["sha256"], "A plain checksum lets someone try numbers"
     assert row.completed_at.isoformat() == "2026-12-30T05:20:00+00:00"
     apart = camp.run("SELECT value_enc FROM submission_identifiers WHERE project_id = :p")
     assert len(apart) == 2
@@ -342,6 +343,32 @@ def test_too_many_at_once_or_in_a_day_tells_the_phone_what_to_do(
     assert (later.status_code, later.headers["retry-after"]) == (429, "3600")
     monkeypatch.setattr(receiving, "MOST_RECORDS_A_DAY", 3)
     assert juma.send(many[2])[0]["status"] == "accepted"
+
+
+def test_a_small_record_with_endless_rows_is_kept_but_not_worked_out(
+    camp: Camp, juma: Handset
+) -> None:
+    """Its rows cost the phone three letters each, and once cost the server a fault each."""
+    record = juma.record({"village": "Bahi", "people": [{}] * 40_000})
+    assert juma.send(record)[0]["status"] == "accepted"
+    row = stored(camp, record)
+    assert (row.state, row.answers) == ("review", {})
+    assert row.validation_flags == [{"key": "", "what": "too_big"}]
+    assert camp.do(f"records/{record['id']}/identity")["sent_text"] == record["text"]
+    assert juma.standing(record)["saved"]
+    assert juma.me().json()["limits"]["group_rows"] == 200
+
+
+def test_the_standing_of_one_record_is_told_once(camp: Camp, juma: Handset) -> None:
+    record = juma.record(BAHI)
+    juma.send(record)
+    name = {k: record[k] for k in ("id", "sha256")}
+
+    def ask(names: list[Json]) -> Any:
+        return juma.client.post(f"{SYNC}/records/standing", json={"records": names})
+
+    assert len(ask([name] * 50).json()["results"]) == 1
+    assert ask([name] * 51).status_code == 422
 
 
 def test_the_largest_record_fits_in_a_request(camp: Camp, juma: Handset) -> None:

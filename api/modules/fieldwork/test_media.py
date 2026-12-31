@@ -187,7 +187,7 @@ def test_a_check_that_fails_is_tried_again(
     assert states(juma.standing(record))["picture"] == "checking"
     camp.run(
         "UPDATE jobs SET created_at = now() - :d, status = 'failed', finished_at = now(), "
-        "error_type = 'X' WHERE kind = 'file_check'",
+        "error_type = 'X' WHERE kind = 'field_check'",
         d=timedelta(hours=1),
     )
     juma.confirm(record, "picture", JPEG)
@@ -230,6 +230,41 @@ def test_too_much_in_a_day_comes_later(
     for _ in range(3):
         assert juma.ask(record, "picture", JPEG).status_code == 200, "The same file counts once"
     assert max(tries.values()) == len(JPEG)
+
+
+@pytest.mark.parametrize(
+    ("limit", "most"),
+    [
+        ("MOST_FIELD_FILES_A_DAY", 1),
+        ("MOST_FIELD_UNFINISHED", 1),
+        ("MOST_OWNER_FIELD_BYTES_A_DAY", len(JPEG) + len(SOUND) - 1),
+    ],
+)
+def test_the_other_limits_leave_the_files_on_the_phone(
+    camp: Camp, juma: Handset, monkeypatch: pytest.MonkeyPatch, limit: str, most: int
+) -> None:
+    record = pictured(juma)
+    monkeypatch.setattr(files, limit, most)
+    upload(juma.ask(record, "picture", JPEG), JPEG)
+    refused = juma.ask(record, "voice", SOUND, "m4a")
+    assert (refused.status_code, refused.json()["type"]) == (429, "too_many_uploads")
+    assert int(refused.headers["retry-after"]) > 0
+    assert juma.ask(record, "picture", JPEG).status_code == 200, "One that began may finish"
+    monkeypatch.setattr(files, limit, most * 100)
+    assert juma.ask(record, "voice", SOUND, "m4a").status_code == 200, "A refusal did not count"
+
+
+def test_field_files_never_use_up_what_chapters_need(
+    camp: Camp, juma: Handset, tries: dict[str, int]
+) -> None:
+    record = pictured(juma)
+    upload(juma.ask(record, "picture", JPEG), JPEG)
+    juma.confirm(record, "picture", JPEG)
+    camp.post.deliver()
+    assert tries["field_bytes"] == len(JPEG)
+    assert "file_bytes" not in tries
+    [(kind,)] = camp.run("SELECT kind FROM jobs WHERE project_id = :p AND kind LIKE '%check'")
+    assert kind in jobs.LAST
 
 
 def test_who_sees_a_photo(camp: Camp, juma: Handset) -> None:

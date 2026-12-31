@@ -28,8 +28,12 @@ def celery() -> Celery:
     return app
 
 
-def send(job_id: UUID, queue: str, wait: int = 0) -> None:
-    celery().send_task("run", args=[str(job_id)], queue=queue, countdown=wait, retry=False)  # pyright: ignore[reportUnknownMemberType]
+def send(job_id: UUID, queue: str, wait: int = 0, *, last: bool = False) -> None:
+    """`last`: only when nothing else waits in that queue."""
+    order = 9 if last else 0  # With Redis, 0 goes first.
+    celery().send_task(  # pyright: ignore[reportUnknownMemberType]
+        "run", args=[str(job_id)], queue=queue, countdown=wait, retry=False, priority=order
+    )
 
 
 @lru_cache

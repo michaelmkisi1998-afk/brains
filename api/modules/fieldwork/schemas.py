@@ -1,6 +1,6 @@
 """What the researcher's screens send and get. The phone's part is in sync_schemas.py."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -41,6 +41,8 @@ class FormOfOperator(BaseModel):
 
 class OperatorShown(BaseModel):
     id: UUID
+    number: int
+    """By the order in which they were added. Exports show this instead of the name."""
     name: str
     state: Literal["waiting", "active", "stood_down"]
     """waiting: no phone has joined yet."""
@@ -118,7 +120,9 @@ class Fault(BaseModel):
     letter: something in it cannot be saved, and was taken out.
     left_out: it had answers that were not asked, or a sum with another result.
     time: a time is missing its place or cannot be right.
-    After the last four, the text as it was sent is kept too, encrypted."""
+    too_big: more rows or files than a record can have, so none of its answers are shown.
+    After the last five, the text as it was sent is kept too, encrypted.
+    more: there are more faults than are written down."""
     row: int | None = None
 
 
@@ -200,3 +204,16 @@ class CountLine(BaseModel):
 
 class Counts(BaseModel):
     items: list[CountLine]
+
+
+class DayLine(BaseModel):
+    day: date
+    received: int
+    """Refusals included. Another copy of the same record is not counted."""
+
+
+class Days(BaseModel):
+    time_zone: str
+    """Where each day begins and ends."""
+    items: list[DayLine]
+    """Every day up to today, the oldest first, also those with nothing."""

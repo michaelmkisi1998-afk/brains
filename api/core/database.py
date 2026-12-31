@@ -61,6 +61,8 @@ def engine() -> Engine:
 
 def work_as(db: Session, *, user: UUID | None = None, project: UUID | None = None) -> None:
     """Row security shows only what this person and project may see, until the transaction ends."""
+    if user:
+        db.info["user"] = user
     for name, value in (("app.user_id", user), ("app.project_id", project)):
         if value:
             db.execute(text("SELECT set_config(:n, :v, true)"), {"n": name, "v": str(value)})
@@ -71,10 +73,16 @@ def after_commit(db: Session, action: Callable[[], None]) -> None:
 
 
 @contextmanager
-def transaction(*, user: UUID | None = None, project: UUID | None = None) -> Generator[Session]:
+def transaction(
+    *, user: UUID | None = None, project: UUID | None = None, steady: bool = False
+) -> Generator[Session]:
+    """`steady` is for reading much in many steps: every step sees the database as it was at the
+    first one, whatever others save in between."""
     kept: Problem | None = None
     with Session(engine(), expire_on_commit=False) as db:
         with db.begin():
+            if steady:
+                db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
             work_as(db, user=user, project=project)
             try:
                 yield db

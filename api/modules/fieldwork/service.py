@@ -14,6 +14,12 @@ from core.repeats import once
 from modules.fieldwork import joining
 from modules.fieldwork.limits import LATE, MOST_OPERATORS
 from modules.fieldwork.models import Assignment, Operator, SyncEvent
+from modules.fieldwork.reading import STUDY_TIME as STUDY_TIME  # For exports, with these.
+from modules.fieldwork.reading import OneRecord as OneRecord
+from modules.fieldwork.reading import Wanted as Wanted
+from modules.fieldwork.reading import every_record as every_record
+from modules.fieldwork.reading import how_many as how_many
+from modules.fieldwork.reading import operator_numbers as operator_numbers
 from modules.fieldwork.schemas import (
     FormOfOperator,
     GiveForm,
@@ -65,9 +71,11 @@ def _shown(db: Session, project: UUID, rows: Iterable[Operator]) -> list[Operato
     sent = select(SyncEvent.enumerator_id, func.max(SyncEvent.created_at))
     sent = sent.where(SyncEvent.project_id == project, SyncEvent.enumerator_id.in_(ids))
     last = {r[0]: r[1] for r in db.execute(sent.group_by(SyncEvent.enumerator_id))}
+    numbers = operator_numbers(db, project)
     return [
         OperatorShown(
             id=r.id,
+            number=numbers[r.id],
             name=r.display_name,
             state="stood_down" if r.revoked_at else "active" if r.joined_at else "waiting",
             created_at=r.created_at,

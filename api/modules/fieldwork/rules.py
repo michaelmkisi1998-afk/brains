@@ -14,7 +14,15 @@ from math import isfinite
 from typing import Any, TypeGuard
 from uuid import UUID
 
-from modules.instruments.service import BLANK, MEDIA, STUDY_NUMBER, FieldForm, look
+from modules.fieldwork.limits import MOST_ANSWERS_IN_GROUPS, MOST_FAULTS, MOST_FILES_IN_RECORD
+from modules.instruments.service import (
+    BLANK,
+    MEDIA,
+    MOST_ROWS,
+    STUDY_NUMBER,
+    FieldForm,
+    look,
+)
 
 Json = Any
 
@@ -152,6 +160,10 @@ def sort_out(form: FieldForm, sent: Sent, now: datetime | None = None) -> Kept:
             out.whole_text = True
             # The key of a question that the form does not have could itself be private.
             out.faults.append({"key": key if key in form.questions else "", "what": "letter"})
+    if _too_big(form, given):
+        # Not looked at, but not lost: all of it is in the text.
+        big = {"key": "", "what": "too_big"}
+        return Kept(consent=sent.consent, faults=[big], whole_text=True)
     # The date where the record was made, which is not always the date in UTC.
     today = (sent.completed_at or now or datetime.now(UTC)).date().isoformat()
     seen = look(form.definition, given, sent.consent, today)
@@ -164,10 +176,26 @@ def sort_out(form: FieldForm, sent: Sent, now: datetime | None = None) -> Kept:
         out.faults.append({"key": "", "what": "left_out"})  # Such as an answer that was not asked.
         out.whole_text = True
     _find_media(form, out)
+    if len(out.media) > MOST_FILES_IN_RECORD:
+        big = {"key": "", "what": "too_big"}
+        return Kept(consent=sent.consent, faults=[big], whole_text=True)
     _put_apart(form, out)
+    if len(out.faults) > MOST_FAULTS:
+        out.faults[MOST_FAULTS:] = [{"key": "", "what": "more"}]
     if form.version.kind == "record_extraction":
         out.record_number = _number(out.answers.get(STUDY_NUMBER))
     return out
+
+
+def _too_big(form: FieldForm, given: Mapping[str, Json]) -> bool:
+    total = 0
+    for question in _questions(form):
+        rows = given.get(question["key"])
+        if question["type"] == "repeat_group" and _list(rows):
+            total += len(rows) * len(question["questions"])
+            if len(rows) > MOST_ROWS or total > MOST_ANSWERS_IN_GROUPS:
+                return True
+    return False
 
 
 class _Clean:

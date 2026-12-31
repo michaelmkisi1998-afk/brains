@@ -250,3 +250,21 @@ def test_too_deep_or_too_big_for_the_database() -> None:
     assert kept.whole_text
     huge = text({"village": 0}).replace("0}", "1e999}")
     assert sort_out(form(), read(huge, digest(huge))).whole_text
+
+
+def test_too_much_for_one_record_is_kept_as_its_text_only() -> None:
+    rows = [{"age": 5}] * 201
+    kept = keep({"village": "Bahi", "people": rows})
+    assert (kept.answers, kept.faults) == ({}, [{"key": "", "what": "too_big"}])
+    assert kept.whole_text
+    assert not keep({"people": rows[1:]}).whole_text, "200 rows fit"
+
+
+def test_only_the_first_faults_are_written_down() -> None:
+    groups = [ask(f"g{n}", "repeat_group", questions=[ask(f"a{n}", "integer")]) for n in range(2)]
+    ids = {k: UUID(int=300 + n) for n, k in enumerate(("g0", "a0", "g1", "a1", "study_number"))}
+    to = form(*groups)
+    to = FieldForm(to.version, to.definition, ids)
+    kept = keep({f"g{n}": [{f"a{n}": "x"}] * 200 for n in range(2)}, to)
+    assert len(kept.faults) == 201
+    assert kept.faults[-1] == {"key": "", "what": "more"}

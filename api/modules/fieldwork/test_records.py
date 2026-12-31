@@ -1,10 +1,14 @@
 """What the researcher sees of the records, and decides about them."""
 
+from datetime import UTC, date, datetime
+from itertools import pairwise
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
+from core.database import transaction
+from modules.fieldwork import records
 from modules.fieldwork.field_for_tests import Camp, Handset
 from modules.fieldwork.field_for_tests import camp as camp
 from modules.fieldwork.field_for_tests import tries as tries
@@ -76,7 +80,7 @@ def test_a_decision_is_written_beside_the_record(camp: Camp) -> None:
     juma = camp.phone(camp.operator())
     [record] = houses(juma, 1)
     juma.send(record)
-    before = camp.run("SELECT answers, sent_sha256, completed_at FROM submissions")
+    before = camp.run("SELECT answers, sent_mark, completed_at FROM submissions")
     at = f"records/{record['id']}/review"
     shown: Json = {}
     for decision, reason in (("flagged", "Ask Juma"), ("accepted", "He is sure")):
@@ -87,7 +91,7 @@ def test_a_decision_is_written_beside_the_record(camp: Camp) -> None:
         ("accepted", "He is sure"),
         ("flagged", "Ask Juma"),
     ]
-    assert camp.run("SELECT answers, sent_sha256, completed_at FROM submissions") == before
+    assert camp.run("SELECT answers, sent_mark, completed_at FROM submissions") == before
     assert camp.client.post(f"{camp.at}/{at}", json={"decision": "accepted"}).status_code == 422
     empty = {"decision": "accepted", "reason": "  "}
     assert camp.client.post(f"{camp.at}/{at}", json=empty).status_code == 422
@@ -149,3 +153,61 @@ def test_an_accepted_record_waits_again_when_its_number_comes_back(camp: Camp) -
     camp.do(f"records/{one['id']}/review", {"decision": "set_aside", "reason": "Typed wrongly"})
     juma.send(juma.record({"study_number": "P1", "weight": 3}, form="Patients"))
     assert camp.get(f"records/{one['id']}")["state"] == "set_aside", "That was decided"
+
+
+def arrive(camp: Camp, like: Json, *moments: str) -> None:
+    """The same record again, as if it had arrived at these moments."""
+    for at in moments:
+        camp.run(
+            "INSERT INTO submissions (id, project_id, instrument_id, instrument_version_id, "
+            "enumerator_id, device_id, answers, consent_given, sent_mark, created_at) "
+            "SELECT uuidv7(), project_id, instrument_id, instrument_version_id, enumerator_id, "
+            "device_id, answers, consent_given, sent_mark, CAST(:at AS timestamptz) "
+            "FROM submissions WHERE id = :i",
+            at=at,
+            i=like["id"],
+        )
+
+
+def test_each_day_begins_at_midnight_in_tanzania(camp: Camp) -> None:
+    """There it is three hours later than in UTC, so a day ends at 21:00 UTC."""
+    ids = {name: camp.operator(name) for name in ("Juma", "Asha")}
+    juma, asha = (camp.phone(id) for id in ids.values())
+    [house], [other] = houses(juma, 1), houses(asha, 1)
+    patient = juma.record({"study_number": "P1"}, form="Patients")
+    juma.send(house, patient, juma.record({"village": "Another copy"}, id=house["id"]))
+    asha.send(other)
+    arrive(camp, house, "2025-03-01T20:59:59.999999Z", "2025-03-01T21:00:00Z")
+    arrive(camp, other, "2025-03-02T20:59:59Z", "2025-03-02T21:00:00Z", "2025-02-28T21:00:00Z")
+    arrive(camp, patient, "2025-03-02T10:00:00Z", "2025-02-28T20:59:59Z")
+
+    def days(now: datetime, count: int, **only: str) -> list[tuple[int, int]]:
+        chosen = {k: UUID(only[k]) if k in only else None for k in ("form", "operator")}
+        with transaction(project=camp.project) as db:
+            found = records.by_day(db, camp.project, **chosen, days=count, now=now)
+        assert found.time_zone == "Africa/Dar_es_Salaam"
+        return [(d.day.day, d.received) for d in found.items]
+
+    before = datetime(2025, 3, 2, 20, 59, 59, tzinfo=UTC)
+    # 1 March: one house just before midnight, and one that came as the day began.
+    assert days(before, 3) == [(28, 1), (1, 2), (2, 3)]
+    after = datetime(2025, 3, 2, 21, 0, tzinfo=UTC)
+    assert days(after, 3) == [(1, 2), (2, 3), (3, 1)], "The next day has begun"
+    assert days(before, 3, form=camp.titles["House"]) == [(28, 0), (1, 2), (2, 2)]
+    assert days(before, 3, operator=ids["Asha"]) == [(28, 0), (1, 1), (2, 1)]
+    assert days(before, 3, form=camp.titles["Patients"], operator=ids["Asha"])[2] == (2, 0)
+
+
+def test_the_days_as_the_screen_asks_for_them(camp: Camp) -> None:
+    juma = camp.phone(camp.operator())
+    juma.send(*houses(juma, 2), juma.record({}, consent=False))
+    found = camp.get("records/days")
+    assert len(found["items"]) == 30
+    assert found["items"][-1]["received"] == 3, "The refusal too"
+    days = [date.fromisoformat(d["day"]) for d in found["items"]]
+    assert [(b - a).days for a, b in pairwise(days)] == [1] * 29
+    assert len(camp.get("records/days?days=90")["items"]) == 90
+    for wrong in ("0", "91", "x"):
+        assert camp.client.get(f"{camp.at}/records/days?days={wrong}").status_code == 422
+    nobody = camp.get(f"records/days?operator={uuid4()}")["items"]
+    assert sum(d["received"] for d in nobody) == 0

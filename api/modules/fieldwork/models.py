@@ -80,7 +80,7 @@ class Record(Row):
         own_id("submissions"),
         Index(
             "uq_submissions_p1",
-            *("copy_of", "sent_sha256"),
+            *("copy_of", "sent_mark"),
             unique=True,
             postgresql_where=text("copy_of is not null"),
         ),
@@ -111,7 +111,7 @@ class Record(Row):
     answers: Mapped[dict[str, Any]] = mapped_column(JSONB)
     consent_given: Mapped[bool | None]
     validation_flags: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
-    sent_sha256: Mapped[bytes]
+    sent_mark: Mapped[bytes]
     sent_text_enc: Mapped[bytes | None] = deferred(mapped_column())
     """The whole text as the phone sent it, only if `answers` and the identifying ones do not hold
     all of it."""
@@ -171,7 +171,7 @@ class SyncEvent(Row):
         own_id("submission_sync_events"),
         Index(
             "uq_submission_sync_events_1",
-            *("enumerator_id", "submission_id", "outcome", "sent_sha256"),
+            *("enumerator_id", "submission_id", "outcome", "sent_mark"),
             unique=True,
             postgresql_nulls_not_distinct=True,
         ),
@@ -186,7 +186,7 @@ class SyncEvent(Row):
     device_id: Mapped[UUID] = mapped_column(ForeignKey("devices.id"))
     outcome: Mapped[str]
     reason: Mapped[str | None]
-    sent_sha256: Mapped[bytes | None]
+    sent_mark: Mapped[bytes | None]
     sent_bytes: Mapped[int]
     created_by: Mapped[UUID | None] = by_person()
 

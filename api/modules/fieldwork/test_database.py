@@ -97,7 +97,7 @@ def test_a_record_never_changes(full: Camp) -> None:
             # Even with every right, as after a wrong GRANT in a later migration.
             with full.owner.connect() as c, pytest.raises(DBAPIError, match="cannot change"):
                 c.execute(text(f"{sql} WHERE project_id = :p"), {"p": full.project})
-    for column in ("answers = '{}'", "sent_sha256 = sha256('x')", "sent_text_enc = NULL"):
+    for column in ("answers = '{}'", "sent_mark = sha256('x')", "sent_text_enc = NULL"):
         with full.owner.connect() as c, pytest.raises(DBAPIError, match="cannot change"):
             c.execute(text(f"UPDATE submissions SET {column}"))  # noqa: S608
     with engine().connect() as c:
@@ -110,9 +110,9 @@ def test_a_record_never_changes(full: Camp) -> None:
 def test_the_database_refuses_answers_with_a_refusal(full: Camp) -> None:
     copy = (
         "INSERT INTO submissions (id, project_id, instrument_id, instrument_version_id, "
-        "enumerator_id, device_id, answers, consent_given, sent_sha256, record_number) "
+        "enumerator_id, device_id, answers, consent_given, sent_mark, record_number) "
         "SELECT uuidv7(), project_id, instrument_id, instrument_version_id, enumerator_id, "
-        "device_id, {}, false, sent_sha256, {} FROM submissions WHERE project_id = :p"
+        "device_id, {}, false, sent_mark, {} FROM submissions WHERE project_id = :p"
     )
     for answers, number in (("answers", "NULL"), ("'{}'", "'P1'")):
         with (

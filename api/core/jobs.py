@@ -24,6 +24,8 @@ WAITING = timedelta(seconds=60)
 
 Handler = Callable[[Job], None]
 _handlers: dict[str, tuple[Handler, Literal["quick", "slow"]]] = {}
+LAST = {"field_check"}
+"""One study can send thousands of photos in a day, and nobody else's work may wait for them."""
 
 
 class CannotFinish(Exception):
@@ -70,7 +72,7 @@ def start(
     # An email is sent even if the same one is waiting. Otherwise a quicker answer would show
     # that it is, and so that an address has an account. The worker ignores an unknown ID.
     if not after and (made or not project):
-        after_commit(db, lambda: send(id, queue))
+        after_commit(db, lambda: send(id, queue, last=kind in LAST))
     return made
 
 
@@ -95,8 +97,8 @@ def again(db: Session, job: Job) -> bool:
             db.execute(update(Job).where(Job.id == job.id).values(fresh))
     except IntegrityError:
         return False
-    id, queue = job.id, job.queue
-    after_commit(db, lambda: send(id, queue))
+    id, queue, last = job.id, job.queue, job.kind in LAST
+    after_commit(db, lambda: send(id, queue, last=last))
     return True
 
 
@@ -179,7 +181,7 @@ def _again(job: Job, error: str) -> None:
             .where(*_mine(job))
             .values(status="queued", not_before=later, error_type=error)
         )
-        after_commit(db, lambda: send(job.id, job.queue, wait + 1))
+        after_commit(db, lambda: send(job.id, job.queue, wait + 1, last=job.kind in LAST))
 
 
 def _beat(job_id: UUID, attempt: int, done: Event) -> None:
@@ -217,8 +219,8 @@ def sweep(only: UUID | None = None) -> int:
             .where(Job.status == "queued", *mine)
             .where(func.coalesce(Job.not_before, Job.created_at) < now - WAITING)
             .values(not_before=func.now())
-            .returning(Job.id, Job.queue)
+            .returning(Job.id, Job.queue, Job.kind)
         ).all()
-    for job_id, queue in waiting:
-        send(job_id, queue)
+    for job_id, queue, kind in waiting:
+        send(job_id, queue, last=kind in LAST)
     return len(waiting)

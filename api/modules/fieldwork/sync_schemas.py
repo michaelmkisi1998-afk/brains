@@ -36,6 +36,13 @@ class SendingLimits(BaseModel):
     record_bytes: int
     batch_bytes: int
     media_bytes: int
+    group_rows: int
+    """In one repeat group."""
+    group_answers: int
+    """Rows times questions, in all groups of a record together."""
+    record_files: int
+    """A record with more of any of these three is saved, but only as a text, and its files are
+    never asked for. So the app stops the operator before that."""
 
 
 class PhoneForm(BaseModel):
@@ -129,7 +136,7 @@ class RecordName(Body):
 
 
 class AskStanding(Body):
-    records: Annotated[list[RecordName], Field(min_length=1, max_length=200)]
+    records: Annotated[list[RecordName], Field(min_length=1, max_length=50)]
 
 
 class StandingLine(RecordStanding):

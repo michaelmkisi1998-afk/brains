@@ -8,7 +8,13 @@ from core import switches
 from core.access import Database, FromVisitor
 from core.requests import BIGGEST_BODY
 from modules.fieldwork import forms, joining, media, receiving
-from modules.fieldwork.limits import MOST_MEDIA_BYTES, MOST_RECORD_BYTES, MOST_RECORDS
+from modules.fieldwork.limits import (
+    MOST_ANSWERS_IN_GROUPS,
+    MOST_FILES_IN_RECORD,
+    MOST_MEDIA_BYTES,
+    MOST_RECORD_BYTES,
+    MOST_RECORDS,
+)
 from modules.fieldwork.phones import AnyPhone, OpeningPhone, SendingPhone
 from modules.fieldwork.sync_schemas import (
     AskStanding,
@@ -24,6 +30,7 @@ from modules.fieldwork.sync_schemas import (
     Standings,
     WhoAmI,
 )
+from modules.instruments.service import MOST_ROWS
 
 router = APIRouter(prefix="/api/v1/sync")
 LIMITS = SendingLimits(
@@ -31,6 +38,9 @@ LIMITS = SendingLimits(
     record_bytes=MOST_RECORD_BYTES,
     batch_bytes=BIGGEST_BODY,
     media_bytes=MOST_MEDIA_BYTES,
+    group_rows=MOST_ROWS,
+    group_answers=MOST_ANSWERS_IN_GROUPS,
+    record_files=MOST_FILES_IN_RECORD,
 )
 
 

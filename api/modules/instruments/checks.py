@@ -17,6 +17,8 @@ Json = Any
 KEY = re.compile("[a-z][a-z0-9_]{0,31}")
 STUDY_NUMBER = "study_number"
 """The key that a record extraction form must have. It becomes the number of each record."""
+MOST_ROWS = 200
+"""In a repeat group. The phone and the server hold to it, whatever the form says."""
 CANNOT_BE_SAVED = ("bad_key", "duplicate_key", "duplicate_option")
 """The database refuses these even in a draft."""
 LANGUAGES = {"en": "English", "sw": "Swahili"}
@@ -170,6 +172,10 @@ class _Check:
                 advise = self._about(question, stops=False)
                 text = "seems to ask who a person is. Mark it as identifying, and the answer is"
                 advise("looks_identifying", f"{text} locked away from your data.")
+        elif question["type"] in ("image", "audio", "location"):
+            advise = self._about(question, stops=False)
+            text = "can show who a person is, or where they live. If so, mark it as identifying."
+            advise("may_identify", text)
 
     def _pieces(self, question: Question, say: Say) -> None:
         """Each type has its own pieces. One that is left from another type would never be used."""
@@ -215,6 +221,8 @@ class _Check:
             least, most = limits.get(low), limits.get(high)
             if least is not None and most is not None and least > most:
                 say("min_above_max", "has a lowest limit that is above the highest one.")
+        if kind == "repeat_group" and max(limits.get(n) or 0 for n in RANGE) > MOST_ROWS:
+            say("too_many_rows", f"can be repeated {MOST_ROWS} times at most. Lower its limit.")
         if kind == "multiple_select" and limits.get("min", 0) > len(question.get("options", ())):
             say("limit_unfit", "asks for more choices than it has.")
 

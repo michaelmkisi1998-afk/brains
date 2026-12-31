@@ -37,10 +37,23 @@ class LoginRecords(BaseModel):
     next: UUID | None
 
 
+class StudyOf(BaseModel):
+    """The study that an operator collects data for."""
+
+    project_id: UUID
+    title: str
+    researcher_id: UUID | None
+    researcher_name: str | None
+
+
 class PersonLine(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    kind: Literal["person", "operator"]
+    """An operator is an account of one study, on phones only: no email, password or sign-in."""
+    study: StudyOf | None = None
+    """Only of an operator, and only for the owner. An admin cannot look at studies."""
     full_name: str | None
     email: str | None
     status: Literal["active", "banned", "removed", "closed"]
@@ -59,6 +72,9 @@ class PersonShown(PersonLine):
     email_verified_at: datetime | None
     two_step_on: bool
     open_sessions: int
+    """In browsers. An operator has none."""
+    phones: int
+    """Of an operator: those that joined and were not cut off by the researcher."""
     banned_at: datetime | None
     ban_reason: str | None
     ban_reason_shown: bool

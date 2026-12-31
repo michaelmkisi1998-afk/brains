@@ -1,8 +1,9 @@
 """For the researcher. What the phone uses is in sync_routes.py."""
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from core.access import Database, SignedIn
 from core.bodies import Key
@@ -10,6 +11,7 @@ from modules.fieldwork import records, service
 from modules.fieldwork.schemas import (
     ChosenCopy,
     Counts,
+    Days,
     GiveForm,
     Identity,
     JoinCode,
@@ -120,6 +122,18 @@ def every_record(
 def counts(project: InProject, db: Database) -> Counts:
     """For each form and operator that has sent something."""
     return records.counts(db, project.id)
+
+
+@router.get("/records/days")
+def days(
+    project: InProject,
+    db: Database,
+    form: UUID | None = None,
+    operator: UUID | None = None,
+    days: Annotated[int, Query(ge=1, le=90)] = 30,
+) -> Days:
+    """How many records arrived on each of the last days, by the clock of the study."""
+    return records.by_day(db, project.id, form, operator, days)
 
 
 @router.get("/records/{record_id}")

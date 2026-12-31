@@ -7,7 +7,8 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from hashlib import sha256
+from typing import IO, TYPE_CHECKING
 from unicodedata import normalize
 from urllib.parse import quote
 
@@ -114,6 +115,23 @@ def write_once(key: str, data: bytes) -> None:
         if code(error) != "PreconditionFailed":
             raise
     if read(key, len(data)) != data:
+        raise StoreError("The store does not hold what was sent")
+
+
+def write_file_once(key: str, file: IO[bytes], digest: bytes) -> None:
+    """The same for a file that is too large for memory."""
+    file.seek(0)
+    try:
+        _store().put_object(Bucket=settings().files_bucket, Key=key, Body=file, IfNoneMatch="*")
+    except ClientError as error:
+        if code(error) != "PreconditionFailed":
+            raise
+    found = sha256()
+    body = _store().get_object(Bucket=settings().files_bucket, Key=key)["Body"]
+    with body:
+        for piece in body.iter_chunks(1024 * 1024):
+            found.update(piece)
+    if found.digest() != digest:
         raise StoreError("The store does not hold what was sent")
 
 

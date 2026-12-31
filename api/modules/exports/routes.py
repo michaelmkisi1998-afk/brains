@@ -3,13 +3,17 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from core.access import Database, SignedIn
+from core.bodies import Key
 from core.sandbox import FileType
-from modules.exports import response, service
+from modules.exports import records, response, service
 from modules.exports.response import Which
 from modules.exports.schemas import (
+    AskRecords,
     ExportLink,
     ExportList,
     ExportShown,
+    RecordExportList,
+    RecordExportShown,
     ResponseList,
     ResponseShown,
 )
@@ -37,6 +41,31 @@ def show(export_id: UUID, project: InProject, db: Database) -> ExportShown:
 @router.get("/exports/{export_id}/{type}")
 def download(export_id: UUID, type: FileType, project: InProject, db: Database) -> ExportLink:
     link = service.download(db, project.id, export_id, type)
+    return ExportLink(url=link.url, expires_at=link.expires_at)
+
+
+@router.post("/record-exports", status_code=202)
+def make_records(
+    body: AskRecords, project: InProject, person: SignedIn, db: Database, key: Key = None
+) -> RecordExportShown:
+    """The field records of one form. The same wish while the first is being made gives that one."""
+    return records.make(db, project.id, person.user.id, body, key)
+
+
+@router.get("/record-exports")
+def every_records(project: InProject, db: Database, form: UUID | None = None) -> RecordExportList:
+    return RecordExportList(items=records.every(db, project.id, form))
+
+
+@router.get("/record-exports/{record_export_id}")
+def show_records(record_export_id: UUID, project: InProject, db: Database) -> RecordExportShown:
+    return records.show(db, project.id, record_export_id)
+
+
+@router.get("/record-exports/{record_export_id}/download")
+def download_records(record_export_id: UUID, project: InProject, db: Database) -> ExportLink:
+    """Each download of a file with names is written down."""
+    link = records.download(db, project.id, record_export_id)
     return ExportLink(url=link.url, expires_at=link.expires_at)
 
 

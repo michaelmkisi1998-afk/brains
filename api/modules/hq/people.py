@@ -3,17 +3,19 @@
 The database checks the same limits again (migration 0011).
 """
 
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import delete, func, or_, select, tuple_
+from sqlalchemy import delete, func, or_, select, text, tuple_
 from sqlalchemy.orm import Session
 
 from core import accounts
-from core.models import AdminReason, BlockedDevice, LoginEvent, SignIn, User
+from core.models import AdminReason, BlockedDevice, Device, LoginEvent, SignIn, User
 from core.problems import Problem, not_found
 from modules.hq import book, markers
-from modules.hq.schemas import PersonLine, PersonShown
+from modules.hq.schemas import PersonLine, PersonShown, StudyOf
+from modules.projects import service as projects
 
 UNDO_FOR = timedelta(days=30)
 PASSWORD_WAS_RIGHT = ("signed_in", "right_password", "right_code", "banned", "password_reset")
@@ -22,41 +24,83 @@ PASSWORD_WAS_RIGHT = ("signed_in", "right_password", "right_code", "banned", "pa
 _seen = select(func.max(SignIn.last_seen_at)).where(SignIn.user_id == User.id).scalar_subquery()
 
 
+def studies(db: Session, view: Session, users: Collection[UUID]) -> dict[UUID, StudyOf]:
+    """`view` is the owner's look, which alone may ask which study an operator belongs to."""
+    if not users:
+        return {}
+    asked = text("SELECT user_id, project_id FROM brains_studies_of(:u)")
+    of = {r.user_id: r.project_id for r in view.execute(asked, {"u": list(users)})}
+    titles = projects.titles(view, set(of.values()))
+    owners = {id: projects.owner_of(view, id) for id in titles}
+    names = book.names(db, {id for id in owners.values() if id})
+    return {
+        user: StudyOf(
+            project_id=project,
+            title=titles[project],
+            researcher_id=owner,
+            researcher_name=names.get(owner) if owner else None,
+        )
+        for user, project in of.items()
+        if project in titles
+        for owner in (owners[project],)
+    }
+
+
 def find(
-    db: Session, typed: str, status: str | None, cursor: UUID | None, limit: int
+    db: Session,
+    typed: str,
+    status: str | None,
+    kind: str | None,
+    cursor: UUID | None,
+    limit: int,
+    view: Session | None = None,
 ) -> tuple[list[PersonLine], UUID | None]:
+    """With `view`, also the study of each operator."""
     query = select(User, _seen).order_by(User.created_at.desc(), User.id.desc())
     if typed.strip():
         words = book.like(typed.strip())
         query = query.where(or_(User.full_name.ilike(words), User.email.ilike(words)))
     query = query.where(User.status == status if status else User.status != "closed")
+    if kind:
+        query = query.where(User.kind == kind)
     if cursor and (last := db.get(User, cursor)):
         query = query.where(tuple_(User.created_at, User.id) < (last.created_at, last.id))
     rows, more = book.page(db, query, limit)
+    operators = [user.id for user, _ in rows if user.kind == "operator"]
+    known = studies(db, view, operators) if view else {}
     items = [
-        PersonLine.model_validate(user).model_copy(update={"last_seen_at": seen})
+        PersonLine.model_validate(user).model_copy(
+            update={"last_seen_at": seen, "study": known.get(user.id)}
+        )
         for user, seen in rows
     ]
     return items, items[-1].id if more else None
 
 
-def show(db: Session, id: UUID) -> PersonShown:
+def show(db: Session, id: UUID, view: Session | None = None) -> PersonShown:
     user = db.get(User, id)
     if not user:
         raise not_found()
     now = select(func.count(), func.max(SignIn.last_seen_at)).where(SignIn.user_id == id)
     sessions = db.scalar(
         select(func.count()).where(
-            SignIn.user_id == id, SignIn.revoked_at.is_(None), SignIn.expires_at > func.now()
+            SignIn.user_id == id,
+            SignIn.revoked_at.is_(None),
+            SignIn.expires_at > func.now(),
+            SignIn.device_id.is_(None),
         )
     )
+    phones = select(func.count()).where(Device.user_id == id, Device.revoked_at.is_(None))
+    known = studies(db, view, [id]) if view and user.kind == "operator" else {}
     _, seen = db.execute(now).one()
     return PersonShown(
-        **PersonLine.model_validate(user).model_dump(exclude={"last_seen_at"}),
+        **PersonLine.model_validate(user).model_dump(exclude={"last_seen_at", "study"}),
+        study=known.get(id),
         last_seen_at=seen,
         email_verified_at=user.email_verified_at,
         two_step_on=user.totp_on_at is not None,
         open_sessions=sessions or 0,
+        phones=db.scalar(phones) or 0,
         banned_at=user.banned_at,
         ban_reason=user.ban_reason,
         ban_reason_shown=user.ban_reason_shown,
@@ -159,6 +203,7 @@ def undo_remove(db: Session, admin: User, id: UUID) -> None:
 
 def set_admin(db: Session, owner: User, id: UUID, admin: bool) -> None:
     user = _open(db, owner, id)
+    _signs_in(user)
     if user.is_admin == admin:
         return
     if admin and (user.status != "active" or not user.email_verified_at or not user.totp_on_at):
@@ -175,14 +220,27 @@ def set_admin(db: Session, owner: User, id: UUID, admin: bool) -> None:
     _write(db, owner, user, "admin_added" if admin else "admin_ended", not admin, admin)
 
 
+def _signs_in(user: User) -> None:
+    """Ending the token of a phone would strand the records on it, so nothing here does that."""
+    if user.kind == "operator":
+        raise Problem(
+            *(409, "operator", "An operator does not sign in"),
+            "They have no password and no browser, only phones. BRAINS never signs a phone out, "
+            "because there may be records on it that are still to come.",
+            "Ban them to stop their phones at once. The researcher can also stand them down.",
+        )
+
+
 def sign_out(db: Session, admin: User, id: UUID) -> None:
     user = _open(db, admin, id)
+    _signs_in(user)
     accounts.cut_off(db, user.id)
     _write(db, admin, user, "signed_out", None, None)
 
 
 def send_reset(db: Session, admin: User, id: UUID) -> None:
     user = _open(db, admin, id)
+    _signs_in(user)
     if user.status != "active" or not user.email:
         raise Problem(409, "not_active", "This account is banned or removed")
     accounts.ask_for_reset(db, user.email)
