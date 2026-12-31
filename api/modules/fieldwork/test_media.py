@@ -237,6 +237,8 @@ def test_too_much_in_a_day_comes_later(
     [
         ("MOST_FIELD_FILES_A_DAY", 1),
         ("MOST_FIELD_UNFINISHED", 1),
+        ("MOST_PROJECT_FIELD_UNFINISHED", 1),
+        ("MOST_OWNER_FIELD_FILES_A_DAY", 1),
         ("MOST_OWNER_FIELD_BYTES_A_DAY", len(JPEG) + len(SOUND) - 1),
     ],
 )

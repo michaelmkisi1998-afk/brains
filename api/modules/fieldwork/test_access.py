@@ -101,7 +101,11 @@ def test_another_researcher_gets_nowhere(camp: Camp, researcher: Researcher) -> 
         ("GET", f"records/{record['id']}/media/{media}/download", None),
         ("POST", f"records/{record['id']}/identity", None),
         ("POST", f"records/{record['id']}/review", {"decision": "accepted", "reason": "x"}),
-        ("POST", f"records/{record['id']}/choose", {"keep": record["id"], "reason": "x"}),
+        (
+            "POST",
+            f"records/{record['id']}/choose",
+            {"keep": record["id"], "seen": [record["id"]], "reason": "x"},
+        ),
     ]
     for method, way, sent in ways:
         for at in (camp.at, own):  # Through her study, and with her IDs in his own.

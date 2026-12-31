@@ -23,6 +23,7 @@ export function Actions({ person, me }: { person: Person; me: Me }) {
   const store = useQueryClient();
   const params = { path: { person_id: person.id } };
   const { status } = person;
+  const operator = person.kind === 'operator';
 
   const fixed =
     status === 'closed'
@@ -56,24 +57,35 @@ export function Actions({ person, me }: { person: Person; me: Me }) {
     status === 'active' && at('ban', w.ban, () => setAsked('ban')),
     status === 'banned' &&
       at('undo-ban', w.undoBan, () =>
-        run('undo-ban', () => ask(api.POST(`${ONE}/undo-ban`, { params })), w.unbanned),
+        run(
+          'undo-ban',
+          () => ask(api.POST(`${ONE}/undo-ban`, { params })),
+          operator ? w.operatorBan.undone : w.unbanned,
+        ),
       ),
-    status !== 'removed' &&
+    !operator &&
+      status !== 'removed' &&
       at('sign-out', w.signOut, () =>
         run('sign-out', () => ask(api.POST(`${ONE}/sign-out`, { params })), w.signedOut),
       ),
-    status === 'active' &&
+    !operator &&
+      status === 'active' &&
       at('reset', w.reset, () =>
         run('reset', () => ask(api.POST(`${ONE}/password-reset`, { params })), w.resetSent),
       ),
-    me.is_owner &&
+    !operator &&
+      me.is_owner &&
       status === 'active' &&
       at('admin', person.is_admin ? w.endAdmin : w.makeAdmin, () => setAsked('admin')),
     me.is_owner && status !== 'removed' && at('remove', w.remove, () => setAsked('remove')),
     me.is_owner &&
       status === 'removed' &&
       at('undo-remove', w.undoRemove, () =>
-        run('undo-remove', () => ask(api.POST(`${ONE}/undo-remove`, { params })), w.broughtBack),
+        run(
+          'undo-remove',
+          () => ask(api.POST(`${ONE}/undo-remove`, { params })),
+          operator ? w.operatorRemove.back : w.broughtBack,
+        ),
       ),
   ];
   const shared = { person, say, close: () => setAsked(undefined) };
@@ -83,6 +95,7 @@ export function Actions({ person, me }: { person: Person; me: Me }) {
         <Titled of={w.actions} />
       </h2>
       {shown}
+      {operator && !fixed && <p className="mb-3 max-w-prose">{w.operatorLine}</p>}
       {fixed ? <p>{fixed}</p> : <div className="flex flex-wrap gap-2">{buttons}</div>}
       {asked === 'ban' && <AskBan {...shared} />}
       {asked === 'remove' && <AskRemove {...shared} />}
@@ -119,11 +132,12 @@ function AskBan({ person, say, close }: Asking) {
   const [reason, setReason] = useState('');
   const [show, setShow] = useState(false);
   const refresh = useRefresh();
+  const says = person.kind === 'operator' ? w.operatorBan : w.banAsk;
   return (
     <Confirm
       danger
       title={w.banAsk.title(nameOf(person))}
-      body={w.banAsk.body}
+      body={says.body}
       button={w.banAsk.button}
       check={() => noReason(reason)}
       send={async (code) => {
@@ -131,7 +145,7 @@ function AskBan({ person, say, close }: Asking) {
         await ask(api.POST(`${ONE}/ban`, { params: { path: { person_id: person.id } }, body }));
         await refresh();
       }}
-      done={() => say(w.banAsk.done)}
+      done={() => say(says.done)}
       close={close}
     >
       {(form) => (
@@ -156,14 +170,19 @@ function AskRemove({ person, say, close }: Asking) {
   const [name, setName] = useState('');
   const [reason, setReason] = useState('');
   const refresh = useRefresh();
-  const { data } = useProjects(person.id);
+  const operator = person.kind === 'operator';
+  const { data } = useProjects(person.id, !operator);
   // Kept from the start, because the person changes while the box is still closing.
   const [banned] = useState(person.status === 'banned');
   return (
     <Confirm
       danger
       title={w.removeAsk.title(nameOf(person))}
-      body={w.removeAsk.body(data ? w.projectsCount(data.length) : w.itsProjects)}
+      body={
+        operator
+          ? w.operatorRemove.body
+          : w.removeAsk.body(data ? w.projectsCount(data.length) : w.itsProjects)
+      }
       button={w.removeAsk.button}
       check={() => ({
         ...(name.trim() ? {} : { 'full-name': w.removeAsk.noName }),
@@ -179,7 +198,11 @@ function AskRemove({ person, say, close }: Asking) {
     >
       {(form) => (
         <>
-          {banned && <p className="font-semibold">{w.removeAsk.endsBan}</p>}
+          {banned && (
+            <p className="font-semibold">
+              {operator ? w.operatorRemove.endsBan : w.removeAsk.endsBan}
+            </p>
+          )}
           <Field
             id="full-name"
             label={w.removeAsk.name(nameOf(person))}

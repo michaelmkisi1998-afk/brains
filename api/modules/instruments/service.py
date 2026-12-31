@@ -27,7 +27,7 @@ from modules.instruments.definition import FormDefinition
 from modules.instruments.form_rules import BLANK as BLANK  # For field work, with look().
 from modules.instruments.form_rules import MEDIA as MEDIA
 from modules.instruments.form_rules import look as look
-from modules.instruments.models import FormQuestion, FormVersion, Instrument
+from modules.instruments.models import ChoiceOption, FormQuestion, FormVersion, Instrument
 from modules.instruments.schemas import (
     DraftText,
     Finding,
@@ -392,6 +392,23 @@ def versions(db: Session, project: UUID, ids: Iterable[UUID] | None = None) -> l
         )
         for row, form in db.execute(query.order_by(*newest))
     ]
+
+
+def pieces(db: Session, project: UUID, form: UUID) -> int:
+    """Questions and choices in all published versions of a form."""
+    those = select(FormVersion.id).where(
+        *(FormVersion.project_id == project, FormVersion.instrument_id == form),
+        FormVersion.status == "published",
+    )
+    return sum(
+        db.scalar(
+            select(func.count())
+            .select_from(table)
+            .where(table.project_id == project, table.version_id.in_(those))
+        )
+        or 0
+        for table in (FormQuestion, ChoiceOption)
+    )
 
 
 def for_field(db: Session, project: UUID, id: UUID) -> FieldForm:

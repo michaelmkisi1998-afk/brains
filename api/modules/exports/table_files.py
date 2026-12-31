@@ -41,10 +41,11 @@ _HIDDEN = "\\s\x00-\x1f\x7f\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\u
 _STARTS = re.compile(f"[\t\r]|[{_HIDDEN}]*[{EQUALS_AT}{re.escape(PLUS_MINUS)}]")
 _PLAIN_NUMBER = re.compile(r"[+-]?[0-9]+(\.[0-9]+)?")
 _INSIDE = re.compile(
-    f'([;\t\r\n][{_HIDDEN}"]*)(?=[{EQUALS_AT}]|[{re.escape(PLUS_MINUS)}][^;\t\r\n]*[(|!])'
+    f'([;\t\r\n](?:(?![\t\r\n])[{_HIDDEN}"])*+)(?=[{EQUALS_AT}]|[{re.escape(PLUS_MINUS)}][^;\t\r\n]*[(|!])'
 )
 """Where Excel is set to another language, a semicolon starts a new cell, whatever the quotes say.
-A list with dashes is left alone: without a bracket or a sheet name, it can do nothing."""
+A list with dashes is left alone: without a bracket or a sheet name, it can do nothing.
+A run ends at the next separator, or a text of only blank lines is read again from each one."""
 
 
 def csv_text(text: str) -> str:

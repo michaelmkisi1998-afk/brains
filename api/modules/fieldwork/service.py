@@ -72,12 +72,22 @@ def _shown(db: Session, project: UUID, rows: Iterable[Operator]) -> list[Operato
     sent = sent.where(SyncEvent.project_id == project, SyncEvent.enumerator_id.in_(ids))
     last = {r[0]: r[1] for r in db.execute(sent.group_by(SyncEvent.enumerator_id))}
     numbers = operator_numbers(db, project)
+    paused: set[UUID] = set()
+    if not db.info.get("look_only"):  # That connection sees no accounts.
+        stopped = select(User.id).where(User.id.in_([r.user_id for r in rows]))
+        paused = set(db.scalars(stopped.where(User.status != "active")))
     return [
         OperatorShown(
             id=r.id,
             number=numbers[r.id],
             name=r.display_name,
-            state="stood_down" if r.revoked_at else "active" if r.joined_at else "waiting",
+            state="stood_down"
+            if r.revoked_at
+            else "paused"
+            if r.user_id in paused
+            else "active"
+            if r.joined_at
+            else "waiting",
             created_at=r.created_at,
             joined_at=r.joined_at,
             stood_down_at=r.revoked_at,

@@ -46,6 +46,21 @@ def test_the_owner_sees_what_an_operator_is(camp: Camp, boss: Boss) -> None:
     assert looked[0][0] == 1
 
 
+def test_a_list_with_studies_is_in_the_logbook(camp: Camp, boss: Boss) -> None:
+    camp.operator("Juma Shamba")
+    me = boss.client.get("/api/v1/me").json()["id"]
+
+    def lines() -> int:
+        query = "SELECT count(*) FROM audit_events WHERE action = 'hq.looked' AND target_id = :i"
+        return camp.run(query, i=me)[0][0]
+
+    found(boss.client, kind="person")
+    assert lines() == 0, "No study was shown"
+    for _ in range(2):
+        found(boss.client, kind="operator")
+    assert lines() == 1
+
+
 def test_a_ban_and_its_undo(camp: Camp, boss: Boss) -> None:
     operator = camp.operator("Juma Shamba")
     phone = camp.phone(operator)
@@ -54,6 +69,7 @@ def test_a_ban_and_its_undo(camp: Camp, boss: Boss) -> None:
     assert (banned["status"], banned["study"]["title"], banned["phones"]) == ("banned", "Water", 1)
     assert user in found(boss.client, status="banned")
     assert phone.me().status_code == 403
+    assert camp.get(f"operators/{operator}")["state"] == "paused", "The researcher can see why"
     assert boss.do(user, "undo-ban").json()["status"] == "active"
     assert phone.me().status_code == 200
 

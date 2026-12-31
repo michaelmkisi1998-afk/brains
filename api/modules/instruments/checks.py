@@ -19,6 +19,9 @@ STUDY_NUMBER = "study_number"
 """The key that a record extraction form must have. It becomes the number of each record."""
 MOST_ROWS = 200
 """In a repeat group. The phone and the server hold to it, whatever the form says."""
+MOST_WORK = 100_000
+"""Steps to work out all rules and sums of the fullest record. In a repeat group, each is done for
+each row."""
 CANNOT_BE_SAVED = ("bad_key", "duplicate_key", "duplicate_option")
 """The database refuses these even in a draft."""
 LANGUAGES = {"en": "English", "sw": "Swahili"}
@@ -49,6 +52,27 @@ def _every(questions: Iterable[Question], group: str = "") -> Iterator[tuple[Que
     for one in questions:
         yield one, group
         yield from _every(one.get("questions", ()), one["key"])
+
+
+def _steps(rule: Json) -> int:
+    """How much work a rule or a sum is."""
+    steps, left = 0, [rule]
+    while left:
+        one = left.pop()
+        if isinstance(one, list):
+            left += one
+        elif isinstance(one, dict):
+            steps += MOST_ROWS if "sum_of" in one else 1
+            left += one.values()
+    return steps
+
+
+def _work(form: Mapping[str, Json]) -> int:
+    total = sum(_steps(s.get("relevance")) for s in form["sections"])
+    for question, group in _every(q for s in form["sections"] for q in s["questions"]):
+        steps = _steps(question.get("relevance")) + _steps(question.get("calculation"))
+        total += steps * (MOST_ROWS if group else 1)
+    return total
 
 
 class _Check:
@@ -95,6 +119,9 @@ class _Check:
             self._of_form("gps_without_consent", text, stops=False)
         if not form["sections"]:
             self._of_form("empty_form", "The form is empty. Add a section with a question.")
+        if _work(form) > MOST_WORK:
+            text = "The rules and calculations are too much work for a phone. Make them shorter, "
+            self._of_form("too_much_work", text + "or move some out of the repeat groups.")
         before: dict[str, Question] = {}
         for number, section in enumerate(form["sections"], 1):
             self._section(number, section, before)
@@ -172,7 +199,7 @@ class _Check:
                 advise = self._about(question, stops=False)
                 text = "seems to ask who a person is. Mark it as identifying, and the answer is"
                 advise("looks_identifying", f"{text} locked away from your data.")
-        elif question["type"] in ("image", "audio", "location"):
+        elif question["type"] in ("image", "audio", "file", "location"):
             advise = self._about(question, stops=False)
             text = "can show who a person is, or where they live. If so, mark it as identifying."
             advise("may_identify", text)

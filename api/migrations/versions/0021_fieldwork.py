@@ -84,7 +84,7 @@ ALTER TABLE files DROP CONSTRAINT ck_files_kind, ADD CONSTRAINT ck_files_kind CH
 DROP INDEX uq_files_p1;
 CREATE UNIQUE INDEX uq_files_p1 ON files (project_id, kind, sha256)
   WHERE status IN ('waiting', 'scanning', 'clean') AND kind <> 'field';
-CREATE INDEX ix_files_p1 ON files (created_by)
+CREATE INDEX ix_files_p1 ON files (project_id, created_by)
   WHERE kind = 'field' AND status IN ('waiting', 'scanning');
 
 -- So that a record can name its form and its version, and the two always fit.

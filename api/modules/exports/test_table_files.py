@@ -2,6 +2,7 @@
 
 import csv
 from io import BytesIO, StringIO
+from time import perf_counter
 from typing import Any
 from unicodedata import normalize
 from zipfile import ZipFile
@@ -10,6 +11,7 @@ import openpyxl  # pyright: ignore[reportMissingModuleSource, reportMissingTypeS
 import pytest
 
 from modules.exports import table_files
+from modules.exports.record_tables import Table
 from modules.exports.table_files import (
     BOOKS,
     CUT,
@@ -215,3 +217,22 @@ def test_the_same_rows_make_the_same_file() -> None:
     for format in BOOKS:
         assert made(format, tables) == made(format, tables)
     assert {"csv": CsvBook, "xlsx": ExcelBook} == BOOKS
+
+
+@pytest.mark.parametrize("run", ["\n", "\t", ";", " ", '\n"', "\n-", ";-a", "\n\u200b"])
+def test_a_long_run_in_one_answer_does_not_hold_up_the_worker(run: str) -> None:
+    """As long as a record may be. Read again from each letter, this took many minutes."""
+    long = run * (400_000 // len(run))
+    began = perf_counter()
+    csv_text(long + "=1+1")
+    assert perf_counter() - began < 5
+
+
+def test_many_columns_do_not_hold_up_the_api() -> None:
+    """The names are made unique while someone waits. It took 27 seconds for 15,000."""
+    table, began = Table("records", "", ["_id"]), perf_counter()
+    for n in range(30_000):
+        table.add("crops", f"c{n}")
+    table.add("crops", "C7")
+    assert perf_counter() - began < 5
+    assert table.columns[-1] == "crops/C7~2"

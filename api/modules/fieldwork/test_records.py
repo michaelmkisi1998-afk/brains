@@ -9,7 +9,7 @@ import pytest
 
 from core.database import transaction
 from modules.fieldwork import records
-from modules.fieldwork.field_for_tests import Camp, Handset
+from modules.fieldwork.field_for_tests import Camp, Handset, ask, sha
 from modules.fieldwork.field_for_tests import camp as camp
 from modules.fieldwork.field_for_tests import tries as tries
 
@@ -113,22 +113,33 @@ def test_a_conflict_ends_by_choosing_and_can_be_chosen_again(camp: Camp) -> None
     def states() -> list[str]:
         return [camp.get(f"records/{id}")["state"] for id in (a, b)]
 
-    kept = camp.do(f"records/{a}/choose", {"keep": b, "reason": "The later one"})
+    def numbers() -> tuple[int, int, int]:
+        [line] = camp.get("records/counts")["items"]
+        listed = camp.get("records?state=waiting")["items"]
+        return line["waiting"], len(listed), line["set_aside"]
+
+    assert numbers() == (1, 1, 0), "One record waits, however many copies it has"
+    kept = camp.do(f"records/{a}/choose", {"keep": b, "seen": [a, b], "reason": "The later one"})
     assert (kept["id"], kept["answers"], states()) == (
         b,
         {"village": "Chamwino"},
         ["set_aside", "accepted"],
     )
+    assert numbers() == (0, 0, 0), "A copy of it counts, so the record is not set aside"
     wrong = camp.client.post(
         f"{camp.at}/records/{a}/review", json={"decision": "accepted", "reason": "Both"}
     )
     assert wrong.json()["type"] == "choose_a_copy", "Never two that count"
     camp.do(f"records/{b}/review", {"decision": "flagged", "reason": "Ask him"})
-    camp.do(f"records/{b}/choose", {"keep": a, "reason": "The first after all"})
+    camp.do(f"records/{b}/choose", {"keep": a, "seen": [b, a], "reason": "The first after all"})
     assert states() == ["accepted", "set_aside"]
     third = juma.record({"village": "Kongwa"}, id=first["id"])
     juma.send(third)
     assert states() == ["conflict", "conflict"], "A new copy asks the question again"
+    body = {"keep": a, "seen": [a, b], "reason": "x"}
+    unseen = camp.client.post(f"{camp.at}/records/{a}/choose", json=body)
+    assert (unseen.status_code, unseen.json()["type"]) == (409, "another_copy")
+    assert states() == ["conflict", "conflict"], "Nothing is set aside that nobody saw"
     assert camp.count("submissions") == 3
 
 
@@ -136,7 +147,7 @@ def test_what_cannot_be_chosen(camp: Camp) -> None:
     juma = camp.phone(camp.operator())
     alone, first = houses(juma, 2)
     juma.send(alone, first, juma.record({"village": "X"}, id=first["id"]))
-    body = {"keep": alone["id"], "reason": "x"}
+    body = {"keep": alone["id"], "seen": [alone["id"]], "reason": "x"}
     at = f"{camp.at}/records"
     assert camp.client.post(f"{at}/{alone['id']}/choose", json=body).json()["type"] == "no_conflict"
     other = camp.client.post(f"{at}/{first['id']}/choose", json=body)
@@ -211,3 +222,16 @@ def test_the_days_as_the_screen_asks_for_them(camp: Camp) -> None:
         assert camp.client.get(f"{camp.at}/records/days?days={wrong}").status_code == 422
     nobody = camp.get(f"records/days?operator={uuid4()}")["items"]
     assert sum(d["received"] for d in nobody) == 0
+
+
+def test_a_photo_in_a_group_says_which_row_it_is_from(camp: Camp) -> None:
+    questions = [ask("goat", "image"), ask("owner", "image", identifier=True)]
+    group = ask("goats", "repeat_group", questions=questions)
+    camp.publish("Goats", {"sections": [{"title": {"en": "G"}, "questions": [group]}]})
+    juma = camp.phone(camp.operator("Juma", "Goats"))
+    rows = [{"goat": sha(b"one")}, {}, {"goat": sha(b"two"), "owner": sha(b"who")}]
+    record = juma.record({"goats": rows}, form="Goats")
+    juma.send(record)
+    shown = camp.get(f"records/{record['id']}")["media"]
+    found = sorted((m["question_key"], m["row"]) for m in shown)
+    assert found == [("goat", 0), ("goat", 2), ("owner", None)]

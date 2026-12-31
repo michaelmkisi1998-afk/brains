@@ -25,6 +25,7 @@ import { words } from '@/lib/words';
 
 const w = words.forms;
 const c = w.check;
+const toField = words.areas.names.deployment;
 
 export function CheckPage({ project, form }: { project: string; form: string }) {
   return <Frame>{() => <Desk project={project} form={form} />}</Frame>;
@@ -287,6 +288,9 @@ function Done({ project, form, number }: { project: string; form: string; number
       <div className="flex flex-wrap gap-2">
         <Link href={formPath(project, form, `/versions/${number}`)} className={linkLook()}>
           <span className="font-label text-label font-semibold">{c.see(number)}</span>
+        </Link>
+        <Link href={areaPath(project, 'deployment')} className={linkLook('quiet')}>
+          <TwoLines of={[toField[0], toField[1]]} />
         </Link>
         <Link href={areaPath(project, 'loadout')} className={linkLook('quiet')}>
           <span className="font-label text-label font-semibold">{w.toList}</span>

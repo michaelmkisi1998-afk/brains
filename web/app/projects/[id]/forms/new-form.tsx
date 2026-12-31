@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Titled } from '@/components/button';
-import { type Errors, Field, Problems, useSend } from '@/components/form';
+import { type Errors, Field, Pick, Problems, useSend } from '@/components/form';
 import { type FormKind, formPath, formsApi } from '@/lib/forms';
 import { sameKey } from '@/lib/repeat';
 import { words } from '@/lib/words';
@@ -64,42 +64,5 @@ export function NewForm({ project, close }: { project: string; close: () => void
         <Button type="submit" label={w.makeGo} busy={form.busy} />
       </div>
     </form>
-  );
-}
-
-function Pick<T extends string>({
-  name,
-  legend,
-  from,
-  words: says,
-  value,
-  pick,
-}: {
-  name: string;
-  legend: string;
-  from: readonly T[];
-  words: Record<T, readonly [string, string]>;
-  value: T;
-  pick: (one: T) => void;
-}) {
-  return (
-    <fieldset className="mb-4 min-w-0">
-      <legend className="mb-1 font-semibold">{legend}</legend>
-      {from.map((one) => (
-        <label key={one} className="flex min-h-12 cursor-pointer items-center gap-3 py-1">
-          <input
-            type="radio"
-            name={name}
-            checked={value === one}
-            onChange={() => pick(one)}
-            className="size-5 shrink-0 accent-brass"
-          />
-          <span>
-            {says[one][0]}
-            <span className="block text-small text-dust">{says[one][1]}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
   );
 }

@@ -44,8 +44,8 @@ class OperatorShown(BaseModel):
     number: int
     """By the order in which they were added. Exports show this instead of the name."""
     name: str
-    state: Literal["waiting", "active", "stood_down"]
-    """waiting: no phone has joined yet."""
+    state: Literal["waiting", "active", "paused", "stood_down"]
+    """waiting: no phone has joined yet. paused: BRAINS itself stopped the account."""
     created_at: datetime
     joined_at: datetime | None
     stood_down_at: datetime | None
@@ -133,6 +133,8 @@ class MediaShown(BaseModel):
     """If so, it opens only with the names."""
     state: Literal["needed", "checking", "arrived", "refused"]
     reason: str | None
+    row: int | None
+    """In a repeat group: which row it belongs to, from 0. Not told of an identifying one."""
 
 
 class ReviewShown(BaseModel):
@@ -187,6 +189,8 @@ class NewReview(Body):
 class ChosenCopy(Body):
     keep: UUID
     """The ID of the copy that counts. The others are set aside, and stay as they are."""
+    seen: Annotated[list[UUID], Field(min_length=1, max_length=1000)]
+    """Every copy that the researcher was shown. One that came later is never set aside unseen."""
     reason: Reason
 
 

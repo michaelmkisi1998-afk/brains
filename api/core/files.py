@@ -55,7 +55,9 @@ MOST_FIELD_BYTES_A_DAY = 2 * 1024 * 1024 * 1024
 MOST_FIELD_FILES_A_DAY = 1000
 MOST_FIELD_UNFINISHED = 50
 """Both for each operator too."""
-MOST_OWNER_FIELD_BYTES_A_DAY = 10 * 1024 * 1024 * 1024
+MOST_PROJECT_FIELD_UNFINISHED = 500
+MOST_OWNER_FIELD_FILES_A_DAY = 10_000
+MOST_OWNER_FIELD_BYTES_A_DAY = 5 * 1024 * 1024 * 1024
 """For one researcher, with every study and operator."""
 MOST_FIELD_BYTES_OF_ALL = 40 * 1024 * 1024 * 1024
 """In a day. Counted apart, so that photos from the field never stop a chapter from arriving."""
@@ -206,10 +208,11 @@ def ask_field(
     promised = {"media_type": FIELD_MEDIA[type], "size": size}
     waiting = file is not None and file.status == "waiting"
     if not waiting:
-        _limit_unfinished(db, user)
+        _limit_unfinished(db, project, user)
     more = max(size - file.size, 0) if file and waiting else size
     _limit_field(
         (f"field_files:{user}", 0 if waiting else 1, MOST_FIELD_FILES_A_DAY),
+        (f"field_files_owner:{owner}", 0 if waiting else 1, MOST_OWNER_FIELD_FILES_A_DAY),
         (f"field_bytes:{user}", more, MOST_FIELD_BYTES_A_DAY),
         (f"field_bytes_owner:{owner}", more, MOST_OWNER_FIELD_BYTES_A_DAY),
     )
@@ -224,10 +227,15 @@ def ask_field(
     return file, store.upload_link(file.storage_key, size)
 
 
-def _limit_unfinished(db: Session, user: UUID) -> None:
-    theirs = select(File.id).where(File.created_by == user, File.kind == "field")
-    theirs = theirs.where(File.status.in_(("waiting", "scanning"))).limit(MOST_FIELD_UNFINISHED)
-    if len(db.scalars(theirs).all()) >= MOST_FIELD_UNFINISHED:
+def _limit_unfinished(db: Session, project: UUID, user: UUID) -> None:
+    unfinished = select(File.id).where(File.kind == "field", File.project_id == project)
+    unfinished = unfinished.where(File.status.in_(("waiting", "scanning")))
+    for query, most in (
+        (unfinished.where(File.created_by == user), MOST_FIELD_UNFINISHED),
+        (unfinished, MOST_PROJECT_FIELD_UNFINISHED),
+    ):
+        if len(db.scalars(query.limit(most)).all()) < most:
+            continue
         raise Problem(
             *(429, "too_many_uploads", "Many files are still being checked"),
             "They are safe on the phone.",

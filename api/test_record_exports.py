@@ -372,7 +372,7 @@ def test_which_records_are_chosen(farms: Farms) -> None:
     both = ids(states=["conflict"])
     assert (both[0], both[1][1]) == (first, f.first["id"])
     assert len(both) == 2
-    body = {"keep": both[1][0], "reason": "The later one"}
+    body = {"keep": both[1][0], "seen": [both[0][0], both[1][0]], "reason": "The later one"}
     f.camp.do(f"records/{f.first['id']}/choose", body)
     assert ids(states=["accepted"]) == [both[1]]
     assert ids(states=["set_aside"]) == [first]
@@ -692,3 +692,23 @@ def test_row_security_hides_exports_of_other_studies(farms: Farms) -> None:
                 act(c, None, project)
                 seen = c.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()  # noqa: S608
                 assert seen == count, table
+
+
+def test_a_file_with_names_has_no_checksum_that_can_be_guessed(farms: Farms) -> None:
+    digests = []
+    for names in (True, True):
+        made = farms.ask(identifying=names)
+        farms.camp.post.deliver()
+        query = "SELECT sha256 FROM export_artifacts WHERE package_id = :i"
+        digests.append(farms.camp.run(query, i=made["id"])[0][0])
+    assert digests[0] != digests[1], "The same names never make the same file"
+
+
+def test_a_form_with_too_many_versions_is_refused_before_it_is_read(
+    farms: Farms, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(records, "MOST_PIECES", 10)
+    monkeypatch.setattr(records, "_versions", None)
+    body = {"form": farms.form, "format": "csv"}
+    refused = farms.camp.client.post(f"{farms.camp.at}/record-exports", json=body)
+    assert (refused.status_code, refused.json()["type"]) == (409, "form_too_large")

@@ -1,6 +1,6 @@
 """For the researcher. What the phone uses is in sync_routes.py."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -111,10 +111,11 @@ def every_record(
     db: Database,
     form: UUID | None = None,
     operator: UUID | None = None,
-    state: RecordState | None = None,
+    state: RecordState | Literal["waiting"] | None = None,
     cursor: UUID | None = None,
     limit: int = 50,
 ) -> Records:
+    """`waiting`: every record that waits for the researcher, as the counts have it."""
     return records.page(db, project.id, form, operator, state, cursor, limit)
 
 

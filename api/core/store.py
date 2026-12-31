@@ -139,6 +139,16 @@ def delete(key: str) -> None:
     _store().delete_object(Bucket=settings().files_bucket, Key=key)
 
 
+def delete_all(start: str) -> None:
+    """Everything whose key begins with this, also what no row knows any more."""
+    if not start.endswith("/") or start.count("/") < 2:
+        raise StoreError("Name one project")
+    pages = _store().get_paginator("list_objects_v2")
+    for page in pages.paginate(Bucket=settings().files_bucket, Prefix=start):
+        for item in page.get("Contents", []):
+            delete(item.get("Key", ""))
+
+
 def make_bucket() -> None:
     """On this PC and in tests only. The live bucket is made by hand, in the EU."""
     if settings().secure:

@@ -109,6 +109,9 @@ def one(id: UUID) -> None:
         keys = text(f"SELECT storage_key FROM files WHERE project_id IN ({THEIRS})")  # noqa: S608
         for key in db.scalars(keys, {"u": id}).all():
             store.delete(key)
+        # A job that was killed may have left a file that no row knows.
+        for project in db.scalars(text(THEIRS), {"u": id}).all():
+            store.delete_all(f"files/{project}/")
         for sql in ROWS:
             db.execute(text(sql), {k: v for k, v in who.items() if f":{k}" in sql})
         write_down(db, "account.deleted", actor=None, kind="system", target=("user", id))

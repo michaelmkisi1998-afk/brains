@@ -10,15 +10,17 @@ import { CELL, Filter, Head, ROW, Table, useKept, useList, useSettled } from '..
 
 const w = words.hq.people;
 type Status = keyof typeof w.filters;
+type Kind = keyof typeof w.kinds;
 
 export function People() {
   const [typed, setTyped] = useKept<string>('search', '');
   const [status, setStatus] = useKept<Status>('status', '');
+  const [kind, setKind] = useKept<Kind>('kind', '');
   const search = useSettled(typed.trim());
-  const { rows, more, instead } = useList(['people', search, status], (cursor) =>
+  const { rows, more, instead } = useList(['people', search, status, kind], (cursor) =>
     ask(
       api.GET('/api/v1/hq/people', {
-        params: { query: { search, status: status || undefined, cursor } },
+        params: { query: { search, status: status || undefined, kind: kind || undefined, cursor } },
       }),
     ),
   );
@@ -41,18 +43,22 @@ export function People() {
         <div className="mb-4">
           <Filter label={w.show} options={w.filters} value={status} change={setStatus} />
         </div>
+        <div className="mb-4">
+          <Filter label={w.kind} options={w.kinds} value={kind} change={setKind} />
+        </div>
       </search>
       {instead}
       {rows?.length === 0 && (
         <div role="status">
           <p className="mb-3">{search ? words.hq.nothing(search) : words.hq.nothingHere}</p>
-          {(search || status) && (
+          {(search || status || kind) && (
             <Button
               label={words.hq.clear}
               kind="quiet"
               onClick={() => {
                 setTyped('');
                 setStatus('');
+                setKind('');
               }}
             />
           )}
@@ -84,7 +90,18 @@ function Row({ row }: { row: PersonLine }) {
           {row.full_name ?? words.hq.unknown}
         </Link>
       </td>
-      <td className={`${CELL} break-all`}>{row.email}</td>
+      <td className={CELL}>
+        {row.kind === 'operator' ? (
+          <>
+            {w.operator[0]}
+            <span className="block text-small text-dust">
+              {row.study ? w.study(row.study.title) : w.operator[1]}
+            </span>
+          </>
+        ) : (
+          <span className="break-all">{row.email}</span>
+        )}
+      </td>
       <td className={CELL}>
         <Standing person={row} />
       </td>

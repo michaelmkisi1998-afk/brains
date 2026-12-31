@@ -256,7 +256,7 @@ def test_a_question_about_who_someone_is_gets_advice(label: str, seems: bool) ->
     assert codes(form(one | {"identifier": True}), stops=False) == []
 
 
-@pytest.mark.parametrize("type", ["image", "audio"])
+@pytest.mark.parametrize("type", ["image", "audio", "file"])
 def test_a_photo_or_voice_gets_advice(type: str) -> None:
     photo = ask("a", type)
     assert codes(form(photo)) == []
@@ -392,3 +392,17 @@ def test_a_whole_number_is_saved_as_a_phone_writes_it() -> None:
     raw = form(ask("a", "decimal", constraints={"min": 5.0, "max": 5.5}))
     limits = FormDefinition.model_validate(raw).as_json()["sections"][0]["questions"][0]
     assert repr(limits["constraints"]) == "{'min': 5, 'max': 5.5}"
+
+
+def test_a_form_that_would_take_a_phone_too_long_is_refused() -> None:
+    """Each row works out each part again, so a tiny record could cost seconds."""
+
+    def sums(parts: int, n: int = 1) -> Json:
+        long = {"add": [{"add": [{"answer": "a"}] * 20}] * (parts // 20)}
+        return rows(ask("a"), *(worked(long, f"t{i}") for i in range(n)))
+
+    assert codes(form(sums(40, 8))) == []
+    assert codes(form(sums(200, 20))) == ["too_much_work"]
+    over = [worked({"sum_of": ["kids", "a"]}, f"s{i}") for i in range(20)]
+    assert codes(form(rows(ask("a")), *over)) == [], "Once for the record"
+    assert codes(form(rows(ask("a")), rows(*over, key="more"))) == ["too_much_work"]

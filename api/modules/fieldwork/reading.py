@@ -15,8 +15,9 @@ from modules.fieldwork.models import Identifier, Operator, Record
 from modules.fieldwork.receiving import identity_of
 from modules.fieldwork.schemas import RecordState
 
-PAGE = 200
-"""Records in memory at one time, as text. Each is at most 400 KB (limits.py)."""
+PAGE = 50
+"""Records in memory at one time, as text. Each is at most 400 KB (limits.py), and Python may need
+four times as much for it."""
 STUDY_TIME = timezone(timedelta(hours=3))
 """Tanzania, which never changes its clocks. A study has no time zone of its own yet."""
 STUDY_ZONE = "Africa/Dar_es_Salaam"
@@ -121,7 +122,10 @@ def every_record(
                 faults=r.validation_flags,
                 answers=json.loads(r.answers),
                 incomplete=r.incomplete,
-                names=apart.get(r.id, {}),
+                names={
+                    question: json.loads(decrypt(value, identity_of(r.id, question)))
+                    for question, value in apart.get(r.id, ())
+                },
             )
         if len(rows) < PAGE:
             return
@@ -130,13 +134,14 @@ def every_record(
 
 def _names(
     db: Session, project: UUID, records: Sequence[UUID], questions: Collection[UUID]
-) -> dict[UUID, dict[UUID, Any]]:
+) -> dict[UUID, list[tuple[UUID, bytes]]]:
+    """Still closed. They are opened for one record at a time, because a small text can become
+    very large as Python objects."""
     query = select(Identifier.submission_id, Identifier.question_id, Identifier.value_enc)
     query = query.where(Identifier.project_id == project, Identifier.submission_id.in_(records))
-    out: dict[UUID, dict[UUID, Any]] = {}
+    out: dict[UUID, list[tuple[UUID, bytes]]] = {}
     for record, question, value in db.execute(query.where(Identifier.question_id.in_(questions))):
-        clear = json.loads(decrypt(value, identity_of(record, question)))
-        out.setdefault(record, {})[question] = clear
+        out.setdefault(record, []).append((question, value))
     return out
 
 

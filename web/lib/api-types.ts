@@ -2199,7 +2199,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every Record */
+        /**
+         * Every Record
+         * @description `waiting`: every record that waits for the researcher, as the counts have it.
+         */
         get: operations["every_record_api_v1_projects__project_id__records_get"];
         put?: never;
         post?: never;
@@ -3512,6 +3515,8 @@ export interface components {
              * Format: uuid
              */
             keep: string;
+            /** Seen */
+            seen: string[];
             /** Reason */
             reason: string;
         };
@@ -4909,6 +4914,8 @@ export interface components {
             state: "needed" | "checking" | "arrived" | "refused";
             /** Reason */
             reason: string | null;
+            /** Row */
+            row: number | null;
         };
         /** MediaStanding */
         MediaStanding: {
@@ -5306,7 +5313,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "waiting" | "active" | "stood_down";
+            state: "waiting" | "active" | "paused" | "stood_down";
             /**
              * Created At
              * Format: date-time
@@ -12600,7 +12607,7 @@ export interface operations {
             query?: {
                 form?: string | null;
                 operator?: string | null;
-                state?: ("new" | "review" | "conflict" | "accepted" | "flagged" | "set_aside") | null;
+                state?: ("new" | "review" | "conflict" | "accepted" | "flagged" | "set_aside") | "waiting" | null;
                 cursor?: string | null;
                 limit?: number;
             };

@@ -72,17 +72,21 @@ class Table:
         default_factory=dict[tuple[str, str | None], int]
     )
     """The column of each question, and of each of its parts."""
+    _used: set[str] = field(default_factory=set[str])
+
+    def __post_init__(self) -> None:
+        self._used = {name.casefold() for name in self.columns}
 
     def add(self, key: str, part: str | None) -> None:
         if (key, part) in self.places:
             return
         wanted = key if part is None else f"{key}/{part}"
-        used = {name.casefold() for name in self.columns}
         name, n = wanted, 1
-        while name.casefold() in used:  # Two choices that differ only by case.
+        while name.casefold() in self._used:  # Two choices that differ only by case.
             name, n = f"{wanted}~{n + 1}", n + 1
         self.places[key, part] = len(self.columns)
         self.columns.append(name)
+        self._used.add(name.casefold())
 
 
 @dataclass(frozen=True)

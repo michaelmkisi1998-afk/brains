@@ -6,7 +6,7 @@ A record itself never changes. A decision is a new line beside it, and the newes
 import json
 from collections.abc import Iterable
 from datetime import UTC, datetime, time, timedelta
-from typing import Any
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from sqlalchemy import Select, func, or_, select, tuple_, update
@@ -43,6 +43,8 @@ from modules.fieldwork.schemas import (
 from modules.instruments import service as instruments
 
 _first = func.coalesce(Record.copy_of, Record.id)
+_waiting = Record.state.in_(("review", "conflict"))
+"""For the researcher. All copies of a record wait together."""
 
 
 def _lines() -> Select[*tuple[Any, ...]]:
@@ -95,7 +97,7 @@ def page(
     project: UUID,
     form: UUID | None,
     operator: UUID | None,
-    state: RecordState | None,
+    state: RecordState | Literal["waiting"] | None,
     cursor: UUID | None,
     limit: int,
 ) -> Records:
@@ -105,7 +107,9 @@ def page(
         query = query.where(Record.instrument_id == form)
     if operator:
         query = query.where(Record.enumerator_id == operator)
-    if state:
+    if state == "waiting":
+        query = query.where(_waiting, Record.copy_of.is_(None))
+    elif state:
         query = query.where(Record.state == state)
     if cursor:
         last = _find(db, project, cursor)
@@ -121,13 +125,16 @@ def counts(db: Session, project: UUID) -> Counts:
         return func.count().filter(*where)
 
     first = Record.copy_of.is_(None)
+    other = aliased(Record)
+    counts_still = select(other.id).where(other.project_id == project, other.copy_of == Record.id)
+    counts_still = counts_still.where(other.state != "set_aside").exists()
     query = select(
         Record.instrument_id,
         Record.enumerator_id.label("operator_id"),
         only(first).label("received"),
         only(first, Record.consent_given.is_(False)).label("refused_consent"),
-        only(first, Record.state.in_(("review", "conflict"))).label("waiting"),
-        only(first, Record.state == "set_aside").label("set_aside"),
+        only(first, _waiting).label("waiting"),
+        only(first, Record.state == "set_aside", ~counts_still).label("set_aside"),
         func.max(Record.created_at).label("last_received_at"),
     )
     query = query.where(Record.project_id == project)
@@ -199,7 +206,7 @@ def show(db: Session, project: UUID, id: UUID) -> RecordShown:
         app_version=record.app_version,
         answers=record.answers,
         fault_list=[Fault.model_validate(f) for f in record.validation_flags],
-        media=_media(db, project, id),
+        media=_media(db, project, record),
         reviews=[
             ReviewShown(decision=r.decision, reason=r.reason, created_at=r.created_at)  # pyright: ignore[reportArgumentType]
             for r in db.scalars(reviews.order_by(Review.id.desc()))
@@ -209,8 +216,17 @@ def show(db: Session, project: UUID, id: UUID) -> RecordShown:
     )
 
 
-def _media(db: Session, project: UUID, id: UUID) -> list[MediaShown]:
-    found = media.with_files(db, project, [id])
+def _row_of(answers: dict[str, Any], key: str, sha: str) -> int | None:
+    groups: list[list[Any]] = [value for value in answers.values() if isinstance(value, list)]
+    for rows in groups:
+        for n, row in enumerate(rows):
+            if isinstance(row, dict) and cast("dict[str, Any]", row).get(key) == sha:
+                return n
+    return None
+
+
+def _media(db: Session, project: UUID, record: Record) -> list[MediaShown]:
+    found = media.with_files(db, project, [record.id])
     asked = instruments.questions(db, project, {m.question_id for m, _ in found})
     out: list[MediaShown] = []
     for one, file in found:
@@ -225,6 +241,9 @@ def _media(db: Session, project: UUID, id: UUID) -> list[MediaShown]:
                 identifying=question.identifying,
                 state=state,  # pyright: ignore[reportArgumentType]
                 reason=reason,
+                row=None
+                if question.identifying
+                else _row_of(record.answers, question.key, one.sha256.hex()),
             )
         )
     return out
@@ -329,6 +348,11 @@ def choose(db: Session, project: UUID, user: UUID, id: UUID, body: ChosenCopy) -
         raise Problem(409, "no_conflict", "This record has only one copy")
     if body.keep not in {r.id for r in family}:
         raise Problem(404, "copy_not_found", "This is not a copy of this record")
+    if set(body.seen) != {r.id for r in family}:
+        raise Problem(
+            *(409, "another_copy", "Another copy arrived while you were looking"),
+            action="Look at it before you choose.",
+        )
     for record in family:
         decision = "accepted" if record.id == body.keep else "set_aside"
         _decide(db, project, user, record, decision, body.reason)

@@ -5,6 +5,7 @@ then stores it. The records themselves are never changed, and the text as a phon
 part of an export.
 """
 
+from secrets import token_hex
 from tempfile import TemporaryFile
 from typing import IO, Any
 from uuid import UUID
@@ -32,6 +33,8 @@ from modules.instruments.service import FieldForm
 KIND = "records"
 MOST_CELLS = 100_000_000
 """Records times columns, so that one export cannot hold the worker for longer than a job may."""
+MOST_PIECES = 60_000
+"""Questions and choices of all versions together. All of them are in memory at once."""
 TOO_MANY = (
     "These are too many records for one file. Export fewer at a time, such as only the accepted "
     "ones."
@@ -57,13 +60,24 @@ def make(
     if first := once(db, user, f"records.export:{project}", key, body, id):
         return show(db, project, first)
     switches.need(db, "exports")
+    # In one order, so that the same wish is known again.
+    wish = body.model_dump(mode="json") | {"states": sorted(set(body.states))}
+    waiting = select(Package).where(Package.project_id == project, Package.kind == KIND)
+    for one in db.scalars(waiting.where(Package.status == "preparing")):
+        if one.options["wish"] == wish:
+            return shown(one)
+    # Before the forms are read, which is much work for a large one.
+    service.may_start(db, user)
+    if instruments.pieces(db, project, body.form) > MOST_PIECES:
+        raise Problem(
+            *(409, "form_too_large", "This form has too many versions for one file"),
+            "Together, they have too many questions and choices.",
+            "Contact BRAINS support. Your records are safe.",
+        )
     forms = _versions(db, project, body.form)
     if not forms:
         raise Problem(404, "form_not_found", "This published form was not found")
-    asked = body.model_dump(mode="json")
-    # In one order and without what has no effect, so that the same wish is known again.
-    asked["states"] = sorted(set(body.states))
-    asked["language"] = _language(forms, body)
+    asked = wish | {"language": _language(forms, body)}
     layout = _layout(forms, asked)
     if body.format == "xlsx" and max(len(t.columns) for t in layout.tables) > MOST_COLUMNS:
         raise Problem(
@@ -71,14 +85,9 @@ def make(
             f"A sheet has room for {MOST_COLUMNS:,}.",
             "Choose CSV.",
         )
-    waiting = select(Package).where(Package.project_id == project, Package.kind == KIND)
-    for one in db.scalars(waiting.where(Package.status == "preparing")):
-        if one.options["asked"] == asked:
-            return shown(one)
-    service.may_start(db, user)
     title = forms[0].version.title
     package = Package(id=id, project_id=project, kind=KIND, created_by=user)
-    package.options = {"asked": asked, "title": title, "left_out": layout.left_out}
+    package.options = {"wish": wish, "asked": asked, "title": title, "left_out": layout.left_out}
     db.add(package)
     db.flush()
     db.refresh(package)
@@ -231,6 +240,10 @@ def _write(project: UUID, asked: dict[str, Any], file: IO[bytes]) -> dict[str, A
             last = book.add_table(CODE_BOOK, [str(name) for name in header])
             for line in lines:
                 book.add(last, line)
+            if asked["identifying"]:
+                # Otherwise someone with a stolen copy of the database, who knows all but one phone
+                # number, could make this file with each number until the checksum fits.
+                book.zip.comment = token_hex(16).encode()
             book.close()
             cut = book.cut
     return {

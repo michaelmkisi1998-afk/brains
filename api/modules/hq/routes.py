@@ -78,6 +78,8 @@ def find_people(
 ) -> PersonLines:
     owner = view if me.user.is_owner else None
     items, more = people.find(db, search, status, kind, cursor, limit, owner)
+    if any(one.study for one in items):
+        note(db, me.user, "people", me.user.id)
     return PersonLines(items=items, next=more)
 
 

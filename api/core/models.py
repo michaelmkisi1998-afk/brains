@@ -201,6 +201,7 @@ class File(ChangingRow):
         Index("uq_files_storage_key", "storage_key", unique=True),
         Index(
             "ix_files_p1",
+            "project_id",
             "created_by",
             postgresql_where=text("kind = 'field' and status in ('waiting','scanning')"),
         ),
