@@ -336,6 +336,8 @@ test('@alone look at a project, and nothing but reading leaves the page', async 
 
   await open('/people', 'Personnel');
   await page.getByLabel('Search').fill(email);
+  // Until the search has answered, others with this name are in the list too.
+  await expect(page.getByRole('link', { name: 'Neema Mfano' })).toHaveCount(1);
   await page.getByRole('link', { name: 'Neema Mfano' }).click();
   await page.getByRole('button', { name: 'Show projects' }).click();
   const others: string[] = [];

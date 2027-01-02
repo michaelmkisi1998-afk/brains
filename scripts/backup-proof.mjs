@@ -216,10 +216,11 @@ from core.models import Job, User
 from modules.hq import markers, people, purge
 boss, gone, banned = map(UUID, sys.argv[1:])
 waiting = []
-jobs.send = lambda id, queue, wait=0: waiting.append(id)
+jobs.send = lambda id, queue, wait=0, last=False: waiting.append(id)
 with transaction(user=boss) as db:
     people.ban(db, db.get(User, boss), banned, "Because", False)
 purge.purge(Job())
+assert waiting, "The ban was not written down"
 for id in waiting:
     jobs.run(id)
 print("done")
@@ -321,10 +322,12 @@ with transaction() as db:
   const look = await replay();
   is('the replay first only shows', look.code === 0 && look.output.includes('Nothing was changed'));
   is('and changes nothing', (await states('restored')) === before);
+  const right = 'active closed banned active';
   for (const times of ['once', 'twice']) {
-    const { code } = await replay('yes');
+    const { code, output } = await replay('yes');
     const now = await states('restored');
-    is(`replayed ${times}, both stay so`, code === 0 && now === 'active closed banned active');
+    if (code !== 0 || now !== right) console.log(now, output);
+    is(`replayed ${times}, both stay so`, code === 0 && now === right);
   }
   const left = `SELECT count(*) FROM users WHERE email = 'gone@example.com' OR full_name = '${MARK}'`;
   is('nothing of the deleted person is left', (await sql('restored', left)) === '0');

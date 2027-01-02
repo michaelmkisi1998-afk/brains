@@ -200,7 +200,7 @@ test('a practice score says where each mark was lost', async ({ page, isMobile }
   await inside.getByRole('link', { name: /Orders/ }).press('Enter');
   await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
   const tabs = page.getByRole('navigation', { name: 'Areas of this project' });
-  await expect(tabs.getByRole('link')).toHaveCount(4);
+  await expect(tabs.getByRole('link')).toHaveCount(5);
   await tabs.getByRole('link', { name: isMobile ? /Export/ : /Export my work/ }).click();
   await expect(page.getByRole('heading', { name: 'Extraction', level: 1 })).toBeVisible();
   await tabs.getByRole('link', { name: /Dossier/ }).click();
