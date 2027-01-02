@@ -777,6 +777,23 @@ def test_the_owner_looks_but_gets_no_names(farms: Farms, boss: Boss) -> None:
     made.dispose()
 
 
+def test_the_owner_gets_no_file_from_before_a_question_was_marked(farms: Farms, boss: Boss) -> None:
+    f = farms
+    old = f.ask()
+    f.camp.post.deliver()
+    look = f"/api/look{f.camp.at}/record-exports"
+    assert boss.client.get(f"{look}/{old['id']}/download").status_code == 200
+    later = farm(2)
+    marked = next(q for s in later["sections"] for q in s["questions"] if q["key"] == "farm")
+    marked["identifier"] = True
+    f.camp.publish("Farm", later)
+    assert boss.client.get(f"{look}/{old['id']}/download").status_code == 404
+    assert f.get(old["id"]), "The researcher still has it"
+    new = f.ask()
+    f.camp.post.deliver()
+    assert boss.client.get(f"{look}/{new['id']}/download").status_code == 200
+
+
 def test_row_security_hides_exports_of_other_studies(farms: Farms) -> None:
     f = farms
     f.file()

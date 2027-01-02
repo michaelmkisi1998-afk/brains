@@ -143,9 +143,13 @@ def shown(package: Package) -> RecordExportShown:
 
 def download(db: Session, project: UUID, id: UUID) -> Link:
     package = service.find(db, project, id, (KIND,))
-    names = package.options["asked"]["identifying"]
-    if names and db.info.get("look_only"):
-        raise not_found()
+    asked = package.options["asked"]
+    names = asked["identifying"]
+    if db.info.get("look_only"):
+        # The researcher may have marked a question as identifying after this file was made.
+        closed = instruments.identifying_keys(db, project, UUID(asked["form"]))
+        if names or closed - set(package.options.get("closed", ())):
+            raise not_found()
     query = select(Artifact.file_id).where(Artifact.project_id == project)
     file = db.scalar(query.where(Artifact.package_id == id))
     if package.status != "ready" or not file:
@@ -206,8 +210,8 @@ def _finish(
         artifact.file_id, artifact.sha256, artifact.status = kept.id, kept.digest, "included"
         artifact.is_sensitive = names
         db.add(artifact)
-        left_out = made.pop("left_out")
-        package.options = options | {"left_out": left_out, "made": made | {"bytes": kept.size}}
+        found = {name: made.pop(name) for name in ("left_out", "closed")}
+        package.options = options | found | {"made": made | {"bytes": kept.size}}
         package.status = "ready"
         target = ("export", id)
         write_down(
@@ -252,4 +256,5 @@ def _write(project: UUID, asked: dict[str, Any], file: IO[bytes]) -> dict[str, A
         "refusals_left_out": count.refusals_left_out,
         "cut": cut,
         "left_out": layout.left_out,
+        "closed": sorted(layout.names),
     }
