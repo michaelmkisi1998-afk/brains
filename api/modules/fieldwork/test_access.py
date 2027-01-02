@@ -1,5 +1,6 @@
 """Who may do what: researchers, phones, and everything that can stop either."""
 
+from copy import deepcopy
 from typing import Any
 from uuid import uuid4
 
@@ -290,6 +291,31 @@ def test_the_owner_looks_but_never_sees_who_a_person_is(camp: Camp, boss: Boss) 
     assert boss.client.get(f"{look}/operators/{id}/phones").status_code == 404
     for way in (f"records/{record['id']}/identity", f"operators/{id}/code"):
         assert boss.client.post(f"{look}/{way}").status_code in (404, 405)
+
+
+def test_what_a_later_version_marks_is_closed_to_the_owners_look_in_old_records(
+    camp: Camp, boss: Boss
+) -> None:
+    phone = camp.phone(camp.operator())
+    people = [{"called": "Neema", "age": 34}]
+    record = phone.record(BAHI | {"picture": sha(JPEG), "people": people})
+    phone.send(record)
+    upload(phone.ask(record, "picture", JPEG), JPEG)
+    look = f"/api/look{camp.at}/records/{record['id']}"
+    [photo] = boss.client.get(look).json()["media"]
+    later = deepcopy(HOUSE)
+    for question in later["sections"][0]["questions"]:
+        question["identifier"] = question["key"] in ("village", "head", "picture", "voice")
+        for child in question.get("questions", ()):
+            child["identifier"] = True
+    camp.publish("House", later)
+    seen = boss.client.get(look).json()
+    assert (seen["answers"], seen["media"]) == ({"people": [{}]}, [])
+    assert seen["closed"] == ["age", "called", "head", "picture", "village", "voice"]
+    assert boss.client.get(f"{look}/media/{photo['id']}/download").status_code == 404
+    mine = camp.get(f"records/{record['id']}")
+    assert (mine["answers"]["village"], mine["closed"]) == ("Bahi", [])
+    assert mine["answers"]["people"] == [{"age": 34}]
 
 
 def test_the_study_of_another_researcher_stays_apart_on_one_phone(

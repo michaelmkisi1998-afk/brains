@@ -35,6 +35,18 @@
         }
       ]
     },
+    "talk": {
+      "sections": [
+        {
+          "questions": [
+            { "key": "people", "type": "repeat_group", "constraints": { "min": 1, "max": 3 }, "questions": [{ "key": "who", "type": "short_text" }] },
+            { "key": "guests", "type": "repeat_group", "constraints": { "max": 3 }, "questions": [{ "key": "name", "type": "short_text" }] },
+            { "key": "helpers", "type": "repeat_group", "required": true, "constraints": { "min": 1 }, "questions": [{ "key": "task", "type": "short_text" }] },
+            { "key": "late", "type": "repeat_group", "constraints": { "min": 1 }, "relevance": { "question": "people", "is": "answered" }, "questions": [{ "key": "why", "type": "short_text" }] }
+          ]
+        }
+      ]
+    },
     "clinic": {
       "sections": [
         {
@@ -71,6 +83,15 @@
     }
   },
   "cases": [
+    {
+      "name": "a group that needs at least one is at fault with none, whether it is empty or missing",
+      "form": "talk",
+      "consent": null,
+      "answers": { "people": [], "guests": [] },
+      "visible": ["people", "guests", "helpers"],
+      "values": {},
+      "faults": [{ "key": "people", "what": "too_few" }, { "key": "helpers", "what": "required" }]
+    },
     { "name": "no yes to consent yet: nothing is kept", "form": "household", "consent": null, "answers": { "name": "Asha" }, "visible": [], "values": {}, "faults": [{ "key": "", "what": "consent" }] },
     { "name": "consent refused: nothing is kept, and nothing is wrong", "form": "household", "consent": false, "answers": { "name": "Asha", "sex": "f" }, "visible": [], "values": {}, "faults": [] },
     {

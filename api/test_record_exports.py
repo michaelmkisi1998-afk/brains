@@ -4,6 +4,7 @@ The expected tables are worked out by hand from the forms and answers below.
 """
 
 import csv
+import json
 from io import BytesIO, StringIO
 from typing import Any
 from uuid import UUID, uuid4
@@ -24,6 +25,8 @@ from modules.fieldwork import reading
 from modules.fieldwork.field_for_tests import Camp, Handset, ask, sha
 from modules.fieldwork.field_for_tests import camp as camp
 from modules.fieldwork.field_for_tests import tries as tries
+from modules.instruments.schemas import FormKind
+from modules.instruments.starters import starter
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("bucket", "no_limit")]
 Json = dict[str, Any]
@@ -437,6 +440,97 @@ def test_a_study_number_and_a_late_record(camp: Camp) -> None:
     rows = by_name(tables(f.file())["records"])
     read = [tuple(r[k] for k in ("_study_number", "_consent", "_late", "weight")) for r in rows]
     assert read == [("007", "", "0", "3.5"), ("'=8", "", "1", "")]
+
+
+def in_swahili(form: Json) -> Json:
+    """The same form with words in both languages, as the builder saves them."""
+
+    def both(one: Json) -> Json:
+        names = {"title", "label", "hint"} & one.keys()
+        return one | {n: words(one[n]["en"], f"Sw: {one[n]['en']}") for n in names}
+
+    return json.loads(json.dumps(form), object_hook=both)
+
+
+@pytest.mark.parametrize(
+    ("kind", "answers", "expected"),
+    [
+        ("questionnaire", {"age": 41, "sex": "female"}, {"age": "41", "sex": "Sw: Female"}),
+        (
+            "observation_checklist",
+            {"observed_on": "2026-12-01", "remarks": 'Ng\'ombe wawili, "wakubwa"\nna mbuzi'},
+            {"observed_on": "2026-12-01", "remarks": 'Ng\'ombe wawili, "wakubwa"\nna mbuzi'},
+        ),
+        (
+            "record_extraction",
+            {"study_number": "007", "record_date": "2026-12-01"},
+            {"_study_number": "007", "study_number": "007", "record_date": "2026-12-01"},
+        ),
+        (
+            "interview_guide",
+            {"opening": "Maji ni machache, hasa kiangazi", "closing": "- Hapana"},
+            {"opening": "Maji ni machache, hasa kiangazi", "closing": "'- Hapana"},
+        ),
+        (
+            "focus_group_guide",
+            {"participants": [{"participant": "P1", "role": "moderator"}], "opening": "@wote"},
+            {"opening": "'@wote", "closing": ""},
+        ),
+    ],
+)
+def test_every_kind_of_form_from_its_start_to_a_file(
+    camp: Camp, kind: FormKind, answers: Json, expected: Json
+) -> None:
+    form = in_swahili(starter(kind).as_json()) | {"languages": ["en", "sw"]}
+    asks = form.get("requires_consent")
+    form |= {"consent_text": words("May I?", "Naweza?")} if asks else {}
+    camp.publish("Fomu", form, kind)
+    phone = camp.phone(camp.operator("Juma", "Fomu"))
+    f = Farms.__new__(Farms)
+    f.camp, f.form = camp, camp.titles["Fomu"]
+    empty = tables(f.file())
+    assert empty.pop("code-book")
+    assert [len(rows) for rows in empty.values()] == [1] * len(empty), "Only the headers"
+    phone.send(phone.record(answers, "Fomu", consent=True if asks else None))
+    found = tables(f.file(choices="labels", language="sw"))
+    [row] = by_name(found["records"])
+    assert row["_state"] == "new"
+    assert {k: row[k] for k in expected} == expected
+    if kind == "focus_group_guide":
+        assert found["group-participants"][1:] == [[row["_id"], "1", "P1", "Sw: Moderator"]]
+
+
+def test_a_question_that_became_a_group_and_a_very_long_answer(camp: Camp) -> None:
+    """The operator still has the first version when the second is published."""
+
+    def form(*questions: Json) -> Json:
+        return {"sections": [{"title": {"en": "Home"}, "questions": list(questions)}]}
+
+    camp.publish("Homes", form(ask("kids", "short_text"), ask("story", "long_text")))
+    id = camp.operator("Juma", "Homes")
+    phone = camp.phone(id)
+    group = ask("kids", "repeat_group", questions=[ask("age", "integer")])
+    camp.publish("Homes", form(group))
+    story = "maneno " * 5_000  # 35,000 letters. An Excel cell holds 32,767.
+    phone.send(phone.record({"kids": "Wawili", "story": story}, "Homes"))
+    camp.give(id, "Homes", 2)
+    phone.forms = {str(x["number"]): x["id"] for x in phone.me().json()["forms"]}
+    phone.send(phone.record({"kids": [{"age": 3}]}, "2"))
+    phone.send(phone.record({"kids": []}, "2"))
+    f = Farms.__new__(Farms)
+    f.camp, f.form = camp, camp.titles["Homes"]
+    for format, read, cut in (("csv", tables, 0), ("xlsx", sheets, 1)):
+        made = f.ask(format=format)
+        camp.post.deliver()
+        assert f.show(made["id"])["cut"] == cut
+        found = read(f.get(made["id"]))
+        rows = [
+            [str(r[k] or "") for k in ("_version", "kids", "story")]
+            for r in by_name(found["records"])
+        ]
+        assert [r[:2] for r in rows] == [["1", "Wawili"], ["2", ""], ["2", ""]]
+        assert rows[0][2] == story if not cut else rows[0][2].endswith("has all of it.]")
+        assert [str(r["age"]) for r in by_name(found["group-kids"])] == ["3"]
 
 
 # Asking

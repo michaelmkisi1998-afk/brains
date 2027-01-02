@@ -80,7 +80,9 @@ function Desk({
   // Without a yes, nothing at all was kept.
   const agreed = record.consent === true || !definition.requires_consent;
   const kept = agreed && record.consent !== false;
-  const lines = kept ? linesOf(definition, record.answers, opened && namesOf(opened)) : [];
+  const lines = kept
+    ? linesOf(definition, record.answers, opened && namesOf(opened), record.closed)
+    : [];
   // Only of a record without any mark it is certain that nothing more was sent.
   const mayHoldMore =
     kept && (hasHidden(lines) || !!opened || faults.length > 0 || state !== 'new');

@@ -93,6 +93,8 @@ def _one(
     if _empty(value):
         if question.get("required"):
             fault("required")
+        elif kind == "repeat_group":  # "At least one" is not met by none.
+            _size(question, 0, "too_few", "too_many", fault, "min", "max")
         if kind == "repeat_group":
             scope[key] = []
         return

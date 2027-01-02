@@ -147,6 +147,9 @@ class RecordShown(RecordLine):
     app_version: str | None
     answers: dict[str, Any]
     """Without those that say who a person is."""
+    closed: list[str]
+    """Only in the owner's look: questions that another version of the form marks as identifying.
+    Their answers are left out here too."""
     fault_list: list[Fault]
     media: list[MediaShown]
     reviews: list[ReviewShown]

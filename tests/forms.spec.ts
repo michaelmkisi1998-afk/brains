@@ -203,6 +203,19 @@ test('a questionnaire is built, tried, put right, published, and begun again', a
   expect(await looks(yes)).toEqual(await looks(no));
   expect(await phone.evaluate((e) => getComputedStyle(e).fontFamily)).not.toContain('Saira');
   await expect(phone).toHaveAttribute('data-sound', 'none');
+  // Light, and still: nothing in it moves or is set to move.
+  expect(await phone.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(
+    'rgb(255, 255, 255)',
+  );
+  const moving = await phone.evaluate(
+    (e) =>
+      [e, ...e.querySelectorAll('*')].filter((one) => {
+        const { animationName, transitionDuration } = getComputedStyle(one);
+        return animationName !== 'none' || Number.parseFloat(transitionDuration) > 0;
+      }).length,
+  );
+  expect(moving).toBe(0);
+  expect(await phone.evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
   await screenIsSound(page);
   await shot('consent');
   await no.click();

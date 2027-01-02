@@ -394,6 +394,20 @@ def versions(db: Session, project: UUID, ids: Iterable[UUID] | None = None) -> l
     ]
 
 
+def identifying_keys(db: Session, project: UUID, form: UUID) -> set[str]:
+    """Every question that at least one published version of this form marks as identifying."""
+    query = select(FormQuestion.question_key).join(
+        FormVersion,
+        (FormVersion.project_id == FormQuestion.project_id)
+        & (FormVersion.id == FormQuestion.version_id),
+    )
+    query = query.where(
+        *(FormQuestion.project_id == project, FormQuestion.is_identifier),
+        *(FormVersion.instrument_id == form, FormVersion.status == "published"),
+    )
+    return set(db.scalars(query))
+
+
 def pieces(db: Session, project: UUID, form: UUID) -> int:
     """Questions and choices in all published versions of a form."""
     those = select(FormVersion.id).where(

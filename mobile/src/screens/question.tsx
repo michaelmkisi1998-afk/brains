@@ -2,7 +2,7 @@ import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, Text, TextInput, View } from 'react-native';
 import type { Json } from '../../../web/lib/form-rules';
 import { numberFrom } from '../../../web/lib/numbers';
-import { limitsOf, type Step, scaleOf, wordsFor } from '../../../web/lib/respond';
+import { limitsOf, mayBeLeft, type Step, scaleOf, wordsFor } from '../../../web/lib/respond';
 import type { RespondentWords } from '../../../web/words/respondent';
 import type { PhoneWords } from '../words';
 import { PlainButton, plain, Say } from './plain';
@@ -32,7 +32,7 @@ export function Question({ faults, ...asked }: Asked & { faults: string[] }) {
     question.hint?.[language],
     limitsOf(question, w, language),
     question.type === 'multiple_select' && w.many,
-    !question.required && w.optional,
+    mayBeLeft(question) && w.optional,
   ].filter((note) => !!note);
   return (
     <View style={{ gap: 12 }}>

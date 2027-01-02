@@ -98,6 +98,9 @@ function one(question: Question, given: Answers, place: Place, out: Seen, today:
   const value: Json = (Object.hasOwn(given, key) ? given[key] : null) ?? null;
   if (isEmpty(value)) {
     if (question.required) fault('required');
+    // "At least one" is not met by none.
+    else if (type === 'repeat_group')
+      size(question, 0, ['too_few', 'too_many'], ['min', 'max'], fault);
     if (type === 'repeat_group') seen.set(key, []);
     return;
   }

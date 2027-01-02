@@ -84,6 +84,10 @@ export function scaleOf({ type, constraints }: QuestionText): number[] {
     : [];
 }
 
+/** A group that needs at least one may not be skipped, even if nobody marked it as required. */
+export const mayBeLeft = ({ required, type, constraints }: QuestionText): boolean =>
+  !required && !(type === 'repeat_group' && Number(constraints?.min ?? 0) > 0);
+
 /** One field to write in, and not a list to choose from. */
 export const isTyped = (question: QuestionText): boolean =>
   ONE_FIELD.includes(question.type) || (question.type === 'rating' && !scaleOf(question).length);

@@ -41,6 +41,9 @@ ROWS = (
     ),
     f"UPDATE users {CLOSED} WHERE id IN ({OPERATORS})",
     f"DELETE FROM projects WHERE id IN ({THEIRS})",  # noqa: S608
+    "DELETE FROM devices WHERE user_id = ANY(:o)",
+    # One operator alone: the records stay with the study, and so does the phone that sent them.
+    "UPDATE enumerators SET display_name = 'Removed operator' WHERE user_id = :u",
     "DELETE FROM project_members WHERE user_id = :u",
     "DELETE FROM jobs WHERE user_id = :u OR dedupe_key = ANY(:j)",
     "DELETE FROM support_requests WHERE user_id = :u",
@@ -105,6 +108,8 @@ def one(id: UUID) -> None:
         if not user:
             return
         who = {"u": id, "e": user.email, "j": email_jobs(user.email or "")}
+        # Asked now, because the projects that lead to them go before their phones do.
+        who["o"] = list(db.scalars(text(OPERATORS), {"u": id}))
         # The files first. If this stops halfway, the rows are still here to start again from.
         keys = text(f"SELECT storage_key FROM files WHERE project_id IN ({THEIRS})")  # noqa: S608
         for key in db.scalars(keys, {"u": id}).all():

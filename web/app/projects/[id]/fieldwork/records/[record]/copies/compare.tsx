@@ -148,7 +148,9 @@ function Beside({
     // Without a yes, nothing at all was kept.
     const kept =
       record.consent === true || (record.consent === null && !definitions[n].requires_consent);
-    return kept ? linesOf(definitions[n], record.answers, found && namesOf(found)) : [];
+    return kept
+      ? linesOf(definitions[n], record.answers, found && namesOf(found), record.closed)
+      : [];
   };
   const [mine, theirs] = [lines(0), lines(1)];
   const found = pairs(mine, theirs);

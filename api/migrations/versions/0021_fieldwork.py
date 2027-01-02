@@ -324,6 +324,12 @@ CREATE POLICY privacy_access ON {table} TO brains_privacy USING (true) WITH CHEC
 CREATE POLICY viewer_access ON {table} FOR SELECT TO brains_viewer
   USING (project_id = (SELECT brains_project()));
 """)
+    op.execute("""
+-- Deleting an operator for good takes the name out of the study, and can put nothing else there.
+GRANT UPDATE (display_name) ON enumerators TO brains_privacy;
+CREATE POLICY privacy_blanks ON enumerators AS RESTRICTIVE FOR UPDATE TO brains_privacy
+  USING (true) WITH CHECK (display_name = 'Removed operator');
+""")
 
 
 def downgrade() -> None:

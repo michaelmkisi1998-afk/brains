@@ -31,5 +31,5 @@ export const missions = {
   count: (n: number) => (n === 1 ? '1 finished mission' : `${n} finished missions`),
   next: (n: number, rank: string) =>
     n === 1 ? `Finish 1 more to become ${rank}.` : `Finish ${n} more to become ${rank}.`,
-  private: 'Eyes only. Only you see this. It is never in a file that you export.',
+  private: 'Off the record. It is never in a file that you export.',
 } as const;

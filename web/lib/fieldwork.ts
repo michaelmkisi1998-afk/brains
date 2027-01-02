@@ -196,11 +196,19 @@ export function answerText(question: QuestionText, value: unknown, language: str
 const inRow = (value: unknown, row: number) =>
   Array.isArray(value) ? value.find((one) => Array.isArray(one) && one[0] === row)?.[1] : undefined;
 
-/** Every question of the form with its answer. Without `names`, what is identifying is hidden. */
-export function linesOf(definition: Definition, answers: Answers, names?: Names): Line[] {
+/**
+ * Every question of the form with its answer. Without `names`, what is identifying is hidden.
+ * `closed` are questions that only another version of the form marks so, for the owner's look.
+ */
+export function linesOf(
+  definition: Definition,
+  answers: Answers,
+  names?: Names,
+  closed: string[] = [],
+): Line[] {
   const language = firstLanguage(definition);
   const line = (question: QuestionText, given: unknown, opened: unknown): Line => {
-    const hidden = !!question.identifier && !names;
+    const hidden = (!!question.identifier && !names) || closed.includes(question.key);
     const raw = question.identifier ? opened : given;
     const text = answerText(question, raw, language);
     return { key: question.key, label: labelOf(question, language), text, hidden, raw };

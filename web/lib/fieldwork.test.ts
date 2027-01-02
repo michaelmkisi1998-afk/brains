@@ -68,6 +68,9 @@ test('answers stand in the order of the form, and names stay hidden until they a
   ]);
   expect(hasHidden(closed)).toBe(true);
 
+  // For the owner's look, also what only a later version of the form marks.
+  expect(linesOf(HOUSE, {}, undefined, ['village'])[0]?.hidden).toBe(true);
+
   const open = linesOf(HOUSE, SENT, NAMES);
   expect(open[1]?.text).toBe('Asha Mfano');
   // The first row has no name, and the second one has.

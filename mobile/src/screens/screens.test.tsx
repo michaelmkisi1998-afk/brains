@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, Alert, AppState, BackHandler } from 'react-native';
+import { AccessibilityInfo, Alert, Appearance, AppState, BackHandler } from 'react-native';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { respondentWords } from '../../../web/words/respondent';
 import { App } from '../app';
@@ -140,6 +140,28 @@ const rows = (sql: string) => {
   return found;
 };
 const filled = async () => String(rows('SELECT filled FROM drafts')[0]?.filled);
+
+it('shows a respondent the same light screen in the dark, and nothing that moves', async () => {
+  vi.spyOn(Appearance, 'getColorScheme').mockReturnValue('dark');
+  const grounds = () =>
+    new Set(
+      Array.from(document.querySelectorAll('div')).map(
+        (one) => getComputedStyle(one).backgroundColor,
+      ),
+    );
+  open();
+  await joined();
+  expect(grounds()).toContain('rgb(18, 24, 25)'); // The operator's own screens follow the phone.
+  await tap(/Start a new record/);
+  await sees('May I ask you?');
+  expect(grounds()).not.toContain('rgb(18, 24, 25)');
+  expect(grounds()).toContain('rgb(255, 255, 255)');
+  const moving = Array.from(document.querySelectorAll('div')).filter((one) => {
+    const { animationName } = getComputedStyle(one);
+    return animationName && animationName !== 'none';
+  });
+  expect(moving).toEqual([]);
+});
 
 it('ends a refusal politely, and sends it without answers', async () => {
   await joined();

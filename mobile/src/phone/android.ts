@@ -19,6 +19,8 @@ import type { Ciphers, Disk, Network, Phone } from '../keep/ports';
 
 const DATABASE = 'brains.db';
 const ANSWER_WITHIN = 60_000;
+/** The first and smallest question of every sync. Without a connection, nobody should wait long. */
+const HELLO_WITHIN = 20_000;
 /** A large file on a slow network. */
 const FILE_WITHIN = 15 * 60_000;
 
@@ -107,7 +109,8 @@ async function send(url: string, within: number, init: Parameters<typeof fetch>[
 
 const network: Network = {
   ask: async (method, path, token, body) => {
-    const { answer, text } = await send(`${ADDRESS}/api/v1/sync${path}`, ANSWER_WITHIN, {
+    const within = path === '/me' ? HELLO_WITHIN : ANSWER_WITHIN;
+    const { answer, text } = await send(`${ADDRESS}/api/v1/sync${path}`, within, {
       method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),

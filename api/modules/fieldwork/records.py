@@ -187,9 +187,27 @@ def _family(db: Session, project: UUID, record: Record, *, lock: bool = False) -
     return sorted(rows, key=lambda r: (r.copy_of is not None, r.created_at, r.id))
 
 
+def _closed(db: Session, record: Record) -> set[str]:
+    """If one version of the form calls a question identifying, the owner's look shows its answers
+    in none of them. The researcher may have marked it only after the first records came."""
+    if not db.info.get("look_only"):
+        return set()
+    return instruments.identifying_keys(db, record.project_id, record.instrument_id)
+
+
+def _without(answers: dict[str, Any], closed: set[str]) -> dict[str, Any]:
+    def left(value: Any) -> Any:
+        if isinstance(value, dict):
+            return _without(cast("dict[str, Any]", value), closed)
+        return [left(one) for one in cast("list[Any]", value)] if isinstance(value, list) else value
+
+    return {key: left(value) for key, value in answers.items() if key not in closed}
+
+
 def show(db: Session, project: UUID, id: UUID) -> RecordShown:
     db.flush()
     record = _find(db, project, id)
+    closed = _closed(db, record)
     [line] = _shown(db, project, db.execute(_lines().where(Record.id == id)).all())
     family = _family(db, project, record)
     same: list[UUID] = []
@@ -204,9 +222,10 @@ def show(db: Session, project: UUID, id: UUID) -> RecordShown:
     return RecordShown(
         **line.model_dump(),
         app_version=record.app_version,
-        answers=record.answers,
+        answers=_without(record.answers, closed) if closed else record.answers,
+        closed=sorted(closed),
         fault_list=[Fault.model_validate(f) for f in record.validation_flags],
-        media=_media(db, project, record),
+        media=_media(db, project, record, closed),
         reviews=[
             ReviewShown(decision=r.decision, reason=r.reason, created_at=r.created_at)  # pyright: ignore[reportArgumentType]
             for r in db.scalars(reviews.order_by(Review.id.desc()))
@@ -225,13 +244,13 @@ def _row_of(answers: dict[str, Any], key: str, sha: str) -> int | None:
     return None
 
 
-def _media(db: Session, project: UUID, record: Record) -> list[MediaShown]:
+def _media(db: Session, project: UUID, record: Record, closed: set[str]) -> list[MediaShown]:
     found = media.with_files(db, project, [record.id])
     asked = instruments.questions(db, project, {m.question_id for m, _ in found})
     out: list[MediaShown] = []
     for one, file in found:
         question = asked[one.question_id]
-        if question.identifying and db.info.get("look_only"):
+        if question.key in closed:
             continue  # Closed to the owner's look, so nothing true could be said about it.
         state, reason = media.state_of(file)
         out.append(
@@ -250,14 +269,14 @@ def _media(db: Session, project: UUID, record: Record) -> list[MediaShown]:
 
 
 def media_link(db: Session, project: UUID, id: UUID, media_id: UUID) -> MediaOpened:
-    _find(db, project, id)
+    closed = _closed(db, _find(db, project, id))
     for one, file in media.with_files(db, project, [id]):
         if one.id != media_id:
             continue
         question = instruments.questions(db, project, [one.question_id])[one.question_id]
+        if question.key in closed:
+            raise not_found()
         if question.identifying:
-            if db.info.get("look_only"):
-                raise not_found()
             raise Problem(
                 *(409, "identifying", "This file shows who a person is"),
                 action="Open the names of this record. That is written down.",

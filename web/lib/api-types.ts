@@ -6092,6 +6092,8 @@ export interface components {
             answers: {
                 [key: string]: unknown;
             };
+            /** Closed */
+            closed: string[];
             /** Fault List */
             fault_list: components["schemas"]["Fault"][];
             /** Media */

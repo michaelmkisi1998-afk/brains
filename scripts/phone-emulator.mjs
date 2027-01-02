@@ -20,9 +20,11 @@ async function adb(...args) {
   return output;
 }
 const shell = (...args) => adb('shell', ...args);
-const check = (right, name) => {
-  if (!right) throw new Error(`FAIL  ${name}`);
-  console.log(`pass  ${name}`);
+/** One that fails does not hide the others, because every run takes a quarter of an hour. */
+const wrong = [];
+const check = (right, name, why = '') => {
+  if (!right) wrong.push(name);
+  console.log(right ? `pass  ${name}` : `FAIL  ${name}  ${why}`);
 };
 
 /** What is on the screen, with the middle of each part. */
@@ -159,6 +161,7 @@ export async function runOnEmulator({ code }) {
   await sees(/^The key is gone$/);
   const kept = (await everyFile()).some(({ path }) => path.endsWith('/brains.db'));
   check(kept, 'without its key, the database is neither opened nor replaced');
+  if (wrong.length) throw new Error(`${wrong.length} checks failed: ${wrong.join('; ')}`);
 }
 
 async function lookFromOutside(code) {
@@ -172,6 +175,7 @@ async function lookFromOutside(code) {
   check(
     channels.slice(0, 3).every((one) => one.mean < 8),
     'a screenshot of the app is black',
+    channels.map((one) => one.mean.toFixed(1)).join(' '),
   );
 
   const flags = await shell('dumpsys', 'package', APP);
@@ -197,7 +201,8 @@ async function lookFromOutside(code) {
   const photos = files.filter(({ bytes }) => bytes.subarray(0, 3).equals(JPEG));
   check(photos.length === 0, 'no plain photo is left anywhere');
   const spoken = files.filter(({ bytes }) => bytes.includes('Bahi') || bytes.includes('"village"'));
-  check(spoken.length === 0, 'no answer can be read in any file of the app');
+  const where = (found) => found.map(({ path }) => path.split(APP).pop()).join(' ');
+  check(spoken.length === 0, 'no answer can be read in any file of the app', where(spoken));
   const log = await adb('logcat', '-d');
   check(!log.includes('Bahi') && !log.includes(code), 'no answer and no code is in the log');
 }

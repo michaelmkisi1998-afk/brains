@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import type { Json } from '@/lib/form-rules';
 import type { QuestionText } from '@/lib/forms';
 import { numberFrom } from '@/lib/numbers';
-import { isTyped, limitsOf, type Step, scaleOf, wordsFor } from '@/lib/respond';
+import { isTyped, limitsOf, mayBeLeft, type Step, scaleOf, wordsFor } from '@/lib/respond';
 import type { RespondentWords } from '@/words/respondent';
 
 /** How a place, a photo, a sound or a file is taken. The phone does it, and a preview pretends. */
@@ -39,7 +39,7 @@ export function Question({
         hint,
         limits,
         question.type === 'multiple_select' && w.many,
-        !question.required && w.optional,
+        mayBeLeft(question) && w.optional,
       ]
         .filter(Boolean)
         .map((line) => (
