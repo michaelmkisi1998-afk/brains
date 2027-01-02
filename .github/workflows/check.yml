@@ -48,3 +48,65 @@ jobs:
         run: npm run check:full
       - if: env.FULL != 'true'
         run: npm run check
+
+  # The phone app as a release build, with the test key that Expo's template makes, on an emulator.
+  phone:
+    if: github.event_name == 'push' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_BRAINS_ADDRESS: http://10.0.2.2:8021
+      EXPO_PUBLIC_BRAINS_TEST: 1
+      # An image that lets the test look at the app's files as an administrator.
+      IMAGE: system-images;android-35;google_apis;x86_64
+      # Else the one tool makes the phone where the other does not look.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: npm ci
+      - run: uv sync --locked
+        working-directory: api
+      - name: Make the Android project
+        run: npx expo prebuild --platform android --no-install
+        working-directory: mobile
+      - name: Build the app
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --console=plain
+        working-directory: mobile/android
+      - name: Start the services
+        run: |
+          node scripts/virus-list.mjs
+          docker compose up -d --wait postgres redis mail files
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the emulator
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --licenses > /dev/null || true
+          "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
+          mkdir -p tmp
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x phone
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -camera-back emulated -memory 3072 \
+            > tmp/emulator.log 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+      - name: Join, collect offline, end the app, look from outside, and sync
+        timeout-minutes: 25
+        run: node scripts/phone.mjs emulator
+      - name: What went wrong
+        if: failure()
+        run: |
+          tail -n 50 tmp/emulator.log tmp/phone-test-servers.log || true
+          timeout 60 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400 '*:W' || true

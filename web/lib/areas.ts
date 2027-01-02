@@ -11,6 +11,8 @@ const PATHS = {
   recon: '/audit',
   inspection: '/mock-exam',
   orders: '/feedback',
+  loadout: '/forms',
+  deployment: '/fieldwork',
   extraction: '/exports',
 } as const;
 export type Area = keyof typeof PATHS;
@@ -21,6 +23,7 @@ export const TABS: [Tab, ...Tab[]] = [
   ['briefing', 'structure', 'plan', 'size', 'rules'],
   ['dossier', 'sources', 'claims'],
   ['recon', 'inspection', 'orders'],
+  ['loadout', 'deployment'],
   ['extraction'],
 ];
 

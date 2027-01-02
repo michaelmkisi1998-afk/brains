@@ -5,7 +5,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from uuid import UUID
 
 import pytest
@@ -13,7 +13,7 @@ from sqlalchemy import Engine, text
 
 from conftest import Browser, Post
 from core import jobs, queue
-from core.database import transaction
+from core.database import new_id, transaction
 from core.models import Job
 
 pytestmark = pytest.mark.database
@@ -110,7 +110,7 @@ def test_a_killed_worker_and_a_lost_message(
         c.execute(text("DELETE FROM jobs"))  # The sweep below counts any that other tests left.
 
     # 1. The message to Redis is lost. Nothing happens until the sweep sends it again.
-    def lost(id: UUID, queue: str, wait: int = 0) -> None:
+    def lost(id: UUID, queue: str, wait: int = 0, *, last: bool = False) -> None:
         pass
 
     monkeypatch.setattr(jobs, "send", lost)
@@ -201,3 +201,41 @@ def test_the_start_command_alone_decides_how_long_a_job_may_take() -> None:
     # A limit here silently beats the worker's own "--time-limit".
     settings = cast("dict[str, object]", queue.celery().conf)  # pyright: ignore[reportUnknownMemberType]
     assert settings["task_time_limit"] is settings["task_soft_time_limit"] is None
+
+
+def test_photos_from_the_field_wait_for_everything_else(monkeypatch: pytest.MonkeyPatch) -> None:
+    from core import queue
+
+    sent: list[int] = []
+
+    class Fake:
+        def send_task(self, name: str, **how: Any) -> None:
+            sent.append(how["priority"])
+
+    monkeypatch.setattr(queue, "celery", Fake)
+    for last in (True, False):
+        queue.send(new_id(), "slow", last=last)
+    assert sent == [9, 0]
+
+
+def test_a_photo_check_stays_last_when_it_is_sent_again(
+    owner: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[bool] = []
+
+    def send(id: UUID, queue: str, wait: int = 0, *, last: bool = False) -> None:
+        sent.append(last)
+
+    def broken(job: Job) -> None:
+        raise RuntimeError("Not today")
+
+    monkeypatch.setattr(jobs, "send", send)
+    monkeypatch.setitem(jobs._handlers, "field_check", (broken, "slow"))  # pyright: ignore[reportPrivateUsage]
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM jobs"))
+    id = make("field_check")
+    jobs.run(id)
+    with owner.begin() as c:
+        c.execute(text("UPDATE jobs SET not_before = now() - interval '1 hour'"))
+    assert jobs.sweep() == 1
+    assert sent == [True] * 3

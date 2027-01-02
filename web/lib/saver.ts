@@ -4,17 +4,26 @@ import { sameText, type Text, textOf } from './blocks';
 import type { Draft } from './device-store';
 
 export type Section = components['schemas']['SectionShown'];
-export type Shelf = {
-  keep: (draft: Pick<Draft, 'text' | 'base' | 'version' | 'tried'>) => Promise<void>;
+export type Shelf<T = Text> = {
+  keep: (draft: Pick<Draft<T>, 'text' | 'base' | 'version' | 'tried'>) => Promise<void>;
   drop: () => Promise<void>;
 };
-export type Look = {
+/** What the server gives back: a text, and which version of it this is. */
+type Kept = { row_version: number; updated_at: string };
+/** How to find the text in what the server gave, and when two texts are the same. */
+export type Ways<S, T> = {
+  of: (got: S) => T;
+  same: (one: T, other: T) => boolean;
+  /** How long to wait after the last change. */
+  pause: number;
+};
+export type Look<S = Section> = {
   state: 'saved' | 'saving' | 'offline' | 'failed';
   savedAt: string;
   problem?: Refusal;
   /** What someone else saved, when it differs from this text. Nothing is sent until one is chosen. */
-  clash?: Section;
-  /** The section was removed somewhere else. */
+  clash?: S;
+  /** It was removed somewhere else. */
   gone: boolean;
   /** False if this browser refuses to keep a copy. */
   kept: boolean;
@@ -25,7 +34,8 @@ export type Look = {
 export const PAUSE = 1000;
 const LONGEST = 10_000;
 const RETRY = [2000, 5000, 10_000, 30_000];
-const live = new Set<Saver>();
+const live = new Set<{ flush: () => Promise<boolean> }>();
+const SECTIONS: Ways<Section, Text> = { of: textOf, same: sameText, pause: PAUSE };
 
 /** Sends what is typed on this page. True if BRAINS has all of it. */
 export async function saveAll(most = 8000): Promise<boolean> {
@@ -35,15 +45,15 @@ export async function saveAll(most = 8000): Promise<boolean> {
 }
 
 /**
- * Keeps one section safe: first on this device at every change, then with BRAINS after a pause.
+ * Keeps one section, or one form, safe: first on this device at every change, then with BRAINS after a pause.
  * It never sends over a version it has not seen.
  */
-export class Saver {
-  text: Text;
+export class Saver<S extends Kept = Section, T = Text> {
+  text: T;
   version: number;
-  look: Look;
-  private base: Text;
-  private tried: Text[] = [];
+  look: Look<S>;
+  private base: T;
+  private tried: T[] = [];
   private timer?: ReturnType<typeof setTimeout>;
   private since = 0;
   private failures = 0;
@@ -54,13 +64,15 @@ export class Saver {
   private readonly watchers = new Set<() => void>();
 
   constructor(
-    section: Section,
-    private readonly read: () => Promise<Section>,
-    private readonly write: (text: Text, version: number) => Promise<Section>,
-    private readonly shelf: Shelf,
-    draft?: Draft,
+    section: S,
+    private readonly read: () => Promise<S>,
+    private readonly write: (text: T, version: number) => Promise<S>,
+    private readonly shelf: Shelf<T>,
+    draft?: Draft<T>,
+    // Without them it is a section, as in the chapter editor.
+    private readonly ways: Ways<S, T> = SECTIONS as unknown as Ways<S, T>,
   ) {
-    this.base = draft?.base ?? textOf(section);
+    this.base = draft?.base ?? ways.of(section);
     this.text = draft?.text ?? this.base;
     this.version = draft?.version ?? section.row_version;
     this.tried = draft?.tried ?? [];
@@ -70,7 +82,7 @@ export class Saver {
   }
 
   get dirty() {
-    return !sameText(this.text, this.base);
+    return !this.ways.same(this.text, this.base);
   }
 
   /** True while closing the page could lose something. */
@@ -84,12 +96,12 @@ export class Saver {
   };
   readonly now = () => this.look;
 
-  private show(look: Partial<Look>) {
+  private show(look: Partial<Look<S>>) {
     this.look = { ...this.look, ...look };
     for (const tell of this.watchers) tell();
   }
 
-  change(text: Text) {
+  change(text: T) {
     this.text = text;
     this.changed();
   }
@@ -104,7 +116,7 @@ export class Saver {
     if (this.look.clash || this.look.gone) return;
     if (this.look.state === 'saved') this.show({ state: 'saving' });
     this.since ||= Date.now();
-    this.plan(Math.min(PAUSE, Math.max(0, this.since + LONGEST - Date.now())));
+    this.plan(Math.min(this.ways.pause, Math.max(0, this.since + LONGEST - Date.now())));
   }
 
   private plan(wait: number) {
@@ -166,7 +178,7 @@ export class Saver {
     }
   }
 
-  private accept(got: Section, base: Text) {
+  private accept(got: S, base: T) {
     this.version = got.row_version;
     this.base = base;
     this.tried = [];
@@ -182,8 +194,8 @@ export class Saver {
   /** The version moved on. That may be a new place in the list, or an answer that got lost. */
   private async compare() {
     const theirs = await this.read();
-    const text = textOf(theirs);
-    if ([this.base, this.text, ...this.tried].some((ours) => sameText(ours, text))) {
+    const text = this.ways.of(theirs);
+    if ([this.base, this.text, ...this.tried].some((ours) => this.ways.same(ours, text))) {
       return this.accept(theirs, text);
     }
     this.show({ state: 'failed', clash: theirs, problem: undefined });
@@ -210,15 +222,15 @@ export class Saver {
     try {
       const theirs = await this.read();
       if (this.text !== before || this.sending || this.closed) return;
-      if (sameText(textOf(theirs), before)) this.accept(theirs, before);
+      if (this.ways.same(this.ways.of(theirs), before)) this.accept(theirs, before);
       else this.replace(theirs);
     } catch (error) {
       if ((error as Refusal).status === 404) this.show({ gone: true });
     }
   }
 
-  private replace(section: Section) {
-    this.text = textOf(section);
+  private replace(section: S) {
+    this.text = this.ways.of(section);
     this.accept(section, this.text);
     this.show({ clash: undefined, turn: this.look.turn + 1 });
   }
@@ -228,7 +240,7 @@ export class Saver {
     const { clash } = this.look;
     if (!clash) return;
     this.version = clash.row_version;
-    this.base = textOf(clash);
+    this.base = this.ways.of(clash);
     this.tried = [];
     this.show({ clash: undefined });
     this.store();

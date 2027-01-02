@@ -1,6 +1,13 @@
 'use client';
 
-import { ClipboardCheck, FileOutput, type LucideIcon, Map as MapIcon, PenLine } from 'lucide-react';
+import {
+  ClipboardCheck,
+  ClipboardList,
+  FileOutput,
+  type LucideIcon,
+  Map as MapIcon,
+  PenLine,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { type Area, areaPath, TABS, tabOf, whereIn } from '@/lib/areas';
@@ -25,7 +32,7 @@ export function ProjectNav({ width }: { width: string }) {
   const tab = tabOf(here.area);
   return (
     <div className="border-b border-raised bg-panel">
-      <nav aria-label={w.tabs} className={`mx-auto grid grid-cols-4 px-4 max-sm:hidden ${width}`}>
+      <nav aria-label={w.tabs} className={`mx-auto grid grid-cols-5 px-4 max-sm:hidden ${width}`}>
         {TABS.map(([first]) => (
           <Link
             key={first}
@@ -70,6 +77,7 @@ const ICON: Partial<Record<Area, LucideIcon>> = {
   briefing: MapIcon,
   dossier: PenLine,
   recon: ClipboardCheck,
+  loadout: ClipboardList,
   extraction: FileOutput,
 };
 

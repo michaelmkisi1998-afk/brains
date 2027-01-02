@@ -36,11 +36,18 @@ const quick = [
 if (existsSync(join(root, 'web', 'package.json'))) {
   const web = { cwd: join(root, 'web') };
   quick.push(
-    turn('web format and lint', node, [bin('@biomejs/biome/bin/biome'), 'check', '.']),
+    turn('web and phone format and lint', node, [bin('@biomejs/biome/bin/biome'), 'check', '.']),
     turn('web page types', node, [bin('next/dist/bin/next'), 'typegen'], web).then((made) =>
       made.code ? made : turn('web types', node, [bin('typescript/bin/tsc'), '--noEmit'], web),
     ),
     turn('web tests', node, [bin('vitest/vitest.mjs'), 'run'], web),
+  );
+}
+if (existsSync(join(root, 'mobile', 'package.json'))) {
+  const mobile = { cwd: join(root, 'mobile') };
+  quick.push(
+    turn('phone types', node, [bin('typescript/bin/tsc'), '--noEmit'], mobile),
+    turn('phone tests', node, [bin('vitest/vitest.mjs'), 'run'], mobile),
   );
 }
 let ok = await together(quick);
@@ -52,11 +59,17 @@ if (full && ok) {
     run('sandbox tests', 'uv', pytest('sandbox'), api),
     run('database tests', 'uv', pytest('database'), api),
     run('python packages with known faults', 'uv', ['audit', '--locked', '--no-dev'], api),
-    run('web packages with known faults', node, [process.env.npm_execpath, 'audit', '--omit=dev']),
+    run('web and phone packages with known faults', node, [
+      process.env.npm_execpath,
+      'audit',
+      '--omit=dev',
+    ]),
   ]);
   // On its own: it starts a Postgres and dumps a whole database.
   ok = (await together([run('backup and restore', node, ['scripts/backup-proof.mjs'])])) && ok;
   // On its own: it builds the site and opens three browsers.
   ok = (await together([run('browser tests', node, ['scripts/e2e.mjs'])])) && ok;
+  // On its own: it starts the API and its workers.
+  ok = (await together([run('phone against the real base', node, ['scripts/phone.mjs'])])) && ok;
 }
 process.exit(ok ? 0 : 1);

@@ -4,6 +4,10 @@ import { words } from './words';
 
 test('numbers are read the way people type them', () => {
   expect(numberFrom(' 2,5 ')).toBe(2.5);
+  expect(numberFrom('10,000')).toBe(10_000);
+  expect(numberFrom('-1,500,000.5')).toBe(-1_500_000.5);
+  expect(numberFrom('0,125')).toBe(0.125);
+  expect(numberFrom('1,00,000')).toBeNaN();
   expect(numberFrom('50%')).toBe(50);
   expect(numberFrom('')).toBeNaN();
   expect(numberFrom('many')).toBeNaN();

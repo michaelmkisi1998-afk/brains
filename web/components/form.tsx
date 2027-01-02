@@ -216,3 +216,41 @@ export function Choice({
     </div>
   );
 }
+
+/** One of a few, each with a line that explains it. */
+export function Pick<T extends string>({
+  name,
+  legend,
+  from,
+  words: says,
+  value,
+  pick,
+}: {
+  name: string;
+  legend: string;
+  from: readonly T[];
+  words: Record<T, readonly [string, string]>;
+  value: T;
+  pick: (one: T) => void;
+}) {
+  return (
+    <fieldset className="mb-4 min-w-0">
+      <legend className="mb-1 font-semibold">{legend}</legend>
+      {from.map((one) => (
+        <label key={one} className="flex min-h-12 cursor-pointer items-center gap-3 py-1">
+          <input
+            type="radio"
+            name={name}
+            checked={value === one}
+            onChange={() => pick(one)}
+            className="size-5 shrink-0 accent-brass"
+          />
+          <span>
+            {says[one][0]}
+            <span className="block text-small text-dust">{says[one][1]}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}

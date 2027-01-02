@@ -217,7 +217,8 @@ def _make(job: Job) -> None:
         comments = feedback.with_changes(db, project, items, now)
     content = service.saved_content(project, UUID(options["document"]), version)
     if isinstance(content, str):
-        return service.fail(project, id, content)
+        service.fail(project, id, content)
+        return
     rules = FormatRules.model_validate(options["format"])
     changed, of = places(comments, saved)
     try:

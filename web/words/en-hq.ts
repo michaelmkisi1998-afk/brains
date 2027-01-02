@@ -78,8 +78,12 @@ export const headquarters = {
     people: {
       show: 'Show',
       filters: { '': 'Everyone', active: 'In use', banned: 'Banned', removed: 'Removed' },
+      kind: 'Kind of account',
+      kinds: { '': 'All', person: 'People', operator: 'Operators' },
+      operator: ['Field operator', 'Data collector'],
+      study: (title: string) => `Collects data for ${title}`,
       name: 'Name',
-      email: 'Email',
+      email: 'Email or study',
       status: 'Status',
       joined: 'Joined',
       seen: 'Last active',
@@ -102,6 +106,11 @@ export const headquarters = {
       removedOn: 'Removed',
       goneOn: 'Deleted forever',
       actions: ['Command options', 'What you can do'],
+      study: 'Study',
+      researcher: 'Researcher',
+      phones: 'Phones',
+      operatorLine:
+        'An operator has no password, email or browser, only phones. So there is no sign-out, password reset or admin here. A phone is never signed out, because records may still be on it.',
       theOwner: 'The owner’s account cannot be changed here.',
       yourself: 'You cannot change your own account here. Use “My account”.',
       anAdmin: 'Only the owner can change an admin.',
@@ -133,6 +142,17 @@ export const headquarters = {
         show: 'Show this reason to the person',
         button: 'Ban this person',
         done: 'Banned, and signed out on every device.',
+      },
+      operatorBan: {
+        body: 'Their phones stop at once. Records that were not sent yet stay locked on the phone, and can be sent after the ban is undone. You can undo this at any time.',
+        done: 'Banned. Their phones have stopped.',
+        undone: 'The ban is undone. Their phones work again, and can send what is on them.',
+      },
+      operatorRemove: {
+        body: 'Their phones stop at once, and records that were not sent yet stay on the phone. After 30 days the account and its name are deleted forever, and those records can no longer be sent. Records that have arrived stay with the study. Until then you can bring the account back.',
+        endsBan:
+          'Removing also ends the ban. With or without a ban, the researcher can add the same person again as a new operator.',
+        back: 'The account is back. Its phones can send again.',
       },
       removeAsk: {
         title: (name: string) => `Remove ${name}?`,
@@ -349,6 +369,9 @@ export const headquarters = {
         document_read: 'Reading a document',
         document_export: 'Making Word and PDF files',
         account_email: 'Sending an email',
+        record_export: 'Making a file of field records',
+        file_check: 'Checking an uploaded file for viruses',
+        field_check: 'Checking a photo or recording from the field for viruses',
         file_tidy: 'Clearing up unfinished uploads',
         audit: 'Recon',
         issue_solution: 'Preparing a solution',

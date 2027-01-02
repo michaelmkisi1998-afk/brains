@@ -27,8 +27,23 @@ THEIRS = (
     "WHERE user_id = :u AND role = 'owner' AND revoked_at IS NULL"
 )
 """Not a project that was handed to someone else."""
+OPERATORS = f"SELECT user_id FROM enumerators WHERE project_id IN ({THEIRS})"  # noqa: S608
+"""Accounts of these projects alone. They hold a name, so they go with the project."""
+CLOSED = (
+    "SET status = 'closed', email = NULL, password_hash = NULL, full_name = NULL, "
+    "ban_reason = NULL, email_verified_at = NULL, totp_secret_enc = NULL, totp_on_at = NULL, "
+    "totp_last_step = NULL"
+)
 ROWS = (
+    *(
+        f"DELETE FROM {table} WHERE user_id IN ({OPERATORS})"  # noqa: S608
+        for table in ("sessions", "one_time_tokens", "admin_reasons")
+    ),
+    f"UPDATE users {CLOSED} WHERE id IN ({OPERATORS})",
     f"DELETE FROM projects WHERE id IN ({THEIRS})",  # noqa: S608
+    "DELETE FROM devices WHERE user_id = ANY(:o)",
+    # One operator alone: the records stay with the study, and so does the phone that sent them.
+    "UPDATE enumerators SET display_name = 'Removed operator' WHERE user_id = :u",
     "DELETE FROM project_members WHERE user_id = :u",
     "DELETE FROM jobs WHERE user_id = :u OR dedupe_key = ANY(:j)",
     "DELETE FROM support_requests WHERE user_id = :u",
@@ -40,9 +55,7 @@ ROWS = (
     "DELETE FROM recovery_codes WHERE user_id = :u",
     "DELETE FROM blocked_devices WHERE user_id = :u",
     "DELETE FROM admin_reasons WHERE user_id = :u",
-    "UPDATE users SET status = 'closed', email = NULL, password_hash = NULL, full_name = NULL, "
-    "ban_reason = NULL, email_verified_at = NULL, totp_secret_enc = NULL, totp_on_at = NULL, "
-    "totp_last_step = NULL WHERE id = :u",
+    f"UPDATE users {CLOSED} WHERE id = :u",
 )
 
 OLD = (
@@ -95,10 +108,15 @@ def one(id: UUID) -> None:
         if not user:
             return
         who = {"u": id, "e": user.email, "j": email_jobs(user.email or "")}
+        # Asked now, because the projects that lead to them go before their phones do.
+        who["o"] = list(db.scalars(text(OPERATORS), {"u": id}))
         # The files first. If this stops halfway, the rows are still here to start again from.
         keys = text(f"SELECT storage_key FROM files WHERE project_id IN ({THEIRS})")  # noqa: S608
         for key in db.scalars(keys, {"u": id}).all():
             store.delete(key)
+        # A job that was killed may have left a file that no row knows.
+        for project in db.scalars(text(THEIRS), {"u": id}).all():
+            store.delete_all(f"files/{project}/")
         for sql in ROWS:
             db.execute(text(sql), {k: v for k, v in who.items() if f":{k}" in sql})
         write_down(db, "account.deleted", actor=None, kind="system", target=("user", id))

@@ -4,7 +4,7 @@
  */
 import type { Text } from './blocks';
 
-export type Draft = {
+export type Draft<T = Text> = {
   key: string;
   user: string;
   /** The open page that is still working on this text. */
@@ -12,12 +12,12 @@ export type Draft = {
   project: string;
   document: string;
   section: string;
-  text: Text;
+  text: T;
   /** What the text was changed from, and the version it had. */
-  base: Text;
+  base: T;
   version: number;
   /** Texts that were sent without an answer, so BRAINS may have one of them. */
-  tried: Text[];
+  tried: T[];
   at: string;
 };
 export type Upload = {

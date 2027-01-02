@@ -12,6 +12,7 @@ from core.logs import set_up_logs
 from core.queue import celery
 from modules.documents import changes as changes  # Lets approved solutions reach the text.
 from modules.documents import service as service  # Registers its job.
+from modules.exports import records as records  # Registers its job.
 from modules.exports import response as response  # Registers its job.
 from modules.exports.service import make as make  # Registers its job.
 from modules.hq import markers as markers  # Registers its job.

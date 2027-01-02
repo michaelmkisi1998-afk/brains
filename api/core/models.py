@@ -81,6 +81,8 @@ class User(ChangingRow):
         Index("uq_users_p2", "is_owner", unique=True, postgresql_where=text("is_owner")),
     )
 
+    kind: Mapped[str] = mapped_column(server_default="person")
+    """An "operator" collects data for one study, and has no email and no password."""
     email: Mapped[str | None]
     password_hash: Mapped[str | None]
     full_name: Mapped[str | None]
@@ -101,15 +103,31 @@ class User(ChangingRow):
     removed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
 
 
+class Device(ChangingRow):
+    """A phone that joined with a code. It belongs to one operator."""
+
+    __tablename__ = "devices"
+    __table_args__ = (Index("ix_devices_user_id", "user_id"),)
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    platform: Mapped[str]
+    app_version: Mapped[str | None]
+    last_seen_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+    revoked_at: Mapped[datetime | None] = mapped_column(Moment)
+
+
 class SignIn(ChangingRow):
     __tablename__ = "sessions"
     __table_args__ = (
         Index("uq_sessions_token_hash", "token_hash", unique=True),
         Index("ix_sessions_user_id", "user_id"),
+        Index("ix_sessions_device_id", "device_id"),
         Index("ix_sessions_q1", "expires_at"),
     )
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    device_id: Mapped[UUID | None] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"))
+    """Only for a phone. It opens /sync and nothing else, and nothing else opens /sync."""
     token_hash: Mapped[bytes]
     expires_at: Mapped[datetime] = mapped_column(Moment)
     revoked_at: Mapped[datetime | None] = mapped_column(Moment)
@@ -182,12 +200,20 @@ class File(ChangingRow):
         Index("uq_files_project_id_id", "project_id", "id", unique=True),
         Index("uq_files_storage_key", "storage_key", unique=True),
         Index(
+            "ix_files_p1",
+            "project_id",
+            "created_by",
+            postgresql_where=text("kind = 'field' and status in ('waiting','scanning')"),
+        ),
+        Index(
             "uq_files_p1",
             "project_id",
             "kind",
             "sha256",
             unique=True,
-            postgresql_where=text("status in ('waiting','scanning','clean')"),
+            postgresql_where=text(
+                "status in ('waiting','scanning','clean') and kind not in ('field','export')"
+            ),
         ),
     )
 

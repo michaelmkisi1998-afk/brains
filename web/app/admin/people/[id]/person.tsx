@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button, linkLook, Titled } from '@/components/button';
 import { useMe } from '@/components/frame';
 import { Fault, isMissing, Loading, Missing } from '@/components/states';
@@ -34,13 +34,18 @@ export function OnePerson({ id }: { id: string }) {
       </p>
       <Facts person={data} />
       <Actions person={data} me={me} />
-      {me.is_owner && <Projects id={id} />}
-      <section className="mt-10 border-t border-raised pt-6">
-        <h2 className="mb-3">
-          <Titled of={w.logins} />
-        </h2>
-        <Logins person={id} />
-      </section>
+      {/* An operator owns no projects and never signs in. */}
+      {data.kind === 'person' && (
+        <>
+          {me.is_owner && <Projects id={id} />}
+          <section className="mt-10 border-t border-raised pt-6">
+            <h2 className="mb-3">
+              <Titled of={w.logins} />
+            </h2>
+            <Logins person={id} />
+          </section>
+        </>
+      )}
     </>
   );
 }
@@ -49,12 +54,37 @@ function Facts({ person }: { person: Person }) {
   const people = words.hq.people;
   const name = person.full_name ?? words.hq.unknown;
   useTitle(name);
-  const facts: [string, string | null][] = [
+  const { study } = person;
+  const operator = person.kind === 'operator';
+  const facts: [string, ReactNode][] = [
     [people.joined, showDate(person.created_at)],
     [people.seen, person.last_seen_at ? showTime(person.last_seen_at) : people.never],
-    [w.confirmed, person.email_verified_at ? showTime(person.email_verified_at) : w.notYet],
-    [w.twoStep, person.two_step_on ? w.on : w.off],
-    [w.open, String(person.open_sessions)],
+    ...(operator
+      ? ([
+          [
+            w.study,
+            // Not asked for before it is chosen, because each look is written in the Logbook.
+            study && (
+              <Link href={`/projects/${lookAt(study.project_id)}`} prefetch={false}>
+                {study.title}
+              </Link>
+            ),
+          ],
+          [
+            w.researcher,
+            study?.researcher_id && (
+              <Link href={`/admin/people/${study.researcher_id}`} prefetch={false}>
+                {study.researcher_name ?? words.hq.unknown}
+              </Link>
+            ),
+          ],
+          [w.phones, String(person.phones)],
+        ] as [string, ReactNode][])
+      : ([
+          [w.confirmed, person.email_verified_at ? showTime(person.email_verified_at) : w.notYet],
+          [w.twoStep, person.two_step_on ? w.on : w.off],
+          [w.open, String(person.open_sessions)],
+        ] as [string, ReactNode][])),
     [w.bannedOn, person.banned_at && showTime(person.banned_at)],
     [
       w.reason,
@@ -66,7 +96,7 @@ function Facts({ person }: { person: Person }) {
   return (
     <>
       <h1 className="font-label! normal-case!">{name}</h1>
-      <p className="break-all text-dust">{person.email}</p>
+      <p className="break-all text-dust">{operator ? people.operator.join(', ') : person.email}</p>
       <p className="mt-2 font-semibold">
         <Standing person={person} />
       </p>

@@ -20,6 +20,8 @@ export const checks = {
       recon: ['Recon', 'Check my research', 'Checks'],
       inspection: ['Inspection', 'Practice marking', 'Marking'],
       orders: ['Orders', 'Supervisor comments', 'Comments'],
+      loadout: ['Loadout', 'Forms and guides', 'Collect'],
+      deployment: ['Deployment', 'Collect field data', 'Field work'],
       extraction: ['Extraction', 'Export my work', 'Export'],
     },
   },

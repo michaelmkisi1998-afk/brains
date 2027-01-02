@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Annotated
 from uuid import UUID
 
@@ -73,6 +74,12 @@ def owner_of(db: Session, id: UUID) -> UUID | None:
     query = select(ProjectMember.user_id).where(ProjectMember.project_id == id)
     query = query.where(ProjectMember.role == "owner", ProjectMember.revoked_at.is_(None))
     return db.scalar(query.limit(1))
+
+
+def titles(db: Session, ids: Iterable[UUID]) -> dict[UUID, str]:
+    """For HQ only, as above."""
+    query = select(Project.id, Project.title).where(Project.id.in_(list(ids)))
+    return {r.id: r.title for r in db.execute(query.where(Project.status != "deleted"))}
 
 
 def every_one_of(db: Session, user: UUID) -> list[Project]:

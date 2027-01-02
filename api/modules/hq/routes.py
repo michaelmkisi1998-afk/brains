@@ -45,6 +45,13 @@ def confirm(db: Database, person: Person, code: str, visitor: FromVisitor) -> No
         raise not_found()
 
 
+def _shown(id: UUID, me: Person, db: Database, view: View) -> PersonShown:
+    shown = people.show(db, id, view if me.user.is_owner else None)
+    if shown.study:
+        note(db, me.user, "user", id)  # The title of a study is part of the work.
+    return shown
+
+
 @router.get("/v1/hq/logins")
 def every_login(
     _: InHq,
@@ -60,20 +67,25 @@ def every_login(
 
 @router.get("/v1/hq/people")
 def find_people(
-    _: InHq,
+    me: InHq,
     db: Database,
+    view: View,
     search: Typed = "",
     status: Literal["active", "banned", "removed"] | None = None,
+    kind: Literal["person", "operator"] | None = None,
     cursor: UUID | None = None,
     limit: int = 50,
 ) -> PersonLines:
-    items, more = people.find(db, search, status, cursor, limit)
+    owner = view if me.user.is_owner else None
+    items, more = people.find(db, search, status, kind, cursor, limit, owner)
+    if any(one.study for one in items):
+        note(db, me.user, "people", me.user.id)
     return PersonLines(items=items, next=more)
 
 
 @router.get(PERSON)
-def show_person(person_id: UUID, _: InHq, db: Database) -> PersonShown:
-    return people.show(db, person_id)
+def show_person(person_id: UUID, me: InHq, db: Database, view: View) -> PersonShown:
+    return _shown(person_id, me, db, view)
 
 
 @router.get(PERSON + "/projects")
@@ -84,46 +96,48 @@ def projects_of(person_id: UUID, me: AsOwner, db: Database, view: View) -> Proje
 
 
 @router.post(PERSON + "/ban")
-def ban(person_id: UUID, body: Ban, me: InHq, db: Database, visitor: FromVisitor) -> PersonShown:
+def ban(
+    person_id: UUID, body: Ban, me: InHq, db: Database, view: View, visitor: FromVisitor
+) -> PersonShown:
     confirm(db, me, body.code, visitor)
     people.ban(db, me.user, person_id, body.reason, body.show_reason)
-    return people.show(db, person_id)
+    return _shown(person_id, me, db, view)
 
 
 @router.post(PERSON + "/undo-ban")
-def undo_ban(person_id: UUID, me: InHq, db: Database) -> PersonShown:
+def undo_ban(person_id: UUID, me: InHq, db: Database, view: View) -> PersonShown:
     people.undo_ban(db, me.user, person_id)
-    return people.show(db, person_id)
+    return _shown(person_id, me, db, view)
 
 
 @router.post(PERSON + "/remove")
 def remove(
-    person_id: UUID, body: Remove, me: AsOwner, db: Database, visitor: FromVisitor
+    person_id: UUID, body: Remove, me: AsOwner, db: Database, view: View, visitor: FromVisitor
 ) -> PersonShown:
     confirm(db, me, body.code, visitor)
     people.remove(db, me.user, person_id, body.full_name, body.reason)
-    return people.show(db, person_id)
+    return _shown(person_id, me, db, view)
 
 
 @router.post(PERSON + "/undo-remove")
-def undo_remove(person_id: UUID, me: AsOwner, db: Database) -> PersonShown:
+def undo_remove(person_id: UUID, me: AsOwner, db: Database, view: View) -> PersonShown:
     people.undo_remove(db, me.user, person_id)
-    return people.show(db, person_id)
+    return _shown(person_id, me, db, view)
 
 
 @router.post(PERSON + "/admin")
 def set_admin(
-    person_id: UUID, body: SetAdmin, me: AsOwner, db: Database, visitor: FromVisitor
+    person_id: UUID, body: SetAdmin, me: AsOwner, db: Database, view: View, visitor: FromVisitor
 ) -> PersonShown:
     confirm(db, me, body.code, visitor)
     people.set_admin(db, me.user, person_id, body.admin)
-    return people.show(db, person_id)
+    return _shown(person_id, me, db, view)
 
 
 @router.post(PERSON + "/sign-out")
-def sign_out(person_id: UUID, me: InHq, db: Database) -> PersonShown:
+def sign_out(person_id: UUID, me: InHq, db: Database, view: View) -> PersonShown:
     people.sign_out(db, me.user, person_id)
-    return people.show(db, person_id)
+    return _shown(person_id, me, db, view)
 
 
 @router.post(PERSON + "/password-reset", status_code=202)

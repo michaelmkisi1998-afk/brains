@@ -293,6 +293,8 @@ def cut_off(db: Session, user: UUID) -> None:
 def _end_sessions(db: Session, user: UUID, but: UUID | None = None) -> None:
     values: dict[str, Any] = {"revoked_at": func.now()}
     theirs = update(SignIn).where(SignIn.user_id == user, SignIn.revoked_at.is_(None))
+    # A ban holds the records on an operator's phone, and after an undo they must still be sent.
+    theirs = theirs.where(SignIn.device_id.is_(None))
     db.execute((theirs.where(SignIn.id != but) if but else theirs).values(values))
 
 

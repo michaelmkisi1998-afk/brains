@@ -579,3 +579,31 @@ def test_a_list_of_objects_can_not_hide_one(
             check_file._is_active(path)  # pyright: ignore[reportPrivateUsage]
     else:
         assert check_file._is_active(path) == result  # pyright: ignore[reportPrivateUsage]
+
+
+BOX = b"\0\0\0\x18ftyp"
+RECORDED = {
+    "jpeg": b"\xff\xd8\xff\xe0",
+    "png": b"\x89PNG\r\n\x1a\n",
+    "webp": b"RIFF\0\0\0\0WEBPVP8 ",
+    "heic": BOX + b"heic",
+    "m4a": BOX + b"M4A ",
+    "3gp": BOX + b"3gp4",
+    "mp3": b"ID3\x03",
+    "wav": b"RIFF\0\0\0\0WAVEfmt ",
+    "ogg": b"OggS\0",
+    "amr": b"#!AMR\n",
+}
+
+
+@pytest.mark.parametrize("kind", RECORDED)
+def test_what_a_phone_recorded_is_told_apart(kind: str) -> None:
+    for other, data in RECORDED.items():
+        if other == kind:
+            check_file.check_media(kind, data)
+        else:
+            with pytest.raises(Refused, match="wrong_type"):
+                check_file.check_media(kind, data)
+    for data in (b"", b"MZ\x90\0", b"<html>", made.pdf(), made.word(), b"\0\0\0\x18ftyp"):
+        with pytest.raises(Refused, match="wrong_type"):
+            check_file.check_media(kind, data)

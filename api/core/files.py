@@ -9,6 +9,7 @@ rejected: it was deleted, and the reason is kept
 import logging
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+from typing import Any
 from uuid import UUID, uuid4, uuid5
 
 from sqlalchemy import func, select, update
@@ -21,7 +22,7 @@ from core.database import new_id, transaction
 from core.models import File, Job
 from core.problems import Problem, not_found
 from core.queue import count
-from core.sandbox import FileType, Reason, check_file
+from core.sandbox import FileType, MediaType, Reason, check_file
 from core.store import Link
 
 log = logging.getLogger(__name__)
@@ -31,11 +32,35 @@ MEDIA: dict[FileType, str] = {
     "pdf": "application/pdf",
 }
 TYPES: dict[str, FileType] = {media: type for type, media in MEDIA.items()}
+LARGE: dict[str, str] = {
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "zip": "application/zip",
+}
+"""Only for files that BRAINS made. Nobody can send one. See core/large_files.py."""
+FieldType = FileType | MediaType
+FIELD_MEDIA: dict[FieldType, str] = {
+    **MEDIA,
+    **{"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heic": "image/heic"},
+    **{"m4a": "audio/mp4", "3gp": "audio/3gpp", "mp3": "audio/mpeg", "wav": "audio/wav"},
+    **{"ogg": "audio/ogg", "amr": "audio/amr"},
+}
+FIELD_TYPES: dict[str, FieldType] = {media: type for type, media in FIELD_MEDIA.items()}
 MOST_BYTES = 50 * 1024 * 1024
 MOST_A_DAY = 100
 """New files for each person, because anyone can make many projects."""
 MOST_BYTES_A_DAY = 1024 * 1024 * 1024
 """That one person may promise. What really arrives from everyone may be 20 times as much."""
+MOST_FIELD_BYTES_A_DAY = 2 * 1024 * 1024 * 1024
+"""For each operator, with all their phones."""
+MOST_FIELD_FILES_A_DAY = 1000
+MOST_FIELD_UNFINISHED = 50
+"""Both for each operator too."""
+MOST_PROJECT_FIELD_UNFINISHED = 500
+MOST_OWNER_FIELD_FILES_A_DAY = 10_000
+MOST_OWNER_FIELD_BYTES_A_DAY = 5 * 1024 * 1024 * 1024
+"""For one researcher, with every study and operator."""
+MOST_FIELD_BYTES_OF_ALL = 40 * 1024 * 1024 * 1024
+"""In a day. Counted apart, so that photos from the field never stop a chapter from arriving."""
 MOST_UNFINISHED = 10
 """For each project, so that one person cannot fill the store or the queue."""
 ABANDONED = timedelta(hours=2)
@@ -45,6 +70,7 @@ CHECK_AGAIN = timedelta(minutes=10)
 """A failed check has had three tries, so asking again at once would only hold up others."""
 
 SEND_AGAIN = "Send it again."
+WRONG_MEDIA = "This is not the type of file that the phone says it is."
 REASONS: dict[Reason, str] = {
     "wrong_type": "This is not the type of file that it says it is. Save it as Word or PDF.",
     "old_word": "This is an older Word file (.doc). Open it in Word and save it as .docx.",
@@ -68,7 +94,10 @@ def _find(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> File |
 
 
 def get(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> File:
-    if file := _find(db, project, id, lock=lock):
+    """What a phone recorded is not found here, because its record says who may open it. Nor are
+    exported records, for the same reason."""
+    file = _find(db, project, id, lock=lock)
+    if file and file.kind != "field" and file.media_type not in LARGE.values():
         return file
     raise not_found()
 
@@ -97,16 +126,7 @@ def ask(
     if file:
         if size > file.size:
             _limit_bytes(user, size - file.size)
-        # Always writes, which moves updated_at and so gives the new link its full time.
-        db.execute(
-            update(File)
-            .where(File.project_id == project, File.id == file.id)
-            .where(File.status == "waiting")
-            .values(promised)
-        )
-        db.refresh(file)
-        # It may have been completed by another request a moment ago.
-        if file.status != "waiting":
+        if not _still_waiting(db, file, promised):
             return file, None
     else:
         unfinished = live.where(File.status.in_(("waiting", "scanning"))).subquery()
@@ -122,21 +142,125 @@ def ask(
         if count(f"files:{user}", 86400) > MOST_A_DAY:
             raise _too_much()
         _limit_bytes(user, size)
-        # Only what arrived counts here. Otherwise a few people could block everyone with promises.
-        if count("file_bytes", 86400, 0) > 20 * MOST_BYTES_A_DAY:
-            log.warning("Everyone together has sent the most that is allowed in a day")
-            raise Problem(
-                503, "uploads_paused", "Uploads are paused", "BRAINS has received too many today."
-            )
-        upload = uuid4()
-        file = File(id=new_id(), project_id=project, kind="original", sha256=digest, **promised)
-        file.storage_key, file.created_by = _waiting(upload), user
-        db.add(file)
-        db.flush()
-        db.refresh(file)
-        write_down(db, "file.asked", actor=user, project=project, target=("file", file.id))
-        _tidy_later(db, project, file.id, upload)
+        _limit_everyone("file_bytes", 20 * MOST_BYTES_A_DAY)
+        file = _add(db, project, user, {"kind": "original", "sha256": digest, **promised})
     return file, store.upload_link(file.storage_key, size)
+
+
+def _still_waiting(db: Session, file: File, promised: dict[str, Any]) -> bool:
+    """Always writes, which moves updated_at and so gives the new link its full time."""
+    db.execute(
+        update(File)
+        .where(File.project_id == file.project_id, File.id == file.id)
+        .where(File.status == "waiting")
+        .values(promised)
+    )
+    db.refresh(file)
+    return file.status == "waiting"  # Another request may have completed it a moment ago.
+
+
+def _limit_everyone(name: str, most: int) -> None:
+    """Only what arrived counts. Otherwise a few people could block everyone with promises."""
+    if count(name, 86400, 0) > most:
+        log.warning("Everyone together has sent the most that is allowed in a day")
+        raise Problem(
+            *(503, "uploads_paused", "Uploads are paused", "BRAINS has received too many today."),
+            wait=3600,
+        )
+
+
+def _add(db: Session, project: UUID, user: UUID, values: dict[str, Any]) -> File:
+    upload = uuid4()
+    file = File(id=new_id(), project_id=project, **values)
+    file.storage_key, file.created_by = _waiting(upload), user
+    db.add(file)
+    db.flush()
+    db.refresh(file)
+    write_down(db, "file.asked", actor=user, project=project, target=("file", file.id))
+    _tidy_later(db, project, file.id, upload)
+    return file
+
+
+def ask_field(
+    db: Session,
+    project: UUID,
+    user: UUID,
+    last: UUID | None,
+    type: FieldType,
+    size: int,
+    digest: bytes,
+    *,
+    owner: UUID | None,
+    sensitive: bool,
+) -> tuple[File, Link | None]:
+    """A link for what a phone recorded. `last` is the try before this one, if there was one. The
+    caller holds a lock, so that there is one file for each place that it is used. `owner` is the
+    researcher, who has a limit for all their studies together."""
+    if size > MOST_BYTES:
+        most = MOST_BYTES // 1024 // 1024
+        raise Problem(413, "file_too_large", "This file is too large", f"The most is {most} MB.")
+    file = _find(db, project, last) if last else None
+    if file and (file.status in ("scanning", "clean") or refused_for_good(file)):
+        # A photo with the wrong name for its type is still a good photo.
+        renamed = file.reject_reason == WRONG_MEDIA and file.media_type != FIELD_MEDIA[type]
+        if not renamed:
+            return file, None
+    promised = {"media_type": FIELD_MEDIA[type], "size": size}
+    waiting = file is not None and file.status == "waiting"
+    if not waiting:
+        _limit_unfinished(db, project, user)
+    more = max(size - file.size, 0) if file and waiting else size
+    _limit_field(
+        (f"field_files:{user}", 0 if waiting else 1, MOST_FIELD_FILES_A_DAY),
+        (f"field_files_owner:{owner}", 0 if waiting else 1, MOST_OWNER_FIELD_FILES_A_DAY),
+        (f"field_bytes:{user}", more, MOST_FIELD_BYTES_A_DAY),
+        (f"field_bytes_owner:{owner}", more, MOST_OWNER_FIELD_BYTES_A_DAY),
+    )
+    if file and waiting and _still_waiting(db, file, promised):
+        return file, store.upload_link(file.storage_key, size)
+    _limit_everyone("field_bytes", MOST_FIELD_BYTES_OF_ALL)
+    level = "sensitive" if sensitive else "project"
+    file = _add(
+        *(db, project, user),
+        {"kind": "field", "sha256": digest, "sensitivity": level, **promised},
+    )
+    return file, store.upload_link(file.storage_key, size)
+
+
+def _limit_unfinished(db: Session, project: UUID, user: UUID) -> None:
+    unfinished = select(File.id).where(File.kind == "field", File.project_id == project)
+    unfinished = unfinished.where(File.status.in_(("waiting", "scanning")))
+    for query, most in (
+        (unfinished.where(File.created_by == user), MOST_FIELD_UNFINISHED),
+        (unfinished, MOST_PROJECT_FIELD_UNFINISHED),
+    ):
+        if len(db.scalars(query.limit(most)).all()) < most:
+            continue
+        raise Problem(
+            *(429, "too_many_uploads", "Many files are still being checked"),
+            "They are safe on the phone.",
+            "Send the rest in a few minutes.",
+            wait=120,
+        )
+
+
+def _limit_field(*limits: tuple[str, int, int]) -> None:
+    """All or nothing: what is refused does not count, because a smaller file may still fit."""
+    counted = [(name, more, count(name, 86400, more) <= most) for name, more, most in limits]
+    if all(fits for _, _, fits in counted):
+        return
+    for name, more, _ in counted:
+        count(name, 86400, -more)
+    raise Problem(
+        *(429, "too_many_uploads", "Too many files today", "They are safe on the phone."),
+        "Send the rest tomorrow.",
+        wait=86400,
+    )
+
+
+def refused_for_good(file: File) -> bool:
+    """The file itself is bad. If not, it only did not arrive, and may be sent again."""
+    return file.status == "rejected" and file.reject_reason in {*REASONS.values(), WRONG_MEDIA}
 
 
 def _too_much() -> Problem:
@@ -167,12 +291,23 @@ def _check_name(id: UUID) -> str:
 
 def _start_check(db: Session, project: UUID, file: File, user: UUID | None = None) -> None:
     data = {"file": str(file.id), "upload": file.storage_key.removeprefix("waiting/")}
-    jobs.start(db, "file_check", data, user=user, project=project, dedupe=_check_name(file.id))
+    kind = "field_check" if file.kind == "field" else "file_check"
+    jobs.start(db, kind, data, user=user, project=project, dedupe=_check_name(file.id))
 
 
 def complete(db: Session, project: UUID, user: UUID, id: UUID) -> File:
     """The browser says that it sent the file. Nothing it says is believed until the check."""
-    file = get(db, project, id, lock=True)
+    return _sent(db, project, user, get(db, project, id, lock=True))
+
+
+def complete_field(db: Session, project: UUID, user: UUID, id: UUID) -> File:
+    if file := _find(db, project, id, lock=True):
+        return _sent(db, project, user, file)
+    raise not_found()
+
+
+def _sent(db: Session, project: UUID, user: UUID, file: File) -> File:
+    id = file.id
     if file.status == "waiting":
         file.status = "scanning"
         db.flush()
@@ -207,6 +342,17 @@ def download(db: Session, project: UUID, id: UUID, name: str = "") -> Link:
     return store.download_link(
         file.storage_key, name or file.original_name or "", file.media_type, ending
     )
+
+
+def download_field(db: Session, project: UUID, id: UUID, name: str) -> Link:
+    """For the module that knows the record, after it has checked who asks."""
+    file = _find(db, project, id)
+    if not file or file.kind != "field":
+        raise not_found()
+    if file.status != "clean":
+        raise Problem(409, "file_not_ready", "This file cannot be downloaded", _why_not(file))
+    ending = f".{FIELD_TYPES[file.media_type]}"
+    return store.download_link(file.storage_key, name, file.media_type, ending)
 
 
 def _why_not(file: File) -> str:
@@ -270,6 +416,7 @@ def picture_link(db: Session, project: UUID, id: UUID) -> Link:
     return store.download_link(file.storage_key, "picture", file.media_type, ending)
 
 
+@jobs.handles("field_check", "slow")
 @jobs.handles("file_check", "slow")
 def _check(job: Job) -> None:
     """Every step can be repeated, because the worker may stop after any of them."""
@@ -278,7 +425,8 @@ def _check(job: Job) -> None:
         file = _find(db, project, id)
     if file and file.status == "scanning":
         data = store.read(file.storage_key, file.size)
-        count("file_bytes", 86400, len(data or b""))
+        everyone = "field_bytes" if file.kind == "field" else "file_bytes"
+        count(everyone, 86400, len(data or b""))
         reason = _reason(file, data)
         kept = f"files/{project}/{id}"
         if data is not None and not reason:
@@ -303,7 +451,9 @@ def _reason(file: File, data: bytes | None) -> str | None:
         return f"The file did not arrive. {SEND_AGAIN}"
     if len(data) != file.size or sha256(data).digest() != file.sha256:
         return f"What arrived is not the file that was chosen. {SEND_AGAIN}"
-    found = check_file(data, TYPES[file.media_type])
+    found = check_file(data, FIELD_TYPES[file.media_type])
+    if found == "wrong_type" and file.kind == "field":
+        return WRONG_MEDIA
     return REASONS[found] if found else None
 
 

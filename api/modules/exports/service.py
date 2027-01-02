@@ -5,7 +5,7 @@ ready:     both can be downloaded, with a list of the page rules that pass or fa
 failed:    nothing was made, and the reason is kept
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from hashlib import sha256
 from uuid import UUID
 
@@ -54,6 +54,8 @@ MOST_LETTERS = 5_000_000
 MOST_PICTURES = 80 * 1024 * 1024
 PICTURES_TOO_LARGE = "The pictures in this document are too large. Use smaller ones."
 NOT_MADE = "BRAINS could not make these files just now. Try again."
+JOBS = ("document_export", "response_table", "record_export")
+OF_A_DOCUMENT = ("document", "response_table")
 LIMITS = ("most_pages", "least_pages", "most_words", "abstract_words")
 
 
@@ -63,7 +65,7 @@ def making(id: UUID) -> str:
 
 def may_start(db: Session, user: UUID) -> None:
     unfinished = select(func.count()).select_from(Job).where(Job.user_id == user)
-    unfinished = unfinished.where(Job.kind.in_(("document_export", "response_table")))
+    unfinished = unfinished.where(Job.kind.in_(JOBS))
     unfinished = unfinished.where(Job.status.in_(("queued", "running")))
     if (db.scalar(unfinished) or 0) >= MOST_WAITING:
         raise Problem(
@@ -125,18 +127,26 @@ def make(db: Session, project: UUID, user: UUID, document: UUID) -> Package:
     return package
 
 
-def find(db: Session, project: UUID, id: UUID, *, lock: bool = False) -> Package:
+def find(
+    db: Session,
+    project: UUID,
+    id: UUID,
+    kinds: Collection[str] = OF_A_DOCUMENT,
+    *,
+    lock: bool = False,
+) -> Package:
     query = select(Package).where(Package.project_id == project, Package.id == id)
+    query = query.where(Package.kind.in_(kinds))
     if package := db.scalar(query.with_for_update() if lock else query):
         return package
     raise not_found()
 
 
-def show(db: Session, project: UUID, id: UUID) -> Package:
-    package = find(db, project, id)
+def show(db: Session, project: UUID, id: UUID, kinds: Collection[str] = OF_A_DOCUMENT) -> Package:
+    package = find(db, project, id, kinds)
     if package.status == "preparing" and not jobs.look(db, making(id)):
         # Its worker was stopped too often to finish. It may have finished a moment ago, too.
-        package = find(db, project, id, lock=True)
+        package = find(db, project, id, kinds, lock=True)
         db.refresh(package)
         if package.status == "preparing":
             package.status, package.error = "failed", NOT_MADE
@@ -288,7 +298,8 @@ def _make(job: Job) -> None:
         version = package.document_version_id
     content = saved_content(project, UUID(options["document"]), version)
     if isinstance(content, str):
-        return fail(project, id, content)
+        fail(project, id, content)
+        return
     rules = FormatRules.model_validate(options["format"])
     try:
         done = export(content, rules)
@@ -340,8 +351,11 @@ def add_artifacts(
         )
 
 
-def fail(project: UUID, id: UUID, why: str) -> None:
+def fail(project: UUID, id: UUID, why: str) -> bool:
+    """False if it had ended before."""
     with transaction(project=project) as db:
-        package = find(db, project, id, lock=True)
-        if package.status == "preparing":
-            package.status, package.error = "failed", why
+        package = db.get_one(Package, id, with_for_update=True)
+        if package.status != "preparing":
+            return False
+        package.status, package.error = "failed", why
+        return True

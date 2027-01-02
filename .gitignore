@@ -13,6 +13,8 @@
 # Built or installed
 node_modules/
 .next/
+/mobile/android/
+.expo/
 dist/
 .venv/
 __pycache__/

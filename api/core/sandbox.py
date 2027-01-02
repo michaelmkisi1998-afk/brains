@@ -35,6 +35,8 @@ MEASURE = 'exec timeout --kill-after=5 "$1" python3 -I /opt/brains/sandbox/measu
 MOST_CONTENT = 64 * 1024 * 1024
 
 FileType = Literal["docx", "pdf"]
+MediaType = Literal["jpeg", "png", "webp", "heic", "m4a", "3gp", "mp3", "wav", "ogg", "amr"]
+"""What a phone records."""
 Reason = Literal[
     "wrong_type",
     "old_word",
@@ -154,7 +156,7 @@ class _Answer(BaseModel):
         return self
 
 
-def check_file(data: bytes, type: FileType, seconds: int = 240) -> Reason | None:
+def check_file(data: bytes, type: FileType | MediaType, seconds: int = 240) -> Reason | None:
     """Why the file is refused, or None if it is clean. Any other ending raises an error."""
     # ClamAV holds its whole list in memory. Its makers ask for 3 GB or more.
     raw = _run(CHECK, data, seconds, type, memory="3g", scan=True, most=200)

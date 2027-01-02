@@ -1,5 +1,6 @@
 import { api, ask } from './api';
 import type { components } from './api-types';
+import { numberFrom } from './numbers';
 import { words } from './words';
 
 type S = components['schemas'];
@@ -58,11 +59,7 @@ export type PlansApi = ReturnType<typeof plansApi>;
 export const standing = ({ plans }: Plans) =>
   plans.find((one) => one.status === 'locked' && !one.replaced);
 
-/** "2,5" and "2.5" are both how people type it. Nothing typed is not a number. */
-export function numberFrom(typed: string): number {
-  const text = typed.trim().replace(/%$/, '').trim();
-  return text ? Number(text.replace(',', '.')) : Number.NaN;
-}
+export { numberFrom };
 
 // Sample size: what each method asks
 
